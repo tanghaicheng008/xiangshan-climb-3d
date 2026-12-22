@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#243328">
+  <title>北京名山登顶记 3D · 十四座名山 · 十二生肖卡通 · 同款配音</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-screen="home" data-weather="sunny" data-disaster="">
+  <!-- 全屏 3D 山景 -->
+  <canvas id="world" aria-label="北京名山三维登山场景"></canvas>
+  <div class="fx-layer" id="fxLayer"></div>
+  <div id="webglFallback" hidden>当前浏览器未开启 WebGL，无法渲染 3D 山景。请开启硬件加速或更换 Chrome / Edge 浏览器。</div>
+
+  <div id="app">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <div class="brand" data-only="home">
+        <span class="brand-leaf">🏔</span>
+        <span>北京名山登顶记 <em>3D</em></span>
+      </div>
+      <div class="run-header" data-only="playing">
+        <span class="place-pill" id="placePill">东宫门</span>
+        <span class="alt-pill" id="altPill">海拔 150 m</span>
+        <span class="mountain-pill" id="mountainPill" title="当前攀登的山峰">🍁 香山</span>
+        <span class="net-pill" id="netPill" title="同行模式">👥 12 人同行</span>
+      </div>
+      <div class="topbar-right">
+        <span class="weather-pill" id="weatherPill">☀ 晴朗</span>
+        <span class="clock-pill" id="clockPill">08:00</span>
+        <button class="icon-btn" id="spotBtn" type="button" data-only="playing" title="著名景点手册 · M" aria-label="著名景点手册">📍</button>
+        <button class="icon-btn" id="sceneryBtn" type="button" data-only="playing" title="观景 / 歇脚实景 · G" aria-label="观景歇脚">🌄</button>
+        <button class="icon-btn" id="audioBtn" type="button" title="配音与配乐设置 · P" aria-label="声音设置">🎧</button>
+        <button class="icon-btn" id="viewBtn" type="button" data-only="playing" title="切换视角 · V" aria-label="切换视角">🎥</button>
+        <button class="icon-btn" id="helpBtn" type="button" title="玩法说明 · H" aria-label="玩法说明">?</button>
+      </div>
+    </header>
+
+    <!-- 配音与配乐设置面板 -->
+    <div class="sound-panel" id="soundPanel" hidden>
+      <div class="sp-head"><b>🎧 声音设置</b><button class="sp-close" id="soundCloseBtn" type="button" aria-label="关闭">×</button></div>
+      <div class="sp-group">
+        <div class="sp-label">旁白朗读 <small>默认不自动介绍，需要时点按钮朗读</small></div>
+        <div class="sp-modes" id="voiceModeBtns">
+          <button type="button" class="sp-mode selected" data-voice="manual">🔘 手动点读</button>
+          <button type="button" class="sp-mode" data-voice="auto">🎙 自动旁白</button>
+          <button type="button" class="sp-mode" data-voice="mute">🔇 关闭</button>
+        </div>
+      </div>
+      <div class="sp-group sp-row">
+        <label class="sp-switch"><input type="checkbox" id="musicToggle" checked><span>🎵 背景配乐</span></label>
+        <button class="mini-btn" id="musicPreviewBtn" type="button">▶ 试听</button>
+      </div>
+      <div class="sp-group sp-row">
+        <span class="sp-label-inline">配乐音量</span>
+        <input type="range" id="musicVolume" min="0" max="100" value="55">
+      </div>
+      <div class="sp-group sp-row">
+        <label class="sp-switch"><input type="checkbox" id="ambToggle" checked><span>🍃 山野环境音</span></label>
+        <span class="sp-hint" id="soundStatus">手动点读 · 配乐开启</span>
+      </div>
+    </div>
+
+    <!-- 灾害横幅 -->
+    <div class="disaster-banner" id="disasterBanner" hidden>
+      <span class="disaster-icon" id="disasterIcon">⚡</span>
+      <div><b id="disasterName">雷电交加</b><small id="disasterTip">全队共同应对 · 躲进补给站可立即解除</small></div>
+      <span class="disaster-steps" id="disasterSteps">持续 2 步</span>
+    </div>
+
+    <!-- 配音字幕（同款旁白同步字幕） -->
+    <div class="subtitle-bar" id="subtitleBar" hidden aria-live="polite">
+      <span class="subtitle-icon">🔊</span>
+      <span id="subtitleText"></span>
+    </div>
+
+    <!-- 开始界面 -->
+    <main class="screen screen-home" id="homeScreen">
+      <div class="home-card home-card-wide">
+        <div class="eyebrow" id="homeEyebrow">北京 14 座名山 · 112 处著名景点 · 3D 卡通漫游 · 十二生肖 · 同款配音 · 最多 12 人在线同行</div>
+        <h1>北京名山登顶记 <small>3D · 生肖配音版</small></h1>
+        <p class="home-sub" id="homeSub">挑一座北京名山、选一只可爱的卡通生肖，随旁白一起穿行于真实景点之间。路上有雷电、暴风雪、地震与暴雨，记得进补给站歇脚。</p>
+
+        <div class="home-stats">
+          <div><b>14</b><span>名山 / 长城</span></div>
+          <div><b>112</b><span>著名景点</span></div>
+          <div><b>42</b><span>途中补给站</span></div>
+          <div><b>12</b><span>生肖 / 在线</span></div>
+        </div>
+
+        <div class="mountain-section">
+          <div class="section-head">
+            <h2>选择今天要爬的山 <small>14 条真实路线 · 每座山有专属景点、地形与旁白</small></h2>
+            <button class="btn btn-ghost btn-sm" id="previewVoiceBtn" type="button">🔊 试听山峰解说</button>
+          </div>
+          <div class="mountain-grid" id="mountainGrid"></div>
+          <div class="mountain-detail" id="mountainDetail"></div>
+        </div>
+
+        <div class="zodiac-section">
+          <h2>选择你的卡通生肖 <small>十二只 Q 版萌宠，各有登山天赋</small></h2>
+          <div class="zodiac-grid" id="zodiacGrid"></div>
+          <div class="zodiac-detail" id="zodiacDetail"></div>
+        </div>
+
+        <div class="setup-row">
+          <div class="kit-section">
+            <h2>选择出发装备 <small>负重越高越稳，但更耗体力</small></h2>
+            <div class="kit-grid" id="kitGrid"></div>
+          </div>
+          <div class="online-section">
+            <h2>同行方式 <small>可通过服务器与好友联机</small></h2>
+            <div class="online-box">
+              <label>昵称<input id="nameInput" type="text" maxlength="12" placeholder="香山旅人" value="香山旅人"></label>
+              <label>房间号<input id="roomInput" type="text" maxlength="12" placeholder="XIANGSHAN" value="XIANGSHAN"></label>
+              <button class="btn btn-ghost btn-sm" id="lobbyBtn" type="button">🌐 切换联机 / 离线同行</button>
+              <div class="net-mode-line" id="netModeLine">正在检测联机服务…</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-actions">
+          <button class="btn btn-primary btn-lg" id="startBtn" type="button">整装出发　→</button>
+          <div class="best-line" id="bestLine">还没有登顶记录，去留下第一份吧</div>
+        </div>
+        <div class="home-note">
+          🖱 拖动画面环顾 · 滚轮缩放 · `V` 切换视角 · `G` 观景歇脚 · `M` 景点手册 · `P` 声音设置<br>
+          ⌨ 空格前进 · ↑ 快走 · ↓ 慢行 · R 休整 · F 进补给站 · 1–4 补给 · H 帮助 · 旁白默认关闭，按需点 🔊 朗读<br>
+          虚构玩法体验；灵山、百花山等存在开放限制，登山请以景区官方公告与自身条件为准。
+        </div>
+      </div>
+    </main>
+
+    <!-- 游戏主界面：3D 视口上的 HUD 覆盖层 -->
+    <main class="screen screen-play" id="playScreen" hidden>
+      <div class="hud-left">
+        <section class="card route-panel">
+          <div class="panel-head">
+            <h2>登山路线 · 景点标注</h2>
+            <div class="progress-num"><b id="progressPct">0%</b><span>全程</span></div>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div><div class="progress-hiker" id="progressHiker">🥾</div></div>
+          <svg class="profile" id="profileSvg" viewBox="0 0 800 150" preserveAspectRatio="none" aria-label="山峰海拔剖面"></svg>
+          <div class="node-labels" id="nodeLabels"></div>
+          <div class="hud-tip" id="routeTip">东宫门 → 香炉峰</div>
+          <div class="danger-warn" id="dangerWarn" hidden></div>
+          <button class="btn btn-ghost btn-sm narrate-btn" id="narrateBtn" type="button" title="手动朗读当前景点介绍">🔊 朗读当前景点</button>
+          <div class="safehouse-bar" id="safeHouseBar" hidden>
+            <div><b id="safeHouseName">🏠 青云避风屋</b><small id="safeHouseTip">可补给、避险休整并解除灾害</small></div>
+            <button class="btn btn-safe btn-sm" id="safeHouseBtn" type="button">进站补给 <kbd>F</kbd></button>
+          </div>
+        </section>
+
+        <section class="card stats-card">
+          <div class="card-title">身体状态 <span class="muted" id="statusTag">状态良好</span></div>
+          <div class="stat" data-stat="stamina">
+            <div class="stat-row"><span>⚡ 体力</span><b id="staminaVal">100</b></div>
+            <div class="bar"><i id="staminaBar"></i></div>
+          </div>
+          <div class="stat" data-stat="water">
+            <div class="stat-row"><span>💧 水分</span><b id="waterVal">100</b></div>
+            <div class="bar"><i id="waterBar"></i></div>
+          </div>
+          <div class="stat" data-stat="morale">
+            <div class="stat-row"><span>🍁 兴致</span><b id="moraleVal">100</b></div>
+            <div class="bar"><i id="moraleBar"></i></div>
+          </div>
+          <div class="status-chips" id="statusChips"></div>
+          <div class="meta-grid">
+            <div><span>已用时间</span><b id="elapsedVal">0 分钟</b></div>
+            <div><span>文明值</span><b id="meritVal">0</b></div>
+            <div><span>当前海拔</span><b id="altitudeVal">150 m</b></div>
+            <div><span>下一段坡度</span><b id="gradeVal">平缓</b></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="hud-right">
+        <section class="card action-card">
+          <div class="card-title">行动选择 <span class="muted" id="nextNodeTip">下一站：勤政殿</span></div>
+          <div class="pace-grid" id="paceGrid">
+            <button class="pace-btn" data-pace="steady" type="button">
+              <b>稳步攀登</b><small>均衡推进 · 消耗适中</small><kbd>空格</kbd>
+            </button>
+            <button class="pace-btn" data-pace="rush" type="button">
+              <b>加快脚步</b><small>进度更快 · 体力翻倍</small><kbd>↑</kbd>
+            </button>
+            <button class="pace-btn" data-pace="slow" type="button">
+              <b>慢行赏景</b><small>省力省水 · 耗时更多</small><kbd>↓</kbd>
+            </button>
+            <button class="pace-btn" data-pace="rest" type="button">
+              <b>原地休整</b><small>恢复体力 · 消耗时间</small><kbd>R</kbd>
+            </button>
+          </div>
+          <div class="supply-title">随身补给 <span class="muted">点击或按 1–4 使用</span></div>
+          <div class="supply-grid" id="supplyGrid"></div>
+        </section>
+
+        <section class="card team-card">
+          <div class="card-title">同行队伍 <span class="muted" id="teamCount">12 / 12 人</span></div>
+          <div class="team-tools" id="teamTools">
+            <button class="mini-btn" id="cheerBtn" type="button">💪 给大家加油</button>
+            <button class="mini-btn" id="waterBtn" type="button">💧 分享补给</button>
+          </div>
+          <div class="team-log" id="teamLog"></div>
+          <ul class="team-list" id="teamList"></ul>
+        </section>
+
+        <section class="card log-card">
+          <div class="card-title">行程记录 <span class="muted">拖动画面环顾 3D 山景</span></div>
+          <ul class="log-list" id="logList"></ul>
+        </section>
+      </div>
+    </main>
+
+    <!-- 事件 / 灾害 / 分岔 / 景点 / 帮助弹窗 -->
+    <div class="overlay" id="modalOverlay" hidden>
+      <div class="modal" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-tag" id="modalTag">山中遭遇</div>
+        <h2 id="modalTitle"></h2>
+        <p id="modalDesc"></p>
+        <div class="modal-extra" id="modalExtra"></div>
+        <div class="choices" id="modalChoices"></div>
+        <div class="modal-foot" id="modalFoot" hidden>
+          <button class="btn btn-ghost btn-sm" id="modalReadBtn" type="button" hidden>🔊 朗读这段</button>
+          <button class="btn btn-ghost" id="modalCloseBtn" type="button">知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 著名景点手册弹窗 -->
+    <div class="overlay" id="spotOverlay" hidden>
+      <div class="modal spot-modal" role="dialog" aria-modal="true" aria-labelledby="spotTitle">
+        <div class="modal-tag">📍 著名景点手册</div>
+        <h2 id="spotTitle">香山 · 8 处著名景点</h2>
+        <p>点击任一景点查看详细介绍，并可听同款中文语音解说。已抵达的景点会点亮。</p>
+        <div class="spot-list" id="spotList"></div>
+        <div class="spot-detail" id="spotDetail" hidden>
+          <div class="spot-detail-head">
+            <b id="spotDetailName"></b>
+            <button class="btn btn-ghost btn-sm" id="spotReadBtn" type="button">🔊 朗读介绍</button>
+          </div>
+          <small id="spotDetailAlt"></small>
+          <p id="spotDetailText"></p>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" id="spotCloseBtn" type="button">关闭手册</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 联机大厅弹窗 -->
+    <div class="overlay" id="lobbyOverlay" hidden>
+      <div class="modal lobby-modal" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
+        <div class="modal-tag">🌐 12 人在线同行</div>
+        <h2 id="lobbyTitle">加入登山队</h2>
+        <p>检测到本机联机服务。输入昵称和房间号，最多可 12 人同屏攀登同一座山、共同经历灾害并在补给站集合。也可以选择离线模式，与 11 位卡通生肖 AI 伙伴同行。</p>
+        <div class="lobby-form">
+          <label>昵称<input id="lobbyName" type="text" maxlength="12" value="香山旅人"></label>
+          <label>房间号<input id="lobbyRoom" type="text" maxlength="12" value="XIANGSHAN"></label>
+        </div>
+        <div class="choices" id="lobbyChoices">
+          <button class="choice-btn" id="lobbyJoinBtn" type="button">
+            <div class="choice-head"><span class="choice-num">1</span><b>加入在线房间</b></div>
+            <small>与同一房间、同一座山的好友实时同步</small>
+          </button>
+          <button class="choice-btn" id="lobbyOfflineBtn" type="button">
+            <div class="choice-head"><span class="choice-num">2</span><b>离线 12 生肖同行</b></div>
+            <small>无需服务器，11 位卡通生肖 AI 伙伴陪你爬完全程</small>
+          </button>
+        </div>
+        <div class="lobby-error" id="lobbyError" hidden></div>
+      </div>
+    </div>
+
+    <!-- 结算界面 -->
+    <main class="screen screen-result" id="resultScreen" hidden>
+      <div class="result-card">
+        <div class="result-main">
+          <div class="result-badge" id="resultBadge">登顶结算</div>
+          <div class="rank-medal" id="resultRankMedal" hidden></div>
+          <div class="grade" id="resultGrade">A</div>
+          <h1 id="resultTitle">登顶香山！</h1>
+          <p class="result-desc" id="resultDesc"></p>
+          <div class="result-grid" id="resultGrid"></div>
+          <div class="result-ranking" id="resultRankList" hidden></div>
+          <div class="result-history" id="resultHistory" hidden></div>
+          <div class="result-quote" id="resultQuote"></div>
+          <div class="result-actions">
+            <button class="btn btn-primary btn-lg" id="restartBtn" type="button">再爬一次　↻</button>
+            <button class="btn btn-ghost" id="backHomeBtn" type="button">返回选山界面</button>
+            <button class="btn btn-ghost" id="resultNextBtn" type="button">挑战下一座山　→</button>
+            <button class="btn btn-ghost" id="resultVoiceBtn" type="button">🔊 朗读结语</button>
+          </div>
+        </div>
+        <div class="result-stage" id="resultStage">
+          <div class="stage-caption" id="stageCaption">🏆 登顶领奖台</div>
+          <div class="stage-note" id="stageNote">登顶成功即可站上 3D 领奖台，与 12 位登山者同台合影</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 观景 / 歇脚实景氛围层 -->
+    <div class="scenery-veil" id="sceneryVeil" hidden>
+      <div class="scenery-card">
+        <div class="scenery-tag" id="sceneryTag">🌄 山间观景</div>
+        <h2 id="sceneryTitle"></h2>
+        <p id="sceneryText"></p>
+        <button class="btn btn-primary btn-sm" id="sceneryExitBtn" type="button">继续登山</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/zodiac.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/mountains.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/rank.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

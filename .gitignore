@@ -1,0 +1,9 @@
+# 临时预览截图与本地缓存
+preview-*.png
+*.log
+.DS_Store
+Thumbs.db
+node_modules/
+
+# 备份目录（位于项目上级 backups/，不纳入仓库）
+backups/
