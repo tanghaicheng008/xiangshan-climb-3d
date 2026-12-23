@@ -671,3 +671,133 @@ body[data-disaster="downpour"] .topbar { background: rgba(205, 220, 226, .86); }
 .result-ranking, .result-history { margin-top: 8px; padding: 7px 10px; }
 .result-quote { margin: 9px 0 12px; padding: 8px 11px; font-size: 12px; }
 .result-stage { min-height: 400px; }
+
+/* ========== 手机竖屏适配：3D 场景常驻 + 上下紧凑 HUD + 可展开详情 ========== */
+.mobile-detail-btn { display: none; }
+
+@media (max-width: 720px) {
+  body, html { overflow: hidden; }
+  .topbar { flex-wrap: nowrap; gap: 5px; padding: 6px 8px; min-height: 46px; }
+  .brand { font-size: 13px; gap: 4px; }
+  .brand-leaf { font-size: 16px; }
+  .brand em { font-size: 9px; padding: 1px 4px; }
+  .run-header { gap: 4px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  .place-pill, .alt-pill, .weather-pill, .clock-pill, .mountain-pill, .net-pill {
+    font-size: 10px; padding: 4px 7px; white-space: nowrap;
+  }
+  .place-pill { max-width: 78px; overflow: hidden; text-overflow: ellipsis; }
+  .alt-pill, .weather-pill, .net-pill { display: none; }
+  .mountain-pill { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-right { gap: 4px; flex: 0 0 auto; }
+  .icon-btn { width: 27px; height: 27px; font-size: 13px; }
+  .clock-pill { padding: 4px 6px; font-size: 10px; }
+
+  #app > .screen-play {
+    position: fixed; inset: 48px 0 0; display: block;
+    padding: 0; overflow: hidden; pointer-events: none;
+  }
+  #app > .screen-home, #app > .screen-result {
+    position: fixed; inset: 48px 0 0; overflow-y: auto;
+    padding: 10px 10px 24px; -webkit-overflow-scrolling: touch;
+  }
+  .hud-left, .hud-right {
+    position: fixed; left: 8px; right: 8px; width: auto;
+    max-height: none; overflow: visible; gap: 6px;
+    pointer-events: none;
+  }
+  .hud-left { top: 54px; }
+  .hud-right { bottom: 8px; max-height: 42vh; overflow-y: auto; scrollbar-width: none; }
+  .hud-right::-webkit-scrollbar { display: none; }
+  .hud-left > .card, .hud-right > .card { pointer-events: auto; padding: 8px 10px; }
+
+  /* 详情切换按钮：仅手机显示 */
+  .route-panel .panel-head { gap: 5px; }
+  .route-panel .progress-num { margin-left: auto; }
+  .route-panel .progress-hiker { font-size: 13px; transform: translate(-35%, -58%); }
+  .mobile-detail-btn {
+    display: inline-flex; align-items: center; padding: 4px 9px; margin-left: 2px;
+    border-radius: 999px; border: 1px solid rgba(34, 51, 42, .18);
+    background: #fff; color: var(--pine); font-size: 11px; font-weight: 800; white-space: nowrap;
+  }
+  .mobile-detail-btn[aria-expanded="true"] {
+    background: var(--maple); border-color: var(--maple); color: #fff;
+  }
+
+  /* 默认：路线卡仅保留标题、进度条与关键安全提示 */
+  .route-panel .panel-head h2 { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-panel .progress-num b { font-size: 16px; }
+  .route-panel .progress-num span { font-size: 9px; margin-left: 2px; }
+  .route-panel .progress-track { margin: 6px 0 0; height: 7px; }
+  .route-panel .profile, .route-panel .node-labels, .route-panel .hud-tip,
+  .route-panel .narrate-btn { display: none; }
+  .route-panel .danger-warn { display: inline-flex; margin-top: 6px; font-size: 10px; padding: 4px 8px; }
+  .safehouse-bar { margin-top: 6px; padding: 6px 8px; }
+  .safehouse-bar b { font-size: 11px; }
+  .safehouse-bar small { display: none; }
+  .btn-sm { padding: 6px 10px; font-size: 11px; }
+
+  /* 默认：身体状态压缩为三列迷你条 */
+  .stats-card .card-title, .stats-card .status-chips, .stats-card .meta-grid { display: none; }
+  .stats-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 7px 10px; }
+  .stats-card .stat { margin-bottom: 0; min-width: 0; }
+  .stat-row { font-size: 10px; margin-bottom: 3px; gap: 3px; }
+  .bar { height: 5px; }
+
+  /* 默认：底部行动栏紧凑横排 */
+  .action-card .card-title, .action-card .supply-title, .supply-btn kbd { display: none; }
+  .pace-grid { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .pace-btn { padding: 7px 3px; text-align: center; border-radius: 9px; }
+  .pace-btn b { font-size: 11px; white-space: nowrap; }
+  .pace-btn small, .pace-btn kbd { display: none; }
+  .supply-grid { grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
+  .supply-btn { padding: 5px 2px; border-radius: 9px; }
+  .supply-icon { font-size: 16px; }
+  .supply-btn b { font-size: 9px; margin-top: 1px; }
+  .supply-btn small { display: none; }
+  .supply-btn em { font-size: 9px; right: 3px; top: 2px; }
+  .team-card, .log-card { display: none; }
+
+  /* 展开：路线剖面、景点徽章、朗读、完整状态、队伍与记录 */
+  body.mobile-detail-open .hud-left {
+    max-height: 46vh; overflow-y: auto; z-index: 22; pointer-events: auto;
+    padding-right: 2px; scrollbar-width: thin;
+  }
+  body.mobile-detail-open .route-panel .profile { display: block; height: 62px; }
+  body.mobile-detail-open .route-panel .node-labels { display: flex; }
+  body.mobile-detail-open .route-panel .hud-tip { display: block; }
+  body.mobile-detail-open .route-panel .narrate-btn { display: block; }
+  body.mobile-detail-open .stats-card { display: block; padding: 8px 10px; }
+  body.mobile-detail-open .stats-card .card-title,
+  body.mobile-detail-open .stats-card .status-chips { display: flex; }
+  body.mobile-detail-open .stats-card .meta-grid { display: grid; }
+  body.mobile-detail-open .stats-card .card-title { margin-bottom: 8px; }
+  body.mobile-detail-open .stats-card .stat { margin-bottom: 8px; }
+  body.mobile-detail-open .stat-row { font-size: 12px; margin-bottom: 4px; }
+  body.mobile-detail-open .bar { height: 8px; }
+  body.mobile-detail-open .hud-right { max-height: 42vh; }
+  body.mobile-detail-open .team-card,
+  body.mobile-detail-open .log-card { display: block; }
+  body.mobile-detail-open .log-card { max-height: 140px; }
+
+  /* 浮层避让上下 HUD */
+  .disaster-banner { top: 54px; z-index: 25; padding: 7px 10px; gap: 7px; max-width: calc(100vw - 16px); }
+  .disaster-banner b { font-size: 12px; }
+  .disaster-banner small { font-size: 10px; }
+  .disaster-steps { font-size: 10px; padding: 3px 6px; }
+  .subtitle-bar { bottom: 128px; max-width: calc(100vw - 24px); font-size: 11px; padding: 7px 11px; }
+  .toast { bottom: 140px; font-size: 11px; padding: 7px 12px; max-width: calc(100vw - 24px); text-align: center; }
+  .sound-panel { top: 52px; right: 8px; width: calc(100vw - 16px); }
+  .scenery-veil { inset: 48px 0 0; padding-bottom: 128px; }
+  .scenery-card { padding: 12px 14px; }
+  .scenery-card h2 { font-size: 17px; }
+  .scenery-card p { font-size: 12px; margin-bottom: 8px; }
+  .modal { padding: 16px; max-height: 82vh; }
+  .modal h2 { font-size: 19px; }
+  .modal > p { font-size: 13px; line-height: 1.65; }
+  .home-card h1 { font-size: 28px; }
+  .eyebrow { font-size: 10px; letter-spacing: .06em; }
+  .home-stats { grid-template-columns: repeat(2, 1fr); }
+  .zodiac-grid { grid-template-columns: repeat(3, 1fr); }
+  .result-grid { grid-template-columns: repeat(2, 1fr); }
+  .result-stage { min-height: 180px; }
+}

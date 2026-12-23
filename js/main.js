@@ -319,8 +319,18 @@
     syncMusic();
   }
 
+  function setMobileDetail(open) {
+    document.body.classList.toggle('mobile-detail-open', !!open);
+    var btn = $('mobileDetailBtn');
+    if (btn) {
+      btn.textContent = open ? '✕ 收起' : '📋 详情';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
+
   function doAdvance(paceId) {
     if (!state || state.ended || R.isModalOpen() || R.isSpotOpen()) return;
+    setMobileDetail(false);
     if (scenicMode && scenicMode !== 'view') setScenic(null);
     state.soloRoom = onlineMode && N.getPlayers().length <= 1;
     if (A) A.unlock();
@@ -613,6 +623,11 @@
       else R.toast('当前浏览器不支持语音朗读');
     });
     $('audioBtn').addEventListener('click', toggleAudio);
+    if ($('mobileDetailBtn')) {
+      $('mobileDetailBtn').addEventListener('click', function () {
+        setMobileDetail(!document.body.classList.contains('mobile-detail-open'));
+      });
+    }
     $('narrateBtn').addEventListener('click', function () {
       if (!state) return;
       var node = S.currentNode(state);
