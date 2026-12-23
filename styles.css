@@ -688,14 +688,14 @@ body[data-disaster="downpour"] .topbar { background: rgba(205, 220, 226, .86); }
   max-height: none; overflow: visible; gap: 8px;
   pointer-events: none;
 }
-.hud-left { top: 62px; display: flex; flex-direction: row; align-items: stretch; }
-.hud-right { bottom: 12px; margin: 0 auto; max-width: 820px; }
+.hud-left { top: 62px; display: flex; flex-direction: column; gap: 6px; width: min(460px, calc(100vw - 24px)); }
+.hud-right { bottom: 12px; margin: 0 auto; width: min(480px, calc(100vw - 24px)); }
 .hud-left > .card, .hud-right > .card { pointer-events: auto; padding: 9px 12px; }
 
-/* 默认：顶部路线进度 + 三列迷你身体状态 */
-.route-panel { flex: 1 1 auto; min-width: 0; }
+/* 默认：与手机端一致的上下紧凑卡片 */
+.route-panel { flex: none; }
 .stats-card {
-  flex: 0 0 clamp(230px, 30vw, 350px);
+  flex: none;
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: center;
 }
 .route-panel .panel-head { gap: 6px; }
@@ -718,14 +718,14 @@ body[data-disaster="downpour"] .topbar { background: rgba(205, 220, 226, .86); }
 .stat-row { font-size: 10px; margin-bottom: 3px; gap: 3px; }
 .bar { height: 5px; }
 
-/* 默认：底部行动栏（节奏 + 补给同排） */
-.action-card { display: flex; align-items: center; gap: 10px; }
+/* 默认：底部行动栏（节奏一行 + 补给一行，与手机端一致） */
+.action-card { display: block; }
 .action-card .card-title, .action-card .supply-title,
 .supply-btn kbd, .pace-btn small, .pace-btn kbd { display: none; }
-.pace-grid { flex: 1 1 auto; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.pace-btn { padding: 7px 4px; text-align: center; border-radius: 9px; }
-.pace-btn b { font-size: 11px; white-space: nowrap; }
-.supply-grid { flex: 0 0 auto; grid-template-columns: repeat(4, minmax(62px, 1fr)); gap: 6px; margin-top: 0; }
+.pace-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pace-btn { padding: 8px 4px; text-align: center; border-radius: 9px; }
+.pace-btn b { font-size: 12px; white-space: nowrap; }
+.supply-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
 .supply-btn { padding: 5px 3px; border-radius: 9px; }
 .supply-icon { font-size: 16px; }
 .supply-btn b { font-size: 9px; margin-top: 1px; }
@@ -810,8 +810,8 @@ body.mobile-detail-open .log-card { max-height: 140px; }
   #app > .screen-home, #app > .screen-result {
     inset: 48px 0 0; padding: 10px 10px 24px; -webkit-overflow-scrolling: touch;
   }
-  .hud-left, .hud-right { left: 8px; right: 8px; gap: 6px; }
-  .hud-left { top: 54px; flex-direction: column; }
+  .hud-left, .hud-right { left: 8px; right: 8px; width: auto; gap: 6px; }
+  .hud-left { top: 54px; }
   .hud-right { bottom: 8px; max-height: 42vh; overflow-y: auto; scrollbar-width: none; }
   .hud-right::-webkit-scrollbar { display: none; }
   .hud-left > .card, .hud-right > .card { padding: 8px 10px; }
