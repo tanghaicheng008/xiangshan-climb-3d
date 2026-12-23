@@ -5,7 +5,25 @@
   var T = global.THREE;
   var CH = global.XS_CHARACTERS;
   var D = global.XS_DATA;
+  var TOON = global.XS_TOON;
   var SIZE = 280, HALF = SIZE / 2;
+
+  // 风格化材质快捷入口：XS_TOON 缺席时安全降级为原生材质
+  function tMat(color, opts) {
+    if (TOON) return TOON.m(color, opts);
+    var p = { color: color, roughness: 0.92, metalness: 0 };
+    if (opts && opts.map) p.map = opts.map;
+    if (opts && opts.vertexColors) p.vertexColors = true;
+    if (opts && opts.flatShading) p.flatShading = true;
+    if (opts && opts.transparent) { p.transparent = true; p.opacity = opts.opacity || 1; }
+    if (opts && opts.side) p.side = opts.side;
+    return new T.MeshStandardMaterial(p);
+  }
+  function ink(obj, width) { if (TOON && obj) TOON.addInk(obj, width); return obj; }
+  function tStd(params, opts) {
+    var m = new T.MeshStandardMaterial(params);
+    return TOON ? TOON.patch(m, opts || { cel: true, edge: 0.54, soft: 0.05 }) : m;
+  }
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function smoothstep(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
@@ -34,6 +52,7 @@
   var scene, camera, renderer, canvas, clock;
   var trailCurve, hiker, sunLight, hemiLight, fillLight, skyMat, sunDisc;
   var weatherParticles = {}, cloudGroup = null, smokePoints = null;
+  var toonCloudMat = null, grassMesh = null;
   var mistGroup = null, birdGroup = null, waterMesh = null;
   var scenicMode = null, scenicGroup = null, scenicLight = null, scenicFlames = [], scenicSteam = null;
   var texGround = null, texStone = null, texWood = null, texMist = null;
@@ -109,9 +128,9 @@
   function buildAtmosphere() {
     var rng = rngFactory(8848);
     var rings = [
-      { dist: 188, h: 46, tone: 0x809188, seed: 11 },
-      { dist: 248, h: 72, tone: 0x9aac9f, seed: 29 },
-      { dist: 322, h: 98, tone: 0xb6c3ba, seed: 47 }
+      { dist: 188, h: 46, tone: 0x769684, seed: 11 },
+      { dist: 248, h: 72, tone: 0x9ab4a9, seed: 29 },
+      { dist: 322, h: 98, tone: 0xbecfc6, seed: 47 }
     ];
     rings.forEach(function (ring) {
       var seg = 72, verts = [], cols = [];
@@ -137,6 +156,7 @@
       geo.setIndex(idx);
       geo.computeVertexNormals();
       var mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: true }));
+      mesh.userData.farHills = true;
       scene.add(mesh);
     });
 
@@ -179,17 +199,26 @@
     var geo = new T.SphereGeometry(460, 32, 20);
     skyMat = new T.ShaderMaterial({
       uniforms: {
-        topColor: { value: new T.Color(c ? c.skyTop : 0x5d8fb5) },
-        horizonColor: { value: new T.Color(c ? c.skyHorizon : 0xe9dcc6) },
+        topColor: { value: new T.Color(c ? c.skyTop : 0x4b91d6) },
+        midColor: { value: new T.Color(c ? c.skyMid : 0x93cbe9) },
+        horizonColor: { value: new T.Color(c ? c.skyHorizon : 0xf7e6c6) },
+        lowColor: { value: new T.Color(0xdcefe4) },
         sunColor: { value: new T.Color(0xffe7b8) },
         sunDir: { value: new T.Vector3(0.4, 0.6, -0.7) },
         glow: { value: 0.9 }
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 topColor,horizonColor,sunColor,sunDir; uniform float glow; varying vec3 vDir;' +
-        'void main(){ float h=clamp((vDir.y+0.12)/1.12,0.0,1.0); vec3 col=mix(horizonColor,topColor,pow(h,0.72));' +
-        'float s=max(dot(normalize(vDir),normalize(sunDir)),0.0);' +
-        'col+=sunColor*pow(s,22.0)*glow*0.38+sunColor*pow(s,320.0)*glow*1.25;' +
+      fragmentShader: 'uniform vec3 topColor,midColor,horizonColor,lowColor,sunColor,sunDir; uniform float glow; varying vec3 vDir;' +
+        'float xsHash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }' +
+        'void main(){' +
+        'vec3 d=normalize(vDir); float t=clamp(d.y,0.0,1.0);' +
+        'vec3 col=mix(horizonColor,midColor,smoothstep(0.0,0.24,pow(t,0.85)));' +
+        'col=mix(col,topColor,smoothstep(0.20,0.88,pow(t,0.78)));' +
+        'float haze=pow(1.0-smoothstep(-0.06,0.14,d.y),2.0);' +
+        'col=mix(col,lowColor,haze*0.72);' +
+        'float cosA=max(dot(d,normalize(sunDir)),0.0);' +
+        'col+=sunColor*(pow(cosA,90.0)*0.75+pow(cosA,11.0)*0.28+pow(cosA,2.2)*0.08)*glow;' +
+        'col+=(xsHash(gl_FragCoord.xy)-0.5)*0.008;' +
         'gl_FragColor=vec4(col,1.0); }',
       side: T.BackSide, depthWrite: false, fog: false
     });
@@ -197,27 +226,39 @@
     scene.add(dome);
 
     sunDisc = new T.Mesh(
-      new T.SphereGeometry(13, 20, 14),
-      new T.MeshBasicMaterial({ color: 0xfff1cc, fog: false, transparent: true, opacity: 0.92, depthWrite: false })
+      new T.SphereGeometry(9.5, 20, 14),
+      new T.MeshBasicMaterial({ color: 0xfff3d4, fog: false, transparent: true, opacity: 0.78, depthWrite: false })
     );
     scene.add(sunDisc);
 
-    // 云层：多组半透明柔云，随时间缓慢飘移
+    // 手绘蓬松积云：底部平坦云腹 + 偏侧隆起云冠，三色渐变与银边
     cloudGroup = new T.Group();
     var rng = rngFactory(7311);
-    var cloudMat = new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.62, fog: true, depthWrite: false });
-    for (var i = 0; i < 16; i++) {
+    toonCloudMat = TOON ? TOON.cloudMaterial(0) : new T.MeshLambertMaterial({ color: 0xfff8e8, transparent: true, opacity: 0.86, depthWrite: false });
+    var puffGeo = new T.SphereGeometry(1, 12, 9);
+    for (var i = 0; i < 13; i++) {
       var g = new T.Group();
-      var puffs = 3 + Math.floor(rng() * 3);
-      for (var j = 0; j < puffs; j++) {
-        var r = 7 + rng() * 7;
-        var puff = new T.Mesh(new T.SphereGeometry(r, 10, 8), cloudMat);
-        puff.scale.set(1.5, 0.55, 0.85);
-        puff.position.set((j - puffs / 2) * 9 + (rng() - 0.5) * 4, (rng() - 0.5) * 2.5, (rng() - 0.5) * 5);
+      var belly = 5 + Math.floor(rng() * 4);
+      var crown = 4 + Math.floor(rng() * 3);
+      for (var j = 0; j < belly; j++) {
+        var r = 5.5 + rng() * 4.5;
+        var puff = new T.Mesh(puffGeo, toonCloudMat);
+        puff.scale.set(r * 1.35, r * 0.52, r * 0.92);
+        puff.position.set((j - (belly - 1) / 2) * 6.8 + (rng() - 0.5) * 3, (rng() - 0.5) * 1.4, (rng() - 0.5) * 4);
         g.add(puff);
       }
-      var ang = rng() * Math.PI * 2, dist = 120 + rng() * 130;
-      g.position.set(Math.cos(ang) * dist, 95 + rng() * 42, Math.sin(ang) * dist);
+      for (var k = 0; k < crown; k++) {
+        var cr = 5.0 + rng() * 5.0;
+        var top = new T.Mesh(puffGeo, toonCloudMat);
+        top.scale.set(cr * 1.05, cr * 0.95, cr * 0.9);
+        top.position.set((k - (crown - 1) / 2) * 7.0 + 2.5, 4.0 + rng() * 4.5, (rng() - 0.5) * 5);
+        g.add(top);
+      }
+      var ang = rng() * Math.PI * 2, dist = 135 + rng() * 140;
+      var far = i >= 8;
+      g.position.set(Math.cos(ang) * dist, (far ? 132 : 96) + rng() * 36, Math.sin(ang) * dist);
+      g.scale.setScalar(far ? 1.55 : 1.0);
+      g.userData.drift = (rng() * 0.6 + 0.35) * (i % 2 ? 1 : -1);
       cloudGroup.add(g);
     }
     scene.add(cloudGroup);
@@ -242,14 +283,16 @@
       if (c.snow > 0 && rel > 1 - c.snow) {
         col.lerp(cSnow, smoothstep(1 - c.snow, 0.98, rel) * 0.86);
       }
-      var v = 0.93 + 0.12 * Math.sin(x * 0.41 + z * 0.37) + 0.05 * Math.cos(x * 0.9 - z * 0.7);
+      // 手绘感斑驳笔触：让草坡/岩壁/雪线之间呈现柔和色块过渡
+      var v = 0.92 + 0.11 * Math.sin(x * 0.23 + z * 0.19) + 0.07 * Math.cos(x * 0.51 - z * 0.43)
+        + 0.035 * Math.sin(x * 1.1 + z * 0.9);
       cols.push(clamp(col.r * v, 0, 1), clamp(col.g * v, 0, 1), clamp(col.b * v, 0, 1));
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
     geo.computeVertexNormals();
     texGround = makeTex('ground', 18, 18);
-    var terrain = new T.Mesh(geo, new T.MeshStandardMaterial({
-      vertexColors: true, map: texGround, roughness: 0.96, metalness: 0
+    var terrain = new T.Mesh(geo, tMat(0xffffff, {
+      vertexColors: true, map: texGround, cel: true, edge: 0.50, soft: 0.055, shadowTint: 0x7c8fcb, roughness: 0.98
     }));
     terrain.receiveShadow = true;
     scene.add(terrain);
@@ -265,9 +308,9 @@
       }
       waterGeo.computeVertexNormals();
       var wtex = makeTex('stone', 2, 18);
-      waterMesh = new T.Mesh(waterGeo, new T.MeshStandardMaterial({
+      waterMesh = new T.Mesh(waterGeo, tStd({
         color: 0x5d9fbe, map: wtex, roughness: 0.18, metalness: 0.18, transparent: true, opacity: 0.86
-      }));
+      }, { cel: false }));
       scene.add(waterMesh);
     }
   }
@@ -300,8 +343,8 @@
     geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    var trail = new T.Mesh(geo, new T.MeshStandardMaterial({
-      color: isWall ? 0xbfb39a : 0xb8ac96, roughness: 0.94, side: T.DoubleSide
+    var trail = new T.Mesh(geo, tMat(isWall ? 0xc9bba0 : 0xc2b49b, {
+      cel: true, edge: 0.52, soft: 0.05, roughness: 0.94, side: T.DoubleSide
     }));
     trail.receiveShadow = true;
     scene.add(trail);
@@ -309,15 +352,15 @@
     // 石阶 / 城砖（带石材纹理）
     texStone = makeTex('stone', 1, 1);
     var stepGeo = new T.BoxGeometry(isWall ? 4.6 : 3.7, 0.16, 0.44);
-    var stepMatA = new T.MeshStandardMaterial({ color: isWall ? 0xb7a88d : 0xc9bda6, map: texStone, roughness: 0.9 });
-    var stepMatB = new T.MeshStandardMaterial({ color: isWall ? 0x9c8f78 : 0xa89c87, map: texStone, roughness: 0.92 });
+    var stepMatA = tMat(isWall ? 0xbca98a : 0xd0c3aa, { map: texStone, cel: true, edge: 0.54, roughness: 0.9 });
+    var stepMatB = tMat(isWall ? 0xa29279 : 0xb2a48c, { map: texStone, cel: true, edge: 0.54, roughness: 0.92 });
     var stepInst = new T.InstancedMesh(stepGeo, stepMatA, Math.ceil(samples / 3));
     var stepInstB = new T.InstancedMesh(stepGeo, stepMatB, Math.ceil(samples / 3));
     var dummy = new T.Object3D(), ia = 0, ib = 0;
 
     // 护栏立柱（普通山道）或城墙垛口（长城主题）
     var postGeo = isWall ? new T.BoxGeometry(0.85, 1.75, 2.6) : new T.CylinderGeometry(0.11, 0.13, 1.25, 6);
-    var postMat = new T.MeshStandardMaterial({ color: isWall ? 0x9e927c : 0x7d4c34, roughness: 0.92 });
+    var postMat = tMat(isWall ? 0xa6987d : 0x835238, { cel: true, edge: 0.54, roughness: 0.92 });
     var postInst = new T.InstancedMesh(postGeo, postMat, isWall ? 240 : 80);
     var crenelGeo = new T.BoxGeometry(0.65, 0.68, 0.55);
     var crenelInst = isWall ? new T.InstancedMesh(crenelGeo, postMat, 480) : null;
@@ -417,40 +460,121 @@
       bushes.push({ x: bx, y: heightAt(bx, bz), z: bz, s: 0.5 + rng() * 0.9 });
     }
 
+    // 风吹草甸：沿古道两侧与开阔坡地成簇分布，手机端自动减半
+    var grassCount = (global.innerWidth < 760 ? 1300 : 2400);
+    var grassSpots = [], grassCols = [];
+    var gPalette = c.theme === 'alpine'
+      ? [0x8ea666, 0xa8b974, 0xc3b66e, 0x6f8e5c]
+      : c.theme === 'imperial'
+        ? [0x8ba55e, 0xc0a85c, 0xd19b55, 0x78945a]
+        : [0x7aa15a, 0x9db464, 0xc9b366, 0xd69a58, 0x6b8e54];
+    for (var g = 0; g < grassCount * 3 && grassSpots.length < grassCount; g++) {
+      var along = trailCurve.getPointAt(rng());
+      var side = (rng() < 0.5 ? -1 : 1) * (3.2 + Math.pow(rng(), 0.65) * 24);
+      var gx = along.x + side, gz = along.z + (rng() - 0.5) * 14;
+      if (gx < -132 || gx > 132 || gz < -132 || gz > 132) continue;
+      var gy = heightAt(gx, gz);
+      if (c.snow > 0 && gy / Math.max(40, c.relief) > 1 - c.snow * 0.55) continue;
+      grassSpots.push({ x: gx, y: gy + 0.04, z: gz, s: 0.65 + rng() * 1.05, rot: rng() * Math.PI * 2 });
+      grassCols.push(new T.Color(gPalette[Math.floor(rng() * gPalette.length)]));
+    }
+
+    // 山石顶点色：顶部苔绿、底部岩灰，呈现手绘分块质感
+    var rockGeo = new T.DodecahedronGeometry(1.35, 0);
+    var rp = rockGeo.attributes.position, rcols = [];
+    var rMoss = new T.Color(0x8f9f6d), rBase = new T.Color(c.rock || 0x8d8b82);
+    for (var ri = 0; ri < rp.count; ri++) {
+      var rr = clamp((rp.getY(ri) + 1.2) / 2.4, 0, 1);
+      var rcol = rBase.clone().lerp(rMoss, smoothstep(0.45, 0.95, rr) * 0.55);
+      rcols.push(rcol.r, rcol.g, rcol.b);
+    }
+    rockGeo.setAttribute('color', new T.Float32BufferAttribute(rcols, 3));
+
     var dummy = new T.Object3D();
-    function inst(geo, material, list, posY, sx, sy, sz, tinted) {
-      if (!list.length) return;
+    function inst(geo, material, list, posY, sx, sy, sz, tinted, extraColors) {
+      if (!list.length) return null;
       var m = new T.InstancedMesh(geo, material, list.length);
       m.castShadow = true; m.receiveShadow = true;
       list.forEach(function (t, idx) {
         dummy.position.set(t.x, t.y + posY * t.s, t.z);
         dummy.scale.set(t.s * sx, t.s * sy, t.s * sz);
-        dummy.rotation.set(0, idx * 1.13, 0);
+        dummy.rotation.set(0, t.rot !== undefined ? t.rot : idx * 1.13, 0);
         dummy.updateMatrix();
         m.setMatrixAt(idx, dummy.matrix);
-        if (tinted && colors[idx]) m.setColorAt(idx, colors[idx]);
+        if (tinted) m.setColorAt(idx, (extraColors && extraColors[idx]) || colors[idx] || new T.Color(0xffffff));
       });
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
       scene.add(m);
+      return m;
     }
 
-    inst(new T.CylinderGeometry(0.20, 0.30, 2.7, 6), new T.MeshStandardMaterial({ color: 0x5d4635, roughness: 1 }), trunks, 1.25, 1, 1, 1);
-    inst(new T.ConeGeometry(1.55, 5.0, 7), new T.MeshStandardMaterial({ color: 0x355a3d, roughness: 1, flatShading: true }), pines, 4.0, 1, 1, 1);
-    inst(new T.IcosahedronGeometry(2.05, 1), new T.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), maples, 3.55, 1.12, 0.88, 1.12, true);
-    inst(new T.DodecahedronGeometry(0.85, 0), new T.MeshStandardMaterial({ color: c.grass > 0.4 ? 0x8b9d64 : 0x56784d, roughness: 1, flatShading: true }), bushes, 0.55, 1.0, 0.55, 1.0);
-    inst(new T.DodecahedronGeometry(1.35, 0), new T.MeshStandardMaterial({ color: c.rock, roughness: 1, flatShading: true }), rocks, 0.65, 1.0, 0.72, 1.0);
+    var windOpts = { cel: true, wind: 0.015, sss: 0.34, rim: 0.16, sssColor: 0xd6f086, rimColor: 0xbfff8a, soft: 0.055 };
+    inst(new T.CylinderGeometry(0.18, 0.34, 2.8, 6),
+      tMat(0x634a36, { cel: true, wind: 0.004, roughness: 1 }), trunks, 1.30, 1, 1, 1);
+    // 分层伞形松冠：三层渐亮，风吹摆动
+    inst(new T.ConeGeometry(1.78, 2.65, 7),
+      tMat(0x2f5b3e, windOpts), pines, 3.25, 1, 1, 1, false);
+    inst(new T.ConeGeometry(1.36, 2.45, 7),
+      tMat(0x3c7049, windOpts), pines, 4.75, 1, 1, 1, false);
+    inst(new T.ConeGeometry(0.92, 2.15, 7),
+      tMat(0x4e8656, windOpts), pines, 6.15, 1, 1, 1, false);
+    // 蓬松多团枫冠：三团错位 + 顶部暖黄 + 底部冷绿
+    var maplePalette = colors;
+    inst(new T.IcosahedronGeometry(1.42, 2),
+      tMat(0xffffff, { cel: true, wind: 0.022, sss: 0.42, rim: 0.20, roughness: 0.95, soft: 0.055 }),
+      maples, 3.05, 1.18, 0.92, 1.18, true, maplePalette);
+    inst(new T.IcosahedronGeometry(1.06, 2),
+      tMat(0xffffff, { cel: true, wind: 0.026, sss: 0.48, rim: 0.24, roughness: 0.95, soft: 0.055 }),
+      maples, 4.15, 1.12, 0.86, 1.12, true, maplePalette);
+    inst(new T.IcosahedronGeometry(0.78, 1),
+      tMat(0xffe08a, { cel: true, wind: 0.030, sss: 0.50, rim: 0.26, roughness: 0.95, soft: 0.055 }),
+      maples, 4.85, 1.0, 0.72, 1.0, false);
+    inst(new T.IcosahedronGeometry(0.88, 1),
+      tMat(c.grass > 0.4 ? 0x8fa567 : 0x5e8050, { cel: true, wind: 0.036, sss: 0.38, rim: 0.14, roughness: 1 }),
+      bushes, 0.55, 1.05, 0.62, 1.05);
+    inst(rockGeo, tMat(0xffffff, { vertexColors: true, cel: true, edge: 0.50, roughness: 1 }),
+      rocks, 0.62, 1.0, 0.74, 1.0);
+
+    // 草叶簇：3 片交叉 V 折叶，底暗尖亮，不套 cel 硬带（避免草甸变死板单色）
+    var bladeGeo = buildGrassGeometry();
+    var grassMat = tMat(0xffffff, { cel: false, wind: 0.20, sss: 0.28, rim: 0.10, side: T.DoubleSide, roughness: 1 });
+    grassMesh = inst(bladeGeo, grassMat, grassSpots, 0, 1, 1, 1, true, grassCols);
+    if (grassMesh) { grassMesh.castShadow = false; grassMesh.receiveShadow = true; }
+  }
+
+  function buildGrassGeometry() {
+    var pos = [], cols = [], idx = [], v = 0;
+    var dark = new T.Color(0x5b5b5b), mid = new T.Color(0x909090), tip = new T.Color(0xbababa);
+    for (var a = 0; a < 3; a++) {
+      var ang = a * Math.PI / 3;
+      var dx = Math.cos(ang), dz = Math.sin(ang);
+      var px = -dz, pz = dx;
+      var w = 0.085, h = 0.44 + a * 0.08, lean = (a - 1) * 0.09;
+      pos.push(-px * w, 0, -pz * w); cols.push(dark.r, dark.g, dark.b);
+      pos.push(px * w, 0, pz * w); cols.push(dark.r, dark.g, dark.b);
+      pos.push(lean * 0.45 + dx * 0.04, h * 0.55, lean * 0.45 + dz * 0.04); cols.push(mid.r, mid.g, mid.b);
+      pos.push(lean + dx * 0.11, h, lean + dz * 0.11); cols.push(tip.r, tip.g, tip.b);
+      idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+      v += 4;
+    }
+    var geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
   }
 
   function roof(color, radius, height, sides) {
     var m = new T.Mesh(new T.ConeGeometry(radius, height, sides || 4),
-      new T.MeshStandardMaterial({ color: color, roughness: 0.78, flatShading: true }));
+      tMat(color, { cel: true, edge: 0.55, roughness: 0.78, flatShading: true }));
     m.castShadow = true; m.receiveShadow = true;
-    return m;
+    return ink(m, 0.075);
   }
   function box(w, h, d, color) {
-    var m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial({ color: color, roughness: 0.85 }));
+    var m = new T.Mesh(new T.BoxGeometry(w, h, d), tMat(color, { cel: true, edge: 0.55, roughness: 0.85 }));
     m.castShadow = true; m.receiveShadow = true;
-    return m;
+    return ink(m, 0.055);
   }
 
   // 景点立体标牌（Canvas 贴图 Sprite）
@@ -492,7 +616,7 @@
       var ln = Math.hypot(tan.x, tan.z) || 1;
       var nx = -tan.z / ln, nz = tan.x / ln;
       var side = (route.indexOf(n) % 2 === 0 ? 1 : -1);
-      var off = n.type === 'summit' ? 0 : 8.5 * side;
+      var off = n.type === 'summit' ? 0 : (n.type === 'gate' || n.type === 'hall' || n.type === 'temple' ? 13.5 : 10.5) * side;
       var x = pt.x + nx * off, z = pt.z + nz * off;
       var g = new T.Group();
       g.position.set(x, heightAt(x, z), z);
@@ -516,30 +640,30 @@
         vr.position.y = 5; vr.rotation.y = Math.PI / 4; g.add(vr);
       } else if (type === 'cave') {
         var rock = new T.Mesh(new T.DodecahedronGeometry(5.6, 0),
-          new T.MeshStandardMaterial({ color: terrainCfg.rock, roughness: 1, flatShading: true }));
+          tStd({ color: terrainCfg.rock, roughness: 1, flatShading: true }));
         rock.scale.set(1.35, 0.92, 1); rock.position.y = 2.7; rock.castShadow = true; g.add(rock);
         var mouth = box(2.5, 2.9, 1.4, 0x262925); mouth.position.set(0, 1.45, 4.2); g.add(mouth);
       } else if (type === 'pavilion') {
         var base = new T.Mesh(new T.CylinderGeometry(3.7, 4.1, 0.8, 8),
-          new T.MeshStandardMaterial({ color: 0xb7ad99, roughness: 1 }));
+          tStd({ color: 0xb7ad99, roughness: 1 }));
         base.position.y = 0.4; base.receiveShadow = true; g.add(base);
         for (var c = 0; c < 6; c++) {
           var a = (c / 6) * Math.PI * 2;
           var col = new T.Mesh(new T.CylinderGeometry(0.19, 0.19, 3.5, 6),
-            new T.MeshStandardMaterial({ color: 0x9e3b2a, roughness: 0.9 }));
+            tStd({ color: 0x9e3b2a, roughness: 0.9 }));
           col.position.set(Math.cos(a) * 2.7, 2.45, Math.sin(a) * 2.7); col.castShadow = true; g.add(col);
         }
         var pr = roof(0x4c6155, 5.0, 2.3, 8); pr.position.y = 5.3; g.add(pr);
       } else if (type === 'summit') {
         var plat = new T.Mesh(new T.CylinderGeometry(9.5, 10.5, 1.2, 12),
-          new T.MeshStandardMaterial({ color: 0xa8a396, roughness: 1 }));
+          tStd({ color: 0xa8a396, roughness: 1 }));
         plat.position.y = 0.6; plat.receiveShadow = true; g.add(plat);
         var stele = box(2.5, 6.8, 0.85, 0xd9cbb4); stele.position.set(-3.6, 4.3, -2); g.add(stele);
         var sr = roof(0x8d3b2b, 2.5, 1.3, 4); sr.position.set(-3.6, 8.0, -2); sr.rotation.y = Math.PI / 4; g.add(sr);
         var pav = roof(terrainCfg.wall ? 0x7d6a4c : 0xb3432e, 5.4, 2.9, 8); pav.position.set(3, 4.5, -3); g.add(pav);
         for (var pc = 0; pc < 6; pc++) {
           var pa = (pc / 6) * Math.PI * 2;
-          var pillar = new T.Mesh(new T.CylinderGeometry(0.21, 0.21, 3.3, 6), new T.MeshStandardMaterial({ color: 0x8f3a2b }));
+          var pillar = new T.Mesh(new T.CylinderGeometry(0.21, 0.21, 3.3, 6), tStd({ color: 0x8f3a2b }));
           pillar.position.set(3 + Math.cos(pa) * 3.4, 2.8, -3 + Math.sin(pa) * 3.4);
           pillar.castShadow = true; g.add(pillar);
         }
@@ -579,9 +703,9 @@
       var win = new T.Mesh(new T.PlaneGeometry(1.4, 1.15), winMat); win.position.set(0, 2.2, 2.08); g.add(win);
       var door = box(1.3, 2.2, 0.22, 0x5e3c2b); door.position.set(-1.5, 1.6, 2.10); g.add(door);
       var crate = box(0.9, 0.85, 0.9, 0xc99650); crate.position.set(2.8, 0.75, 1.6); g.add(crate);
-      var flag = new T.Mesh(new T.PlaneGeometry(1.6, 0.9), new T.MeshStandardMaterial({ color: 0xe86142, side: T.DoubleSide }));
+      var flag = new T.Mesh(new T.PlaneGeometry(1.6, 0.9), tStd({ color: 0xe86142, side: T.DoubleSide }));
       flag.position.set(-3.0, 4.6, 1.1); g.add(flag);
-      var pole = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 5.0, 6), new T.MeshStandardMaterial({ color: 0x6d523c }));
+      var pole = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 5.0, 6), tStd({ color: 0x6d523c }));
       pole.position.set(-3.8, 2.9, 1.1); g.add(pole);
       var lamp = new T.PointLight(0xffcf7a, 1.35, 20);
       lamp.position.set(0, 2.8, 2.9); g.add(lamp);
@@ -619,8 +743,8 @@
     var g = new T.Group();
     // 石砌合影平台：垫高基座，避免被山顶起伏地形遮挡
     var plaza = new T.Mesh(new T.BoxGeometry(18, 2.8, 9.5),
-      new T.MeshStandardMaterial({ color: 0xcfc2a9, map: texStone, roughness: 0.90 }));
-    plaza.position.set(0, -1.4, 0); plaza.receiveShadow = true; g.add(plaza);
+      tStd({ color: 0xcfc2a9, map: texStone, roughness: 0.90 }));
+    plaza.position.set(0, -1.4, 0); plaza.receiveShadow = true; ink(plaza, 0.08); g.add(plaza);
     var tiers = [
       { x: -2.5, h: 1.45, color: 0xcbd1d8, trim: 0xa0aab6, num: '🥈 第 2 名' },
       { x: 0,    h: 2.25, color: 0xf2d27a, trim: 0xd4a03a, num: '🥇 第 1 名' },
@@ -628,33 +752,33 @@
     ];
     tiers.forEach(function (t) {
       var step = new T.Mesh(new T.BoxGeometry(2.4, t.h, 2.4),
-        new T.MeshStandardMaterial({ color: t.color, map: texStone, roughness: 0.62, metalness: 0.10 }));
+        tStd({ color: t.color, map: texStone, roughness: 0.62, metalness: 0.10 }));
       step.position.set(t.x, t.h / 2, 0);
-      step.castShadow = true; step.receiveShadow = true; g.add(step);
+      step.castShadow = true; step.receiveShadow = true; ink(step, 0.05); g.add(step);
       var trim = new T.Mesh(new T.BoxGeometry(2.52, 0.16, 2.52),
-        new T.MeshStandardMaterial({ color: t.trim, roughness: 0.35, metalness: 0.42 }));
+        tStd({ color: t.trim, roughness: 0.35, metalness: 0.42 }, { cel: false }));
       trim.position.set(t.x, t.h + 0.08, 0); g.add(trim);
       var sign = makeSign(t.num, '', '#fff2cf');
       if (sign) { sign.scale.set(2.7, 0.79, 1); sign.position.set(t.x, t.h + 1.05, -1.15); g.add(sign); }
     });
     // 第 4–12 名合影台阶（同样站上领奖台区域）
     var groupStep = new T.Mesh(new T.BoxGeometry(3.0, 0.55, 2.3),
-      new T.MeshStandardMaterial({ color: 0xa6b99e, map: texStone, roughness: 0.80 }));
+      tStd({ color: 0xa6b99e, map: texStone, roughness: 0.80 }));
     groupStep.position.set(4.9, 0.275, 1.2); groupStep.castShadow = true; g.add(groupStep);
     var groupSign = makeSign('🎖 第 4–12 名合影台', '', '#fff2cf');
     if (groupSign) { groupSign.scale.set(3.0, 0.87, 1); groupSign.position.set(4.9, 1.45, -0.1); g.add(groupSign); }
     // 旗帜与山顶横幅
     var pole = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 7.0, 8),
-      new T.MeshStandardMaterial({ color: 0x8e7355, roughness: 0.8 }));
+      tStd({ color: 0x8e7355, roughness: 0.8 }));
     pole.position.set(-5.9, 3.5, -2.3); pole.castShadow = true; g.add(pole);
     var flag = new T.Mesh(new T.PlaneGeometry(2.3, 1.3),
-      new T.MeshStandardMaterial({ color: 0xd95b3c, side: T.DoubleSide, roughness: 0.85 }));
+      tStd({ color: 0xd95b3c, side: T.DoubleSide, roughness: 0.85 }));
     flag.position.set(-4.75, 6.0, -2.3); g.add(flag);
     var banner = makeSign('🏆 登顶领奖台',
       (mountain ? mountain.name + ' · ' : '') + '12 人同台合影', '#ffe8b4');
     if (banner) { banner.scale.set(7.4, 2.15, 1); banner.position.set(0, 6.6, -2.6); g.add(banner); }
     // 金色奖杯
-    var cupMat = new T.MeshStandardMaterial({ color: 0xf4c95b, roughness: 0.26, metalness: 0.68 });
+    var cupMat = tStd({ color: 0xf4c95b, roughness: 0.26, metalness: 0.68 }, { cel: false });
     var cupBase = new T.Mesh(new T.CylinderGeometry(0.55, 0.68, 0.24, 12), cupMat);
     cupBase.position.set(0, -0.12, -2.6); g.add(cupBase);
     var cupStem = new T.Mesh(new T.CylinderGeometry(0.14, 0.20, 0.7, 10), cupMat);
@@ -765,7 +889,7 @@
 
     var stone = new T.Mesh(
       new T.DodecahedronGeometry(0.72, 0),
-      new T.MeshStandardMaterial({ color: 0x8d8b82, map: texStone, roughness: 1, flatShading: true })
+      tStd({ color: 0x8d8b82, map: texStone, roughness: 1, flatShading: true })
     );
     stone.scale.set(1.18, 0.62, 1.05);
     stone.position.set(-0.55, 0.30, 0.15);
@@ -774,7 +898,7 @@
 
     var fire = new T.Group();
     fire.position.set(1.05, 0.06, 0.55);
-    var logMat = new T.MeshStandardMaterial({ color: 0x5c3c29, roughness: 1 });
+    var logMat = tStd({ color: 0x5c3c29, roughness: 1 });
     for (var i = 0; i < 4; i++) {
       var log = new T.Mesh(new T.CylinderGeometry(0.09, 0.10, 1.05, 6), logMat);
       log.rotation.z = Math.PI / 2;
@@ -808,13 +932,13 @@
 
     var thermos = new T.Mesh(
       new T.CylinderGeometry(0.11, 0.12, 0.42, 10),
-      new T.MeshStandardMaterial({ color: 0x3f6d59, roughness: 0.5, metalness: 0.2 })
+      tStd({ color: 0x3f6d59, roughness: 0.5, metalness: 0.2 })
     );
     thermos.position.set(-0.05, 0.24, 0.78);
     scenicGroup.add(thermos);
     var cup = new T.Mesh(
       new T.CylinderGeometry(0.09, 0.08, 0.15, 10),
-      new T.MeshStandardMaterial({ color: 0xf6eee0, roughness: 0.6 })
+      tStd({ color: 0xf6eee0, roughness: 0.6 })
     );
     cup.position.set(0.24, 0.11, 0.82);
     scenicGroup.add(cup);
@@ -855,9 +979,10 @@
     scene.fog.color.setHex(cfg.bg);
     scene.background.setHex(cfg.bg);
     sunLight.intensity = cfg.sun;
-    hemiLight.intensity = cfg.hemi;
+    hemiLight.intensity = cfg.hemi * 0.78;
     fillLight.intensity = cfg.sun * 0.18;
     skyMat.uniforms.glow.value = cfg.glow;
+    skyMat.uniforms.lowColor.value.copy(scene.fog.color);
     weatherParticles.rain.visible = cfg.rain;
     weatherParticles.leaves.material.opacity = cfg.leaf;
     weatherParticles.snow.visible = disasterId === 'blizzard';
@@ -900,11 +1025,22 @@
       topC.lerp(new T.Color(0x405c86), g * 0.75);
       horC.lerp(new T.Color(0xeeb27c), g * 0.78);
     }
+    var midC = new T.Color(terrainCfg.skyMid || 0x93cbe9);
+    if (t > 0.66) midC.lerp(new T.Color(0xe8a97e), smoothstep(0.66, 1.0, t) * 0.55);
     skyMat.uniforms.topColor.value.copy(topC);
+    skyMat.uniforms.midColor.value.copy(midC);
     skyMat.uniforms.horizonColor.value.copy(horC);
     if (scene && scene.fog) {
       scene.fog.color.setHex(weatherBg).lerp(horC, t > 0.66 ? 0.24 : 0.12);
       scene.background.copy(scene.fog.color);
+      // 天空低空色每帧同步雾色，消除地平线接缝（手绘卡通世界的关键）
+      skyMat.uniforms.lowColor.value.copy(scene.fog.color);
+    }
+    var sunDir = sunDisc.position.clone().sub(hp).normalize();
+    var warmAmt = smoothstep(0.62, 1.0, t);
+    if (TOON) TOON.setSun(sunDir, warmAmt);
+    if (toonCloudMat && toonCloudMat.uniforms && toonCloudMat.uniforms.uWarm) {
+      toonCloudMat.uniforms.uWarm.value = warmAmt;
     }
   }
 
@@ -1009,7 +1145,15 @@
       }
       smp.needsUpdate = true;
     }
-    if (cloudGroup) cloudGroup.position.x = Math.sin(elapsed * 0.012) * 18;
+    if (cloudGroup) {
+      cloudGroup.position.x = Math.sin(elapsed * 0.012) * 18;
+      cloudGroup.children.forEach(function (g) {
+        var d = g.userData.drift || 0;
+        g.position.x += d * dt * 0.55;
+        if (g.position.x > 300) g.position.x = -300;
+        if (g.position.x < -300) g.position.x = 300;
+      });
+    }
   }
 
   function updateScenery(dt, elapsed) {
@@ -1172,6 +1316,7 @@
     requestAnimationFrame(tick);
     var dt = Math.min(clock.getDelta(), 0.05);
     var elapsed = clock.elapsedTime;
+    if (TOON) TOON.setTime(elapsed);
     currentProgress += (targetProgress - currentProgress) * Math.min(1, dt * 2.8);
     if (Math.abs(targetProgress - currentProgress) < 0.0002) currentProgress = targetProgress;
     updateParticles(dt, elapsed);
@@ -1271,7 +1416,7 @@
     renderer.setSize(global.innerWidth, global.innerHeight);
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.10;
+    renderer.toneMappingExposure = 0.98;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
 

@@ -4,17 +4,20 @@
 
   var T = global.THREE;
   var Z = global.XS_ZODIAC;
-  var OUTLINE = 0x4a3a33;
+  var TOON = global.XS_TOON;
+  var OUTLINE = 0x3d302b;
 
   var matCache = {};
   function mat(color, rough) {
     var key = color + '_' + (rough === undefined ? 0.76 : rough);
     if (!matCache[key]) {
       var c = new T.Color(color);
-      matCache[key] = new T.MeshStandardMaterial({
+      var m = new T.MeshStandardMaterial({
         color: c, roughness: rough === undefined ? 0.76 : rough, metalness: 0,
         emissive: c.clone().multiplyScalar(0.06)
       });
+      if (TOON) TOON.patch(m, { cel: true, edge: 0.52, soft: 0.035, shadowTint: 0x6b79c6 });
+      matCache[key] = m;
     }
     return matCache[key];
   }
@@ -26,7 +29,7 @@
     m.receiveShadow = true;
     if (withOutline) {
       var o = new T.Mesh(geo, outlineMat);
-      o.scale.setScalar(1.075);
+      o.scale.setScalar(1.055);
       o.castShadow = false;
       o.receiveShadow = false;
       m.add(o);

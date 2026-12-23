@@ -116,3 +116,13 @@ js/
 
 - 灵山（东灵山）、百花山等路线存在季节性封山或闭园管理，游戏内已标注安全提示；现实登山请遵守景区规定。
 - 若需免费 GitHub Pages 在线试玩：把仓库可见性改为 Public，再在 Settings → Pages 选择 `main / (root)`。Pages 仅支持离线 AI 同伴模式，联机需自运行 `server.js`。
+
+---
+
+## 八、旷野之息式卡通渲染升级（2026-12-23）
+
+- 调研 GitHub：直接复刻《旷野之息》cel 着色器的 `daniel-ilett/shaders-botw-cel-shading`（MIT，121★，Unity URP）；浏览器端可借鉴 `Kenton-GMI/sakura-crossing`（MIT，580★，纯 Three.js 程序化赛璐璐）、`nicksonthc/ghibli-threejs`、`Jasbenben/cel-toon-3d`、`xymeow/three-anime-style` 与 `Keeno-Corp/paprika3d` 的 `ghibli-anime` 技能规范（MIT）。仅借鉴算法与参数，全部场景/角色程序化自绘，不含任天堂素材。
+- 新增 `js/toon.js`（`XS_TOON`）：对 Three.js r149 `MeshStandardMaterial` 用 `onBeforeCompile` 注入两档 cel 阴影带、冷蓝紫阴影色、暖光补色、顶点风摆、背光透射 SSS 与轮廓光；深暖棕背面外扩墨线 `inkMaterial`；三色渐变 + 银边手绘积云材质；共享 `U.time` / `U.sunDir` uniforms。
+- `js/world.js`：三段渐变天空 + 地平线雾色逐帧同步 + 三 lobe 太阳光晕 + 飘移积云；地形手绘斑驳色带与 cel 光照；三层伞形松冠、三团蓬松枫冠、顶点色苔石、约 2400 簇风吹草甸（手机 1300）；建筑/领奖台墨线、路边建筑侧移 13.5 单位避免挡视线；曝光 0.98、环境光 ×0.78 强化明暗对比。
+- `js/characters.js`：生肖角色套用 cel 阴影带与更细腻的深暖棕描边；资源版本号升至 `?v=20261223g`。
+- 验证：全部 JS 语法通过；Edge 无头 1280×820 与 390×844 实测 0 JS 错误、无滚动溢出，cel 明暗、墨线、草甸与积云均可见。
