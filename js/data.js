@@ -7,13 +7,21 @@
 
   var CONFIG = {
     startHour: 8,
-    closeMinute: 16 * 60 + 30, // 16:30 景区清场（高难度压缩原 17:00）
+    closeMinute: 15 * 60 + 30, // 15:30 景区清场（高难度收紧，原 16:30）
     maxStat: 100,
-    eventChance: 0.48,        // 每次推进触发事件的概率
+    eventChance: 0.54,        // 每次推进触发事件的概率
     guaranteedEventSteps: [2, 5, 8, 11], // 保底事件步数，保证体验起伏
     weatherShiftEvery: 3,     // 每 3 次推进重新掷天气
-    disasterChance: 0.30,     // 基础灾害触发概率（随海拔上升）
-    disasterCooldown: 2,      // 两次灾害之间的最小推进步数
+    disasterChance: 0.40,     // 基础灾害触发概率（随海拔上升）
+    disasterCooldown: 3,      // 两次灾害之间的最小推进步数
+    // 统一难度调节系数：数值越高越难，集中在此便于平衡（谨慎玩法整体通关率约 35%）
+    difficulty: {
+      staminaMul: 1.36,       // 攀登体力消耗
+      waterMul: 1.26,         // 水分消耗
+      timeMul: 1.22,          // 时间消耗
+      houseMul: 0.82,         // 安全屋恢复折扣
+      disasterAlt: 0.32       // 高海拔灾害概率加成
+    },
     storageKey: 'bj_climb_record_v4_xiangshan',
     roomStorageKey: 'xiangshan_climb_player_v1'
   };

@@ -154,6 +154,7 @@
     var kit = D.KITS.filter(function (k) { return k.id === state.kitId; })[0] || D.KITS[1];
     var b = S.getZodiacBonus(state);
     var w = D.WEATHERS[state.weather];
+    var df = C.difficulty || {};
     var gainAlt = Math.max(0, seg.to.altitude - (mountain ? mountain.altStart : 150));
     var altitudeFactor = Math.min(2.5, (1 + gainAlt / 1300) * heightMul);
     var injureMul = state.status.injured ? 1.35 : 1;
@@ -180,9 +181,11 @@
       S.addLog(state, '在石阶旁歇脚 ' + pace.minutes + ' 分钟，体力 +' + restGain + '。', 'good');
     } else {
       var staminaCost = (5.6 + seg.to.grade * 3.1) * altitudeFactor * pace.staminaMul * w.stamina *
-        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul;
-      var waterCost = (3.4 + seg.to.grade * 1.05) * pace.waterMul * w.water * (b.waterMul || 1) * groupMul;
-      var timeCost = (10 + seg.to.grade * 3.2) * pace.timeMul * w.time * kit.timeMul * (b.timeMul || 1);
+        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1);
+      var waterCost = (3.4 + seg.to.grade * 1.05) * pace.waterMul * w.water * (b.waterMul || 1) *
+        groupMul * (df.waterMul || 1);
+      var timeCost = (10 + seg.to.grade * 3.2) * pace.timeMul * w.time * kit.timeMul *
+        (b.timeMul || 1) * (df.timeMul || 1);
 
       var before = state.progress;
       applyEffects(state, {
@@ -267,7 +270,8 @@
       var canDisaster = (!state.online || state.soloRoom) && !state.disaster &&
         (state.steps - state.lastDisasterStep) >= C.disasterCooldown;
       if (canDisaster) {
-        var p = C.disasterChance + (state.progress / 100) * 0.24 - (b.disasterResist || 0) * 0.35;
+        var p = C.disasterChance + (state.progress / 100) * (df.disasterAlt !== undefined ? df.disasterAlt : 0.24) -
+          (b.disasterResist || 0) * 0.35;
         if (rand() < p) {
           var dis = pickDisaster(state);
           if (dis) {
@@ -325,7 +329,8 @@
     var firstVisit = !state.visitedHouses[house.id];
     var diff = D.current ? (D.current().difficulty || 2) : 2;
     var altScale = 1 + Math.max(0, diff - 2) * 0.22;
-    var mul = (b.safeHouseBonus || 1) * (firstVisit ? 1 : 0.6);
+    var df = C.difficulty || {};
+    var mul = (b.safeHouseBonus || 1) * (firstVisit ? 1 : 0.6) * (df.houseMul || 1);
     var recover = {
       stamina: Math.round(22 * mul * altScale),
       water: Math.round(15 * mul * Math.min(1.4, altScale)),
