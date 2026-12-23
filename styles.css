@@ -106,6 +106,14 @@ kbd {
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .home-card h1 small { font-size: .42em; color: var(--maple); -webkit-text-fill-color: var(--maple); vertical-align: super; }
+.home-title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.home-title-main { min-width: 0; }
+.home-credit {
+  flex: none; padding: 8px 14px; border-radius: 10px;
+  border: 1px solid rgba(201, 77, 48, .30);
+  background: rgba(255, 248, 236, .88);
+  color: var(--maple-dark); font-size: 13px; font-weight: 800; letter-spacing: .06em; white-space: nowrap;
+}
 .home-sub { margin: 0 0 16px; color: var(--ink-soft); line-height: 1.75; font-size: 14px; }
 .home-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
 .home-stats > div {
@@ -850,6 +858,8 @@ body.mobile-detail-open .log-card { max-height: 140px; }
   .modal h2 { font-size: 19px; }
   .modal > p { font-size: 13px; line-height: 1.65; }
   .home-card h1 { font-size: 28px; }
+  .home-title-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .home-credit { align-self: flex-end; font-size: 11px; padding: 5px 10px; }
   .eyebrow { font-size: 10px; letter-spacing: .06em; }
   .home-stats { grid-template-columns: repeat(2, 1fr); }
   .zodiac-grid { grid-template-columns: repeat(3, 1fr); }
