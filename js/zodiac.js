@@ -2,35 +2,45 @@
 (function (global) {
   'use strict';
 
-  // 生肖属性仅做轻度差异，保持整体数值平衡
+  // 生肖天赋：只保留小幅辅助效果（已整体削弱，不再明显降低登山难度）
   var ZODIACS = [
     { id: 'rat',    name: '机灵鼠', emoji: '🐭', color: '#9aa3ad', accent: '#f2b8c6', tag: '灵巧省时',
-      desc: '脚步轻快，最会找近道', bonus: { timeMul: 0.92, staminaMul: 0.96 } },
+      desc: '脚步轻快，最会找近道', bonus: { timeMul: 0.96, staminaMul: 0.98 } },
     { id: 'ox',     name: '稳力牛', emoji: '🐮', color: '#b98a68', accent: '#f1dfd1', tag: '体力充沛',
-      desc: '耐力惊人，陡坡也不慌', bonus: { staminaMul: 0.84, startMorale: 5 } },
+      desc: '耐力惊人，陡坡也不慌', bonus: { staminaMul: 0.92, startMorale: 2 } },
     { id: 'tiger',  name: '山林虎', emoji: '🐯', color: '#f0a442', accent: '#fff2dc', tag: '抗险强健',
-      desc: '不怕突发灾害，脚踝更稳', bonus: { staminaMul: 0.90, disasterResist: 0.25 } },
+      desc: '不怕突发灾害，脚踝更稳', bonus: { staminaMul: 0.95, disasterResist: 0.12 } },
     { id: 'rabbit', name: '敏捷兔', emoji: '🐰', color: '#f4e6da', accent: '#f4b7c4', tag: '休整高效',
-      desc: '歇一口气就能回满状态', bonus: { restBonus: 1.3, timeMul: 0.96 } },
+      desc: '歇一口气就能回满状态', bonus: { restBonus: 1.12, timeMul: 0.98 } },
     { id: 'dragon', name: '祥云龙', emoji: '🐲', color: '#57b59a', accent: '#ffd479', tag: '灾害克星',
-      desc: '风雨雷电皆能从容应对', bonus: { disasterResist: 0.35, moraleBonus: 4 } },
+      desc: '风雨雷电皆能从容应对', bonus: { disasterResist: 0.16, moraleBonus: 2 } },
     { id: 'snake',  name: '巧行蛇', emoji: '🐍', color: '#79b56b', accent: '#e7f0b8', tag: '省力省水',
-      desc: '步法绵长，水分消耗更低', bonus: { waterMul: 0.78, staminaMul: 0.96 } },
+      desc: '步法绵长，水分消耗更低', bonus: { waterMul: 0.90, staminaMul: 0.98 } },
     { id: 'horse',  name: '追风马', emoji: '🐴', color: '#c98a55', accent: '#6d4a34', tag: '健步如飞',
-      desc: '推进更快，赶时间的一把好手', bonus: { progressBonus: 3, timeMul: 0.94 } },
+      desc: '推进更快，赶时间的一把好手', bonus: { progressBonus: 1.5, timeMul: 0.97 } },
     { id: 'goat',   name: '温绵羊', emoji: '🐑', color: '#f5efe4', accent: '#c9b59c', tag: '心态平和',
-      desc: '兴致不掉，一路赏秋不累', bonus: { moraleBonus: 8, moraleDecayMul: 0.5 } },
+      desc: '兴致不掉，一路赏秋不累', bonus: { moraleBonus: 3, moraleDecayMul: 0.8 } },
     { id: 'monkey', name: '顽皮猴', emoji: '🐵', color: '#c78a5b', accent: '#f5dcc0', tag: '机变为乐',
-      desc: '山路灵便，兴致与进度兼顾', bonus: { progressBonus: 2, moraleBonus: 4 } },
+      desc: '山路灵便，兴致与进度兼顾', bonus: { progressBonus: 1, moraleBonus: 2 } },
     { id: 'rooster',name: '报晓鸡', emoji: '🐔', color: '#f5d16c', accent: '#e2644a', tag: '早起利落',
-      desc: '出发从容，时间利用更优', bonus: { timeMul: 0.90, staminaMul: 0.97 } },
+      desc: '出发从容，时间利用更优', bonus: { timeMul: 0.95, staminaMul: 0.985 } },
     { id: 'dog',    name: '忠伴犬', emoji: '🐶', color: '#d8a86e', accent: '#fff0d8', tag: '结伴同心',
-      desc: '互助加成更高，安全屋恢复更快', bonus: { safeHouseBonus: 1.35, disasterResist: 0.15 } },
+      desc: '互助加成更高，安全屋恢复更快', bonus: { safeHouseBonus: 1.15, disasterResist: 0.08 } },
     { id: 'pig',    name: '福气猪', emoji: '🐷', color: '#f3aebd', accent: '#ffe3ea', tag: '从容耐渴',
-      desc: '不急不躁，水分消耗低', bonus: { waterMul: 0.82, moraleBonus: 5 } }
+      desc: '不急不躁，水分消耗低', bonus: { waterMul: 0.91, moraleBonus: 2 } }
   ];
 
+  // GM 账号：不是生肖、不进入 12 生肖 NPC 列表；在生肖选择区末尾单独出现，需输入密码 888 登录
+  // 特权：所有参数全满、体力 / 水分 / 时间锁定、无视所有灾害、可一直前进与加快脚步、免费直接上缆车
+  var GM_ACCOUNT = {
+    id: 'gm', name: 'GM 管理员', emoji: '👑', color: '#f2c14e', accent: '#fff3c4',
+    tag: '全满 · 无视灾害', password: '888', gm: true,
+    desc: '管理员账号：所有参数全满、无视所有灾害，体力 / 水分 / 时间全部锁定；可一直前进与加快脚步，免费直接上缆车。',
+    bonus: {}
+  };
+
   function byId(id) {
+    if (id === 'gm') return GM_ACCOUNT;
     for (var i = 0; i < ZODIACS.length; i++) if (ZODIACS[i].id === id) return ZODIACS[i];
     return ZODIACS[1];
   }
@@ -39,6 +49,18 @@
   function avatarSVG(id, size) {
     var z = byId(id);
     var s = size || 64;
+    if (id === 'gm') {
+      return '<svg viewBox="0 0 64 64" width="' + s + '" height="' + s + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<path d="M12 26 L16 10 L26 19 L32 7 L38 19 L48 10 L52 26 Z" fill="#f7c631" stroke="#6b4a12" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<circle cx="32" cy="9" r="3.2" fill="#e85a3a" stroke="#6b4a12" stroke-width="1.6"/>' +
+        '<circle cx="32" cy="37" r="22" fill="' + z.color + '" stroke="#4a433e" stroke-width="2.4"/>' +
+        '<rect x="15" y="29" width="34" height="10" rx="5" fill="#2c2f3a" stroke="#4a433e" stroke-width="2"/>' +
+        '<rect x="18" y="31" width="12" height="5" rx="2.4" fill="#7fd0ff" opacity=".85"/>' +
+        '<rect x="34" y="31" width="12" height="5" rx="2.4" fill="#7fd0ff" opacity=".85"/>' +
+        '<path d="M25 47 Q32 53 39 47" fill="none" stroke="#6b4a12" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<circle cx="22" cy="45" r="3.4" fill="#f38e9b" opacity=".7"/><circle cx="42" cy="45" r="3.4" fill="#f38e9b" opacity=".7"/>' +
+        '</svg>';
+    }
     var ears = '';
     var extra = '';
     switch (id) {
@@ -108,6 +130,7 @@
 
   global.XS_ZODIAC = {
     ZODIACS: ZODIACS,
+    GM_ACCOUNT: GM_ACCOUNT,
     byId: byId,
     avatarSVG: avatarSVG
   };

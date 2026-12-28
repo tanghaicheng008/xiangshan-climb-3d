@@ -126,3 +126,155 @@ js/
 - `js/world.js`：三段渐变天空 + 地平线雾色逐帧同步 + 三 lobe 太阳光晕 + 飘移积云；地形手绘斑驳色带与 cel 光照；三层伞形松冠、三团蓬松枫冠、顶点色苔石、约 2400 簇风吹草甸（手机 1300）；建筑/领奖台墨线、路边建筑侧移 13.5 单位避免挡视线；曝光 0.98、环境光 ×0.78 强化明暗对比。
 - `js/characters.js`：生肖角色套用 cel 阴影带与更细腻的深暖棕描边；资源版本号升至 `?v=20261223g`。
 - 验证：全部 JS 语法通过；Edge 无头 1280×820 与 390×844 实测 0 JS 错误、无滚动溢出，cel 明暗、墨线、草甸与积云均可见。
+
+---
+
+## 九、魔兽奇幻版重做（2026-12-23，独立目录 `xiangshan-climb-wow/`）
+
+- 需求：复制原版另起新版本（原 `xiangshan-climb-3d/` 保持不动），参考 GitHub 上 3D 魔兽世界画质重做；人物更卡通；每次「稳步攀登」交替播放「走 5 步 ↔ 蹦 3 步」。
+- 调研参考：`levy-street/world-of-claudecraft`（MIT，2380★，Three.js 仿经典 WoW 网页 MMO），借鉴其 `terrain_palette.ts`（`BIOME_PALETTE` / `ROCK_SLOPE_START` / `TERRAIN_TONES`）、`outdoor_biome_presets.ts`（`BIOME_FOG` / `BIOME_LIGHT`）、`outdoor_light_rig_core.ts`（强太阳 2.25–2.65 + 弱半球 0.27–0.9）、`cel_shading_core.ts`（cel 两/三档、墨线、饱和度 1.12）。不搬运任何暴雪素材，全部程序化自绘。
+- `js/toon.js`：墨线 `0x2f211c`；`patch()` 默认 `edge 0.46 / soft 0.022 / shadowTint 0x5a73c8 / saturation 1.14 / shadowFloor 0.30`；`xsShadeBand` 亮部增益 `mix(shadowFloor, clamp(1/max(ndl,0.24),1,1.48), lit)`；`#include <output_fragment>` 前按亮度做饱和度提升（`uToonSat`）。
+- `js/world.js`：新增 WoW 色板 `WOW` 与 `wowTone()`（HSL 饱和 ×1.5、亮度 ×0.8 补偿 ACES 提亮）、`wowMat()`；`tStd()` 默认 `WOW_TOON`；远山蓝调渐层；`makeSky` 天空色与 `WOW.sky*` 混合、15 组大积云；地形顶点色、岩石坡度阈值 `smoothstep(0.95,2.25,slope)*0.86`、雪 `0xe6eef4`、水 `0x1f86cc`；`buildForest` 深饱和秋叶/松树/草甸调色板 + 约 260 簇野花；新增 `buildWowProps()`：2 座风车塔（旋转桨叶）、5 串彩旗、7 盏魔法路灯、3 处发光水晶簇、2 座石拱门（仅首盏路灯与首处水晶带 PointLight 控开销）；`updateScenery` 驱动风车/彩旗/水晶脉动；`applyWeather` 改为 WoW 光比（晴 sun 1.92 / hemi 0.52 / fog 0.0040 / bg `0x5c9cd6`，云 1.46/0.55，风 1.50/0.53，雾 0.86/0.64，雨 0.76/0.55 及四类灾害色）；`applyTime` 天空/太阳色同步 WoW 色板；建筑红墙金顶蓝瓦；曝光 0.96；`setTeammates` 起步伙伴按 `3 + (i*3.1)%30` 沿山道错开；新增 `playLocomotion(mode)`（`locoState` 交替 walk↔hop，步数 5/3）并导出 `XS_WORLD.playLocomotion / getLocomotion`。
+- `js/characters.js`：`OUTLINE 0x2b1e19`；`satColor()` 饱和 ×1.45 / 亮度 ×0.86；墨线外扩 1.075；脸部眼睛/瞳孔/高光/腮红加大；主角新增红披风（`capePivot`，金边 + 金扣）、头部放大 1.10、名牌缩为 1.8×0.48；新增 `playLocomotion(group, mode, steps, now)` 与 `animateBurst()`：walk 摆臂迈步（0.27s/步 ×5，body 前倾 + 披风摆），hop 腾空收腿举臂（0.40s/步 ×3，`lift 0.58`，披风飘起）；`animate()` 优先执行 `p.loco`，坐姿清空 `p.loco`。
+- `js/main.js`：`doAdvance()` 中 `paceId === 'steady'` 时调用 `W.playLocomotion()`（在 `E.advance` 之前）。
+- `index.html`：标题/首页文案改为「魔兽奇幻版」，资源版本号 `?v=20261223x`。
+- 验证：Node 单测（vm 加载 zodiac/toon/characters）walk 5 步摆幅 0.85、hop 3 次腾空最高 1.58；Edge 无头 1024×680 CDP 实测：`screen playing`、`toon true`、连续 6 次稳步 `loco` 依次 walk/hop/walk/hop/walk/hop（自动处理事件弹窗与景点浮层），0 JS 异常（仅 favicon 等 404）；慢速时钟抓帧确认走路摆臂与蹦跳腾空姿态，调色修正后画面不再泛白。
+- 状态：本地预览 `http://127.0.0.1:8100/index.html`；原版 `xiangshan-climb-3d`（`b399d56`）、线上链接与 GitHub 仓库均未改动，待用户确认后再决定推送新仓库或发布。
+
+## 十、线上更新（2026-12-23 20:0x）
+
+- 将线上分享链接 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S` 更新为魔兽奇幻版（原应用绑定目录为 `xiangshan-climb-3d`）。
+- 流程：先把原版完整备份到 `backups/xiangshan-climb-3d-20261223-1940/`（22 文件，不含 .git；git 另有 `b399d56` 与标签 `backup-20261223`）→ 临时把 `xiangshan-climb-wow/` 内容拷入 `xiangshan-climb-3d/` → `workbuddy_sites_deploy` 发布（`language: static`、`domainPrefix: beijing-mountain-climb-3d`）→ `git -C xiangshan-climb-3d checkout -- .` 还原原版目录（已确认 `git status` 干净、停在 `b399d56`、版本号 `20261223g`、无 `WOW_TOON`）。
+- 核验：线上 index 标题为「…魔兽奇幻版…」、资源版本 `?v=20261223x`；带分享 referer 拉取 `js/world.js|characters.js|toon.js|main.js` 均为 200，MD5 与本地 `xiangshan-climb-wow/` 完全一致。
+- 注意：应用仍绑定目录 `xiangshan-climb-3d`，日后若直接部署 `xiangshan-climb-3d` 会把线上覆盖回原版；要再更新魔兽版线上，需重复本次「临时自 wow 拷入 → 发布 → git 还原」流程，或届时把线上切回原版。静态托管仅离线 AI 同伴模式，12 人联机仍需自运行 `server.js`。
+
+---
+
+## 十一、二维码署名 · 100 人联机 · 倒地生肖 · 生肖削弱重校准（2026-12-23 晚）
+
+- 首页署名：`index.html` 的 `.home-credit` 改为「二维码 + 文案」卡片，新增 `qr-share.svg`（Python `qrcode` 库离线生成，Version 5 / ECC M / 37 模块 + 3 模块静区，43×43 viewBox，路径游程压缩，约 5KB），指向 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`，桌面 86px、手机 62px，可点击跳转。
+- 十二生肖削弱（`js/zodiac.js`）：所有天赋约减半——鼠 0.96/0.98、牛 0.92/+2、虎 0.95/0.12、兔 1.12/0.98、龙 0.16/+2、蛇 0.90/0.98、马 +1.5/0.97、羊 +3/0.8、猴 +1/+2、鸡 0.95/0.985、狗 1.15/0.08、猪 0.91/+2。
+- 难度重校准（`js/mountains.js` 的 `levelMul`，模拟器 `xs_recal.js` N=3000 二分）：香山 1.136、灵山 0.984、大海坨 0.95、百花山 0.959、云蒙山 0.987、妙峰山 0.967、莲花山 1.073、莽山 1.12、西山 1.235、鹫峰 1.145、百望山 1.51、景山 1.656、八达岭 1.118、慕田峪 1.044；休整上限不变（香山/莲花山/莽山/西山/鹫峰/百望山/景山/八达岭 1 次；妙峰山/慕田峪 3 次；云蒙山 4 次；灵山/百花山 5 次；大海坨 8 次）。
+  - 最终核验（`xs_verify_all.js` N=6000/山）：香山 35.3%（目标 35%），其余 18.9%–21.1%（目标 20%），最大偏差 1.1%；同难度无限休整对比：香山 55.5%、莲花山 64.3%、莽山 66.4%、西山 62.3%。
+- 100 人联机：`server.js` `MAX_PLAYERS = 100`、`broadcastPlayers` 250ms 合并节流（`room.broadcastTimer`）、满员报错「房间已满（最多 100 人）」、玩家快照新增 `downed` 字段；`js/net.js` 返回 `maxPlayers`、状态上报带 `downed`；`js/main.js` `refreshTeam` 不再截断到 12 人、在线时 3D 同屏仅保留离自己最近的 24 位；`js/render.js` `renderTeam` 列表最多 12 行（在线且超 12 人时确保自己入列）、`teamCount` 显示「N 人在线 · 展示前 12 位 / 最多 100 人」；文案更新为 100 人（首页 eyebrow、统计块、联机大厅、帮助、netPill、netModeLine）。
+- 倒地生肖：
+  - `js/characters.js`：`setPose` 支持 `down`；`animate` 新增 `down` 分支（闭眼侧躺、轻微呼吸起伏）。
+  - `js/world.js`：新增 `buildFallenZodiacs()` 沿山道 5 处（t=0.16/0.34/0.52/0.70/0.88）摆放侧躺生肖路人（`rotation.order='YXZ'`、`rotation.z=±1.5`），`updateScenery` 驱动呼吸；`setTeammates`/`updateTeammates` 支持同行者 `downed` 状态（离线体力不支或在线失败/倒地玩家侧躺，恢复后自动站起），领奖台状态复位姿态。
+  - `js/net.js`：离线 11 位同伴初始 progress 错开（3–29）、新增 `downed/downTicks`；`tickOfflineCompanions` 中倒地 2–3 回合回体力后爬起；触发条件：体力 ≤30（42%）、灾害中体力 ≤52（35%）或山道上 5.5% 崴脚概率。
+  - 队伍列表倒地玩家显示 😵 与删除线弱化样式（`.team-row.down`）。
+- 版本号：`index.html` 全部资源 `?v=20261223y`。
+- 验证：全部 js/server 语法通过；离线同伴单测（28 回合 5 次倒地 / 4 只生肖 / 5 次爬起）；100 人房间压测（100 人加入 413ms、第 101 人 409、100 并发上报 725ms、快照 100 人含 15 倒地）；Edge 无头 1280×820 / 390×844 实测（二维码加载 172×172，桌面卡片 229×104、手机卡片 189×76 不溢出；9 次稳步中 `rat@12`、`rabbit@31` 等倒地生肖出现在队伍列表并侧躺于山道；在线 35 人房间列表显示 12 行含 1 倒地、0 JS 异常，仅 favicon 404）。
+
+## 十二、线上更新（2026-12-23 21:35）
+
+- 把线上分享链接 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S` 更新为最新魔兽奇幻版（含二维码署名、100 人联机、倒地生肖、生肖削弱 + 难度重校准）。
+- 流程：原版备份到 `backups/xiangshan-climb-3d-20261223-2133/`（22 文件，不含 .git；git 另有 `b399d56`）→ 将 `xiangshan-climb-wow/` 整体拷入绑定的 `xiangshan-climb-3d/` → `workbuddy_sites_deploy` 发布（`language: static`、`domainPrefix: beijing-mountain-climb-3d`）→ `git -C xiangshan-climb-3d checkout -- .` 并删除新增的未跟踪文件 `qr-share.svg` 还原原版（已确认 `git status` 干净、停在 `b399d56`、版本 `20261223g`、无 `100 人在线同行` / `WOW_TOON`、无 `qr-share.svg`）。
+- 核验：线上 index 标题、`100 人在线同行`、`qr-share.svg?v=20261223y`、资源版本 `20261223y` 均正确；带分享会话拉取 `js/world.js|characters.js|net.js|zodiac.js|mountains.js|main.js|render.js|toon.js|styles.css|qr-share.svg` 全为 200，MD5 与本地 `xiangshan-climb-wow/` 全部一致。
+- 提醒：线上静态托管只运行离线 12 生肖模式；100 人在线房间需本机 `node server.js --host 0.0.0.0` 部署。应用仍绑定 `xiangshan-climb-3d` 目录，后续更新重复「备份 → 拷贝 wow → 发布 → git 还原并清理新增文件」流程。
+
+## 十三、配乐二选一 · 必倒生肖 · 联机倒地可见 · 暴风 · 索道洗手间 · 3% 嘉年华 · 关门补给站（2026-12-23 深夜）
+
+- **配乐二选一（`js/music.js`）**：新增 `track`（`'penta'` 默认原「山野五声」/ `'aotai'` 新增「松林奇趣」），`localStorage['xs_music_track_v1']` 持久化；`setTrack/getTrack/trackName`；参考 `https://www.bilibili.com/toy/aotai` 的实际配乐（`assets/pine-dawn.mp3` 松林环境 + `assets/witch-parade.m4a` 奇趣游行，调研后**未搬运原站音频**），程序化原创「松林晨曲 + 奇趣游行」（簧片 `reed`、拨弦低音 `bassPizz`、钟琴 `glock`、沙锤 `shaker`、号角 `horn`，`PARADE/PARADE_ROOTS/PARADE_CHORDS` 四场景，灾害时半音下行）；声音面板新增 `#musicTrackBtns`（🎋 山野五声 / 🎪 松林奇趣）。
+- **离线必倒规则（`js/net.js`）**：`startOfflineCompanions` 洗牌生成 `offlinePlan = { midId, midDone, lateIds[2], lateDone, ticks }`；`tickOfflineCompanions` 中玩家进度 ≥28% 时 `forceDown(mid, 3, false)`（3 回合后爬起），≥78% 时两位 `forceDown(c, 99, true)` 保持侧躺到本局结束；伙伴在 `lateDone` 前进度封顶 92%；`getOfflinePlan()` 导出。
+- **联机失败倒地可见（`server.js` + `js/net.js` + `js/main.js` + `js/render.js`）**：`/api/state` 在 `ended && outcome !== 'summit'` 时置 `downed=true`、记录 `downedAt/failReason` 并首次广播 `notice`「xxx 挑战失败，倒在了 N% 山道旁」；用 `wasDowned` 判断避免客户端同时上报 `downed:true` 时漏播；登顶 / 继续 / 重开时清空 `downed/downedAt/failReason`。`publicPlayer` 增加 `downedAt/failReason`；客户端 `sync()` 上报 `failReason`；`main.js` `finish()` 置 `state.downed/state.failReason`，`refreshTeam` 对倒地者加权优先纳入最近 24 位，`N.on('players')` 用 `notifiedDown` 去重弹 toast；`renderTeam` 在线超 12 人时保证自己 + 倒地者 + 进度前位共 12 行，`teamCount` 显示倒地人数。
+- **暴风灾害**：`js/data.js` `DISASTERS` 新增 `gale`（暴风来袭、weight 9、persist 2、minProgress 15、致命选项 `fatal:'gale_blown'`、正确选项「压低重心抓护栏背风慢行」「就近进补给站躲避」）；`engine.js` 标题/说明；`world.js` `weatherParticles.gale` 680 粒横向飞砂、光效、`shake=0.9`、持续晃动、云速 ×6；`music.js` 风声；`styles.css` `body[data-disaster="gale"]` 条纹扫过动画。
+- **索道与洗手间**：`js/mountains.js` 新增 `CABLEWAYS`（香山 chair 1400 m/431 m/18 分钟（1982 年北京第一条客运索道，近年停运改造）、云蒙山 gondola 2534.9 m/620 m/8 人吊箱/8 分 02 秒、八达岭 gondola 北线索道、慕田峪 chair 550 m/约 6 分钟到 6 号敌楼）与每山 2 处 `restrooms`（入口游客中心 p:4 + 半山补给点旁）；`data.js` 导出并让 `buildEvents` 对无索道山场移除 `cableway` 事件；`engine.js` `advance` 记录抵达洗手间与索道下站日志；`world.js` `buildCableways()`（上下站房、双股钢索、3 座支架、吊椅/吊箱循环往返）、`buildRestrooms()`；`render.js` `paintMountainDetail` 增加 `md-facility` 索道/洗手间说明。
+- **3% 美食嘉年华与补给站 50% 关门**：`CONFIG` 新增 `stationClosedChance:0.5`、`carnivalChance:0.03`、`carnivalSpots`；`state.js` `createState` 生成 `carnival`（候选进度 34–70%，避开补给站 ±8%）、`closedHouses:{}`、`carnivalUsed:false` 与 `nearCarnival(state)`（±6%）；`engine.js` `enterSafeHouse` 首次上门 50% 关门（+3 分钟、记日志、之后本局不可再用），新增 `enterCarnival(state)`（体力/水分/兴致 100、清扭伤与灾害、补给各 +1、+8 分钟、merit +8、`groupBonus=true`）；`main.js` F 键优先嘉年华，`enterCarnival()` 弹窗与 `carnival` 模态分支；`render.js` `renderCarnival`（±9% 提示条）与关门态按钮；`world.js` `buildCarnival()`（入口拱门、4 彩棚摊位、彩旗串、6 簇气球、小摩天轮、暖光，`setCarnival(info)` / `hasCarnival()` / `counts()`）及气球与摩天轮动画。
+- **难度重校准（`xs_core.js` 模拟器加入 `closedHouses` 与嘉年华逻辑）**：新 `levelMul`：香山 0.966、灵山 0.89、大海坨 0.883、百花山 0.873、云蒙山 0.883、妙峰山 0.865、莲花山 0.95、莽山 0.994、西山 1.124、鹫峰 1.016、百望山 1.371、景山 1.569、八达岭 0.965、慕田峪 0.954。`xs_verify_all.js` N=6000/山：香山 33.6%（目标 35%），其余 18.7%–20.8%（目标 20%），最大偏差 1.4%（ALL_WITHIN_2PCT）。
+- **验证**：全部 15 个 JS 语法通过；单测 `xs_new_test.js` 32 项全过（暴风数据、索道/洗手间、嘉年华 3.05%、嘉年华进入全满、关门 48.2%、离线 1 中段 + 2 终点前倒地 30/30、模拟器对局）；`xs_server_down_test.js` 通过（失败即广播 1 次、快照含 `downed/downedAt/failReason`、重开复活清零）；`xs_room100_test.js` 通过（100 人、101 人 409、快照含倒地）。Edge 无头实测：配乐面板两选项默认 penta、切 aotai 生效且可切回；首页详情香山/云蒙山显示真实索道与 2 处洗手间、景山显示「无客运索道」；`XS_WORLD.counts()` 香山 `cableCars:4, restrooms:2`，嘉年华开/关 `carnival/balloons:6/wheel` 正确；嘉年华提示条 + F 进入全满且用后隐藏；关门站按钮禁用 + F 弹 toast；暴风横幅 🌪、`data-disaster="gale"`；离线 12 生肖列表出现 😵 倒地行；手机 390×844 首页无横向溢出、声音面板在屏内；0 JS 异常（仅 favicon 404）。
+- **版本号**：`index.html` 资源 `?v=20261223z`；首页文案、帮助弹窗、`README.md` 同步更新。
+
+## 十四、线上更新（2026-12-23 23:05）
+
+- 把线上分享链接 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S` 更新为最新魔兽奇幻版（含配乐二选一、离线必倒 1 + 终点前 2、联机失败倒地可见、暴风灾害、真实索道与洗手间、3% 美食嘉年华、补给站 50% 关门、难度重校准）。
+- 流程：原版备份到 `backups/xiangshan-climb-3d-20261223-2303/`（22 文件，不含 .git）→ `xiangshan-climb-wow/` 整体拷入绑定的 `xiangshan-climb-3d/` → `workbuddy_sites_deploy` 发布（`language: static`、`domainPrefix: beijing-mountain-climb-3d`、`appName: 北京名山登顶记3D`）→ `git checkout -- .` 并删除 `qr-share.svg` 还原原版（`git status` 干净、停在 `b399d56`、版本 `20261223g`、无 `100 人在线同行` / `WOW_TOON`）。
+- 核验：线上 index 版本 `?v=20261223z`，含「五类灾害 / 松林奇趣 / carnivalBar / musicTrackBtns」；带分享会话拉取 `js/music.js|world.js|net.js|data.js|state.js|engine.js|mountains.js|render.js|main.js|styles.css|server.js` 全部 MD5 与本地 `xiangshan-climb-wow/` 完全一致。
+- 提醒：线上静态托管只运行离线 12 生肖模式；100 人在线房间需本机 `node server.js --host 0.0.0.0` 部署。应用仍绑定 `xiangshan-climb-3d` 目录，后续更新重复「备份 → 拷贝 wow → 发布 → git 还原并清理新增文件」流程。
+
+## 十五、新手指导 · 5 步后选难度 · 三档难度（70/30/5）· NPC 同起点 · 自动存档（2026-12-28，先制作未上线）
+
+> 用户本轮要求：第一次开始游戏要有覆盖全部按键的新手指导（箭头指向 + 说明）；必须先走满 5 步、且有走路动作结束之后才弹难度选择框；爬山可选简单 / 中等 / 地狱三档（通过率 70% / 30% / 5%）；NPC 与玩家统一起跑线；要有存档；**「先制作」= 仅本地制作与验证，本轮不更新线上**。线上仍是上一版 `?v=20261223z`，应用仍绑定 `xiangshan-climb-3d`。
+
+- **三档难度数据（`js/data.js`）**：`DIFFICULTIES`（`easy` 🟢 简单 70%、`normal` 🟡 中等 30%、`hell` 🔴 地狱 5%，含描述与 `tone`）、`DIFF_MUL`、`difficultyById(id)`、`diffFactor(mountain, id)`（单山 `m.diffMul[k]` 优先，否则全局 `DIFF_MUL`）。`js/engine.js` `advance` 中 `levelMul *= D.diffFactor(mountain, state.difficulty || 'normal')`；`js/state.js` `createState` 新增 `walkSteps:0 / difficulty:'normal' / difficultyChosen:false`；`settle` 结果新增 `difficulty / difficultyName / difficultyIcon / difficultyRate`。前 5 步按 `normal` 计费，第 6 步起按所选难度计费。
+- **走路计数与弹窗时机（`js/engine.js` / `js/world.js` / `js/main.js`）**：`advance` 中仅 `paceId !== 'rest'` 时 `walkSteps++`；`W.playLocomotion()` 返回动画时长（走 5 步 × 0.27s = 1350ms，蹦 3 步 × 0.40s = 1200ms）；`doAdvance` 记录 `locomotionEndAt = Date.now() + animMs`。`maybeScheduleDifficulty(delay)` 取 `max(delay, locomotionEndAt - now + 120)`；到时若 `tutorialActive || R.isModalOpen() || R.isSpotOpen() || !lobbyOverlay.hidden` 则 420ms 后重试。第 5 步若触发事件/灾害/岔路弹窗，则在该弹窗处理完（`applyChoice`）后再排期；第 5 步若是普通步（`res.kind === 'step'`）则直接 `maybeScheduleDifficulty(animMs + 180)`。`doAdvance` 顶部新增守卫：`!difficultyChosen && walkSteps >= 5` 时不再前进，只 `maybeScheduleDifficulty(120)` 尽快弹出，保证未选难度不能走出第 6 步。`showDifficultyModal(isSwitch)` 生成 3 个选项（`diffClass: easy/normal/hell`），`modalMode = 'difficulty'`；`dismissModal` / Esc / 点击遮罩对难度模态一律忽略，只能点选项或按 1 / 2 / 3；`chooseDifficulty(id)` 写入状态、日志、toast、存档。顶部新增 `#diffPill`（`renderDifficulty`：未选显示「⚪ 待选 n/5」或「⚪ 选择难度」，已选显示图标 + 名称，点击重新弹出切换框）。
+- **新手指导（`js/main.js` / `index.html` / `styles.css`）**：`TUTORIAL_STEPS` 12 步（稳步 空格/回车、加快 ↑、慢行 ↓、休整 R、补给 1–4、补给站/嘉年华 F、景点手册 M、观景 G、视角 V、声音 P、帮助 H、环顾四周 + 难度说明无目标）；`localStorage['xs_tutorial_v1']='1'` 标记已看，仅首次开始游戏 450ms 后弹出；指导期间 keydown 只响应 Enter/空格/→（下一步）、←（上一步）、Esc（跳过）。`#tutorialLayer` 含 `#tutSpot` 聚光高亮框（`box-shadow: 0 0 0 9999px rgba(12,20,15,.62)`）、`#tutArrow`（`#tutArrowLine` 虚线 + `#tutArrowHead` 三角）与 `#tutCard`。`layoutTutorialStep()` 用目标矩形几何直接定位：光斑 = 目标外扩 7px 并夹在视口内；卡片宽 340（手机 `min(340, vw-24)`），与光斑留 30px 间距；目标下方放得下则 `top = 光斑底 + 30`，否则用 `bottom` 锚定放目标上方（卡片底边恒 = 光斑顶 − 30，不依赖测高）；`drawTutArrow(cardLeft, cardW, startY, sr, below)` 从卡片朝向侧边缘画到光斑边缘（线长 19 + 箭头 11，总长 30）。低帧率时下一帧与 300ms 后再校正一次布局。
+- **存档（`js/state.js` / `js/net.js` / `js/main.js`）**：`SAVE_KEY='bj_climb_save_v1'`，`saveGame(state, offline)` 写 `{v:1, at, state, offline}`；`loadGame()` 校验 `v===1`、未结束、`XS_MOUNTAINS.byId` 命中且 `mm.id === mountainId`（`byId` 对未知 id 返回首元素，必须比对 id）、`normalizeState` 补默认字段；`clearGame()`。`net.js` 新增 `exportOfflineState()`（11 位同伴 + `offlinePlan`）/ `importOfflineState(snap)`（恢复后 `emit('players')`）。`main.js`：`saveProgress()` 100ms 防抖（`syncAll` 末尾调用）、`beforeunload` / `visibilitychange` 立即 `doSaveNow()`、`finish()`/`startGame()` 清档；`showHome()` 调用 `updateResumeUI()` 控制 `#resumeBtn`（「📂 继续上次攀登（图标 山名 x%）」）与 `#resumeLine` 摘要；`resumeGame()` 还原山峰、生肖、装备、状态、离线同伴，退出联机、关闭指导、`W.setProgress`、toast「📂 已读取存档」，不因刷新再次弹指导。
+- **NPC 同起点（`js/net.js`）**：`startOfflineCompanions` 中 11 位同伴 `progress: 0`（原为 3%–29% 错开），与玩家同一起跑线；中途必倒 1 位 + 终点前必倒 2 位的离线规则不变。
+- **三档难度重校准（`js/mountains.js` + 模拟器 `xs_core.js`）**：模拟器支持 `diffMul` 与 `difficulty` 参数，并在 `walkSteps >= 5` 后把 `s.difficulty` 设为所选、`difficultyChosen = true`（与界面一致：前 5 步按 normal，第 6 步起按所选难度）。`xs_cal3_one.js / xs_cal3_all.js`（N=1500 二分）标定每山 `levelMul` → 中等 30%，`diffMul.easy` → 70%，`diffMul.hell` → 5%：
+
+  | 山 | levelMul | diffMul.easy | diffMul.hell | 简单% | 中等% | 地狱% |
+  |---|---|---|---|---|---|---|
+  | 香山 | 0.987 | 0.718 | 1.308 | 68.5 | 30.3 | 4.5 |
+  | 灵山 | 0.848 | 0.705 | 1.285 | 70.8 | 29.9 | 4.7 |
+  | 大海坨 | 0.846 | 0.795 | 1.292 | 69.7 | 31.3 | 4.8 |
+  | 百花山 | 0.842 | 0.714 | 1.253 | 68.9 | 27.2 | 5.3 |
+  | 云蒙山 | 0.853 | 0.75 | 1.297 | 67.6 | 28.3 | 4.2 |
+  | 妙峰山 | 0.814 | 0.775 | 1.324 | 69.6 | 31.6 | 5.6 |
+  | 莲花山 | 0.899 | 0.71 | 1.297 | 67.6 | 28.8 | 5.4 |
+  | 莽山 | 0.941 | 0.77 | 1.317 | 67.6 | 31.4 | 4.5 |
+  | 西山 | 1.079 | 0.742 | 1.267 | 69.0 | 27.1 | 5.1 |
+  | 鹫峰 | 0.965 | 0.738 | 1.389 | 69.4 | 29.9 | 4.2 |
+  | 百望山 | 1.309 | 0.725 | 1.34 | 70.7 | 29.0 | 5.2 |
+  | 景山 | 1.517 | 0.8 | 1.209 | 69.2 | 29.2 | 4.9 |
+  | 八达岭 | 0.914 | 0.545 | 1.373 | 69.9 | 29.0 | 5.2 |
+  | 慕田峪 | 0.902 | 0.665 | 1.444 | 69.6 | 28.9 | 4.6 |
+
+  后两列为 `xs_verify3_all.js` 独立核验（每山每档 N=6000）：简单 67.6–70.8%（目标 70）、中等 27.1–31.6%（目标 30）、地狱 4.2–5.6%（目标 5），最大偏差 2.9 个百分点（西山中等；单次 6000 局抽样标准误约 0.6）。另尝试 `xs_tune_one/all.js` 以 N=6000 割线法精修，23 分钟仅完成 3 座且结果均在采样噪声内（香山参数不变、莲花山/云蒙山约 0.01 级微调），未采纳，保留上表参数。
+- **验证**：
+  - 语法：`js/*.js` 全部 `node --check` 通过。
+  - 单测 `xs_difficulty_test.js` 22/22 PASS：三档数据与 70/30/5、normal 系数 1 与单山覆盖、状态默认值、休整不计步、5 步计数、三档消耗 easy < normal < hell、结算难度字段、11 位同伴全 0% 起点、离线计划存在、存档写入/读取/离线快照/清档/损坏容错/未知山拒绝等。
+  - 无头 Edge（1280×760 桌面 + 390×844 手机，`cdp-wow-v4.js`）实测：首次开始弹出指导（step 1/12、`xs_tutorial_v1` 为空）；桌面 11 个有目标步骤与手机 11 步全部 `arrowShown:true`、线长 19px、箭头尖端贴住光斑边缘（间隙 ≤1px）、卡片在屏内且与光斑/目标零重叠、无横向溢出（docW=390）；第 12 步居中无目标；指导完成后标记 `xs_tutorial_v1='1'`。走 1–4 步均不出现难度弹窗（`chosen:false`）。第 5 步立即弹出事件弹窗（如「雷电交加」），处理事件后难度弹窗在走路动画（1350ms）结束后才出现（无头软件渲染帧率极低时实测约 5.8s，逻辑上不早于 `locomotionEndAt+120ms`），弹窗 3 个选项为 简单约 70% / 中等约 30% / 地狱约 5%、当时 `walkSteps:5, difficultyChosen:false`。Esc 与点击遮罩不能关闭；按 `2` 后 `difficulty:'normal', chosen:true`、顶部标签「🟡 中等」、存档 `savedDiff:'normal'`；点顶部标签依次切 地狱 / 简单 / 中等 均生效。第 6 步后自动存档（`walk:6, progress:58, minutes:161, stamina:79, water:85`，含 11 位同伴含 1 位倒地与 `offlinePlan.ticks:6`）；刷新后首页出现「📂 继续上次攀登（🍁 香山 58%）」与摘要；点击继续后 `screen:playing`、不弹指导、不弹弹窗、步数/进度/用时/体力/水分/难度/11 位同伴（含倒地状态）与刷新前逐项一致。体力耗尽结算后存档清空、结算显示「本局难度 🟡 中等（通过率约 30%）」、回首页无继续按钮；第二次开始不再弹指导。全流程 0 JS 异常（仅 favicon 404）。
+- **版本号**：`index.html` 全部资源 `?v=20261228b`；首页说明与帮助弹窗已加入新手指导、三档难度、NPC 同起点、自动存档说明。
+- **状态**：本地 `xiangshan-climb-wow/` 已完成并验证；**按用户「先制作」要求，未部署线上**（线上仍为 `?v=20261223z`）。日后上线按「备份 `xiangshan-climb-3d` → 拷入 `xiangshan-climb-wow/` → `workbuddy_sites_deploy`（`language: static`、`domainPrefix: beijing-mountain-climb-3d`）→ `git checkout -- .` 并删除新增未跟踪文件」流程执行。
+
+## 十六、全山缆车 · GM 账号（密码 888）· 金币免死与乘缆车（2026-12-28，本地制作未上线未推 GitHub）
+
+> 用户本轮要求：每个山都有缆车；生肖后面多加一个 GM 账号，单独输入密码 888 登录；GM 所有参数全满、无视所有灾难、体力水分时间锁定、可以一直前进（迁建）与加快步伐、可以直接上缆车；每通关一次奖励 1 个金币，金币可免死一次或直接乘坐缆车。本轮未要求「先制作」也未要求更新线上，**仅本地制作与验证，未部署线上、未推 GitHub**；线上仍为 `?v=20261223z`，应用仍绑定 `xiangshan-climb-3d`。
+
+- **14 山缆车数据（`js/mountains.js`）**：`CABLEWAYS` 由 4 座扩为 14 座，每山 1 条 `{name, fromP, toP, side, type:'chair'|'cabin', lengthM, climbM, minutes, note}`：香山索道 22→90 chair 18min、灵山观光索道 18→86 cabin 12min、大海坨高山缆车 16→84 cabin 10min、百花山索道 20→88 chair 12min、云蒙山索道 20→86 cabin 8min、妙峰山索道 18→86 cabin 8min、莲花山缆车 22→88 chair 8min、蟒山观光缆车 20→88 cabin 8min、西山森林缆车 22→86 chair 8min、鹫峰索道 20→86 chair 8min、百望山缆车 24→88 chair 6min、景山观光缆车 25→90 cabin 4min、八达岭北线索道 16→82 cabin 8min、慕田峪索道 12→58 chair 6min。前 4 座为真实索道资料，其余 10 座为游戏内体验缆车。`world.js` `buildCableways()` 本就按 `D.CABLEWAYS` 通用生成站房/钢索/支架/循环吊椅吊箱，无需改动。
+- **事件池保护（`js/data.js`）**：随机事件 `cableway`（「索道站的抉择」）加 `only: ['xiangshan','yunmengshan','badaling','mutianyu']`，三档难度标定的随机事件池保持不变（其余 10 山仍可主动按 C 乘缆车）。
+- **GM 账号（`js/zodiac.js` / `js/main.js` / `index.html`）**：`GM_ACCOUNT = { id:'gm', name:'GM 管理员', emoji:'👑', tag:'全满 · 无视灾害', password:'888', gm:true, desc, bonus:{} }`；`byId('gm')` 返回它；`avatarSVG('gm')` 返回金色皇冠墨镜头像；`ZODIACS` 仍 12 个（不进入 NPC 列表/排行）。`render.js` `buildZodiacs` 在 12 生肖后追加 `.zodiac-card-gm`（`dataset.zodiac='gm'`，「GM 账号 / 👑 管理员」）；点击→`openGmLogin()` 显示 `#gmLogin`（`#gmPassInput` 密码框、`#gmLoginBtn`、`#gmCancelBtn`、`#gmLoginMsg`）；密码错→「❌ 密码错误，请重新输入」，密码 888→`selectedZodiac='gm'`、`W.setZodiac('gm','')`、toast「👑 GM 账号登录成功…」。keydown 顶部对 INPUT/TEXTAREA 直接返回（密码框 Enter 提交，避免误触快捷键）。
+- **GM 状态与规则（`js/state.js` / `js/engine.js`）**：`state.gm=true`、`playerName='GM 管理员'`、体力/水分/兴致 100、merit 999、四种补给各 99、`difficultyChosen=true`（无需选难度）、`minutes` 锁定 0。`engine.js`：`applyEffects` 对 GM 不增不减体力/水分/兴致/时间、不扭伤、无 riskSlip/riskInjury/riskLost；`checkEnd` 除登顶外返回 null；`advance` 中 rest 不限次、rush 不判 fatal、不触发 injuryRisk、跳过灾害持续伤害、`canDisaster` 为 false（不触发灾害）、步末强制 `stamina/water/morale=100, minutes=0, injured=false, disaster=null`；`resolveChoice` 中 `choice.fatal` 对 GM 只写日志返回 resolved；`enterSafeHouse` 无视关门；`enterCarnival` 不加 8 分钟；`useSupply` 不扣数量；`settle` 增 `gm` 字段。GM 不弹难度框（`maybeScheduleDifficulty/showDifficultyModal/chooseDifficulty` 均 `|| state.gm` 返回；`doAdvance` 守卫加 `!state.gm`）。
+- **金币（`js/state.js` / `js/main.js` / `js/render.js`）**：`COINS_KEY='bj_climb_coins_v1'`，`loadCoins/saveCoins/addCoins/spendCoins`（负数钳 0，localStorage 跨局持久）。`finish()` 中登顶 `earned=1`，`result.coinsEarned / result.coinsTotal`，结算新增「金币」行「🪙 +1（现有 N 枚）」；首页 `#coinLine`「🪙 金币 × N · 每通关一次 +1，可免死一次或乘缆车」。
+- **缆车乘坐（`js/engine.js` `rideCableway` / `js/main.js` `takeCableway` / `js/render.js` `renderCable`）**：普通玩家需 `progress >= cw.fromP - 6 && < cw.toP && !cableUsed && coins>=1`，先 `spendCoins(1)`，`rideCableway` 失败退还；成功 `progress = max(progress, cw.toP)`、`minutes += cw.minutes`、`cableUsed=true`。GM 直接 `rideCableway`：免费、时间锁定、可重复直到超过 `toP`。`#cableBar` 在 GM 时恒显示「👑 GM 直接上缆车 · 免费直达 toP% 上站（时间已锁定）」+「直接上缆车 C」；普通玩家在下站附近显示，金币够→「乘缆车 🪙1 C」可点，不够→禁用「金币不足」。绑定 `#cableBtn` 与 C 键。
+- **金币免死（`js/main.js` `handleResult` / `useCoinRevive`）**：所有失败结算改走 `handleResult(result)`：登顶/GM/`reviveUsed`/`coins<1` 直接 `finish`；否则 `modalMode='revive'` 弹窗（Esc/遮罩不可关），选项 1「🪙 使用 1 枚金币免死一次」→ `spendCoins(1)`、`reviveUsed=true`、`ended=false`、`outcome=null`、`fatalOutcome=null`、`downed=false`、体力/水分/兴致 70、解除扭伤与灾害、`minutes>=limit-30` 压到 `limit-45`、`progress>=100` 压到 99；选项 2「不用金币，结束本局」→ `finish(result)`。
+- **UI / 指导 / 帮助**：`renderDifficulty` 对 GM 显示「👑 GM 模式」`data-diff='gm'`（disabled）；`renderTeam` 离线含 gm 显示「N 生肖同行 · 👑 GM 加入」；休整按钮对 GM 显示 `∞`「GM · 无限休整 · 数值锁定」且不禁用；`renderResult` 难度行 GM 显示「👑 GM 模式（全满 · 无视灾害）」；`paintMountainDetail` 缆车文案改为「🚡 缆车：名称（下站 x% → 上站 y% · note）」。新手指导新增第 7 步「乘坐缆车 · C」（`sel:'#cableBar', altSel:'#progressPct'`，共 13 步），`tutTarget()` 依次尝试 `[sel, altSel]`；`startGame` 首次指导改为 `tryShowTutorial` 递归重试（遇弹窗/指导/大厅占用 450ms 后再试），避免低帧率下被弹窗错过；GM 局不弹指导、强制离线。`styles.css` 末尾追加 GM 卡片/登录条/金币行/缆车条/`#diffPill[data-diff="gm"]` 及 `@media (max-width:720px)` 紧凑规则。`showHelp` 与首页说明同步加入缆车/金币/GM/操作行。
+- **版本号**：`index.html` 全部资源 `?v=20261228b` → `?v=20261228c`（17 处）；`#tutStep` 初值 `1 / 13`。
+- **验证**：
+  - 语法：`js/*.js` 全部 `node --check` 通过。
+  - 单测 `xs_gm_coin_test.js` **37/37 PASS**：14 山缆车字段合法；事件池仅原 4 山保留 `cableway` 事件；金币读写/钳 0/不足拒绝；普通状态默认值；GM 身份/全满/补给 99/自动选难度/minutes 0/merit 999/密码 888/不计入 12 生肖/头像；GM 连续 rush 登顶且从不触发灾害、每步数值锁定、不因陡坡+扭伤+灾害失败、无视致命选项、无限休整、免费从 0% 直达 toP 且时间锁定、超过 toP 拒绝；普通玩家乘缆车到 toP + 加 minutes + 每局 1 次；无缆车直达 100%；存档保留 gm/cableUsed/reviveUsed；普通玩家扭伤 rush 仍 `slip_fall`；金币跨局持久。旧单测 `xs_difficulty_test.js` 仍 22/22。
+  - 无头 Edge `cdp-wow-v5.js` 端到端全部通过：首页 13 张卡片（第 13 张 GM）、`#gmLogin` 隐藏、金币行 ×0；点 GM 卡片→登录框出现、选中仍 tiger；密码 123→「❌ 密码错误」；888→`selected:'gm'`、详情显示 GM 描述；开始 GM 局：`gm:true`、体力/水分/兴致 100、`minutes:0`、补给 99×4、`chosen:true`、`diffPill:'👑 GM 模式'` disabled、`#cableBar`「🚡 香山索道 · 下站 22% → 上站 90%」+「直接上缆车」可点、`teamCount`「12 生肖同行 · 👑 GM 加入」、不弹指导；GM 连续 rush 4 步均 `st:100 wt:100 mo:100 min:0 disaster:null`；60% 点缆车→90%、coins 仍 0、`cableUsed:true`；再 rush 登顶→结算「第 1 名」、难度「👑 GM 模式（全满 · 无视灾害）」、金币「🪙 +1（现有 1 枚）」、coins=1；回首页金币行 ×1；普通玩家（tiger）首次开始弹指导（`1 / 13`）、跳过；`saveCoins(2)`；走 3 步到 27% 缆车条「🪙 1 金币乘缆车直达 90% 上站（现有 2 枚）」可点；点缆车→90%、minutes 60→78、coins 2→1、`cableUsed:true`；再走 2 步登顶→coins 2、结算含「🟡 中等（通过率约 30%）」与「🪙 +1（现有 2 枚）」；金币免死：新局 `saveCoins(1); stamina=1` → 走 1 步→弹窗「🪙 金币免死 / 本局即将失败 · 使用金币免死？」两选项、Esc 不能关→按 1→体力/水分/兴致 70、`reviveUsed:true`、coins 0、`ended:false`、`screen playing`→再耗尽直接 `result exhausted` 不再弹窗；`CABLE-14` 14/14 无缺；`JS-ERRORS` 仅 favicon 404。
+  - 无头 Edge `cdp-wow-v5b.js` 13 步新手指导布局：`TUTORIAL-SHOWN true`，13 步全部 `arrowShown:true`、线长 19、`tipGap:1`、`cardInView:true`、`cardHitsSpot:false`、`cardHitsTarget:false`、`docW:1280`，第 13 步无目标居中 `arrowShown:false`；`TUT-DONE flag:'1'`；0 JS 异常。截图 `wow-v5-gm-login.png / gm-play.png / gm-result.png / normal-cable.png / revive.png / tut-cable.png` 人工检查均正常。
+  - 难度核验（`xs_verify5_xiangshan.log / lingshan.log`，N=1500）：香山 easy 67.8 / normal 30.1 / hell 5.0；灵山 71.1 / 29.4 / 4.6——与上一轮 N=6000 标定（香山 68.5/30.3/4.5、灵山 70.8/29.9/4.7）一致，确认本轮改动未影响三档通过率。
+- **状态**：本地 `xiangshan-climb-wow/` 已完成并验证通过；**未部署线上、未推 GitHub**（线上仍为 `?v=20261223z`）。如需上线按「备份 `xiangshan-climb-3d` → 拷入 `xiangshan-climb-wow/` → `workbuddy_sites_deploy`（`language: static`、`domainPrefix: beijing-mountain-climb-3d`）→ `git checkout -- .` 并删除新增未跟踪文件」流程执行。
+
+## 十七、走完 5 步动作 + 1 秒出提示 · 往后退 / 下山离开 · GM 前进无提示与往后倒退（2026-12-28，本地制作未上线未推 GitHub）
+
+> 用户本轮要求：所有生肖包含 GM，点「稳步攀登 / 加快脚步」人物先走 5 步然后等待 1 秒后出现提示；每次出提示多加一个「下山离开」选项；每座山都设缆车、GM 可直接上缆车；GM 前进可以无提示、也可以往后倒退；普通生肖玩家稳步 / 加快时增加「往后退」「下山」提示，下山没有提示。本轮仍**仅本地制作与验证，未部署线上、未推 GitHub**（线上仍为上一版 `?v=20261223z`，应用仍绑定 `xiangshan-climb-3d`）。
+
+- **动作 + 1 秒延迟提示（`js/main.js`）**：新增 `pendingPromptTimer`、`PROMPT_EXTRA_WAIT = 1000`、`cancelPendingPrompt()`、`scheduleAfterWalk(fn, animMs)`。`doAdvance` 顶部守卫 `pendingPromptTimer`（避免动画 + 等待期间重复推进）；`steady / rush` 先 `W.playLocomotion()`（走 5 步 1350ms ↔ 蹦 3 步 1200ms 交替），再 `E.advance()` + `syncAll()`，普通生肖玩家统一经 `scheduleAfterWalk`（`animMs + 1000`）后才弹事件 / 灾害 / 分岔 / 步骤提示或失败免死弹窗；`slow / rest` 保持原即时逻辑。`state.ended` 已由 `settle` 置真时的结算分支单独排期，避免被 `state.ended` 守卫吞掉。`showHome / startGame / resumeGame / finish / applyChoice / descendMountain` 均清理 `pendingPromptTimer`。
+- **通用追加选项（`withCommonChoices`）**：每次提示追加「⛰ 下山离开」（`descendChoice`，`descendMountain()` 实现：清理计时器、置 `state.ended/outcome='descend'/downed=false`、同步房间、清存档、`showHome()` + toast「⛰ 已下山离开，返回选山界面」，**无二次确认提示、不计金币**）；推进提示与难度提示额外追加「⬅ 往后退（回退 5%）」（`retreatChoice`，`retreatStep(pct)`：进度 −5%、耗时 +3 分钟、播走路动画、不判失败、不再弹提示）。覆盖 `showEvent / showFork / showDisaster / showDifficultyModal / showStepPrompt / handleResult(免死) / enterCarnival`；`activeChoiceSource` 仍保留原始选项数组，新增选项用自身 `onClick`，数字键 1–9 由 `modalChoices` 直接映射。
+- **普通玩家推进提示（`showStepPrompt`）**：无事件 / 灾害 / 分岔的稳步或加快步，动画 + 1 秒后弹「🥾 登山提示 · 走完动作后 1 秒 / 稳步攀登 · 接下来？」三项：1「✅ 继续向上攀登」（若走满 5 步未选难度则随后唤起难度弹窗）、2「⬅ 往后退（回退 5%）」、3「⛰ 下山离开」。
+- **GM 前进无提示与往后倒退**：`doAdvance` 中 `isMainAdvance && state.gm && res.kind !== 'result'` 直接 return（仍播走路动画、数值锁定，跳过所有事件 / 灾害 / 分岔 / 步骤弹窗与危险警告）；`N.on('disaster')` 对 GM 直接 `syncAll()` 返回；`renderState` 对 GM 隐藏 `#dangerWarn` 并显示 `#backBtn`。新增 `goBackward()` 与 `retreatStep(6)`，绑定 `#backBtn` 点击及 `←` / `B` 键（GM 专属，进度 −6%、数值锁定、无提示、可反复后退并重新乘缆车）。GM 通关结算不受影响。
+- **缆车与金币**：16 节实现的 14 山缆车、GM 免费直接上缆车、通关 +1 金币、免死一次保持不变。
+- **UI / 样式 / 指导 / 帮助**：`index.html` 行动卡新增 `#backBtn`（`.gm-back-btn`），首页说明新增「走 5 步等 1 秒提示 / 往后退 / 下山离开 / GM 无提示与倒退」行；`styles.css` 追加 `.gm-back-btn`、`.choice-btn.retreat-choice`（蓝左边框）、`.choice-btn.descend-choice`（橙红左边框）与手机端紧凑规则；新手指导第 1 / 2 / 13 步与 `showHelp` 同步更新；资源版本 `?v=20261228c` → `?v=20261228d`（17 处）。
+- **验证**：
+  - 语法：`js/*.js` 全部 `node --check` 通过；旧单测 `xs_gm_coin_test.js` 37/37、`xs_difficulty_test.js` 22/22 仍全过（引擎与数据未改动，三档难度标定不受影响）。
+  - 无头 Edge `cdp-wow-v6.js`：版本 `20261228d`（15 个脚本、0 旧版）；14/14 山有缆车；GM 稳步 / 加快后 `modalHidden:true`、体力/水分/兴致 100、时间 0、无危险警告，`#backBtn` 显示，按钮倒退 23%→17%、再次倒退→11%、点缆车→90%（金币仍 0，无提示）；普通玩家点击后 200ms 与 1500ms 均无弹窗，保底事件弹窗含 往后退/下山离开（选往后退 9%→4%、16→19 分钟、无额外提示）；难度弹窗 5 项（含 往后退/下山离开），选下山离开直接 `screen:home`、`resumeHidden:true`、无二次弹窗；免死弹窗含 下山离开；0 JS 异常（仅 favicon 404）。
+  - 无头 Edge `cdp-wow-v6b.js`（运行时关闭随机事件以测普通步）：稳步点击 200ms 无弹窗，动作 + 1 秒后弹「稳步攀登 · 接下来？」三项（继续 / 往后退 / 下山离开，`retreat:1, descend:1`）；加快脚步触发暴风灾害弹窗同样含 往后退 / 下山离开，点下山离开直接回首页且 toast「⛰ 已下山离开，返回选山界面」；GM 按 `←` 倒退 9%→3%，无弹窗、数值 100/100/100/0；0 JS 异常（仅 favicon 404）。截图 `wow-v6-step-prompt.png`、`wow-v6-gm.png` 人工检查排版正常。
+- **状态**：本地 `xiangshan-climb-wow/` 已完成并验证；**未部署线上、未推 GitHub**。上线流程同第十六节。
+
+## 十八、往后退 20% 随机出现 · 本地与 GitHub 双保存（2026-12-28）
+
+> 用户本轮要求：「往回后退20%随机出现」，随后「继续继续 制作好分别保存本地和github」。解读为：把提示弹窗中的「往后退」幅度从 5% 改为 **20%**，且不再每次必现，而是**按概率随机出现**；「下山离开」仍每次提示必有、下山无二次提示；GM 前进无提示与往后倒退保持不变。本轮**同步保存本地（开发目录 + 线上绑定目录）并推送 GitHub**，未要求更新线上站点（故未执行 sites deploy，线上分享链接仍为上一版）。
+
+- **核心改动（`js/main.js`）**：
+  - 新增常量 `RETREAT_PCT = 20`（普通玩家提示中「往后退」回退 20%）、`RETREAT_CHANCE = 0.35`（每次提示 35% 概率随机出现该选项）。
+  - `withCommonChoices(choices, opts)`：`if (opts.retreat && Math.random() < RETREAT_CHANCE)` 才追加 `⬅ 往后退（回退 20%）`（`retreatChoice`、`onClick: retreatStep(20)`）；「⛰ 下山离开」（`descendChoice`、`descendMountain()`）仍无条件追加，保持「每次出提示多一个下山离开、下山没有提示」。
+  - `retreatStep(pct)` 默认回退幅度改为 `state.gm ? 6 : RETREAT_PCT`；普通玩家耗时 +3 分钟、不判失败、无额外提示，进度下限钳 0；GM 按钮 / ← / B 键仍为 −6% 且数值锁定。
+  - `showStepPrompt` 文案、新手指导第 1 / 13 步、`showHelp`、`index.html` 首页说明、`README.md` 操作表同步更新为「随机出现往后退 20%」。
+  - `index.html` 全部资源版本号 `?v=20261228d` → `?v=20261228e`（17 处）。
+- **验证**：
+  - `node --check js/*.js` 全过；旧单测 `xs_gm_coin_test.js` 37/37、`xs_difficulty_test.js` 22/22 全过（引擎与数据未改动，三档难度不受影响）。
+  - 无头 Edge `cdp-wow-v7.js`：版本 `20261228e`（15 个脚本、0 旧版）；14/14 山有缆车；关闭随机事件与灾害后连续 10 次稳步推进，提示中「⬅ 往后退（回退 20%）」出现 3 次、未出现 7 次（随机性确认），每次均含「下山离开」；点击后退时进度 27%→7%（−20%）、耗时 +3 分钟、无额外弹窗（另两次 16%→0%、9%→0% 为触及 0% 下限钳位）；GM 快速前进无弹窗，点「往后倒退」14%→8%，数值保持 100/100/100/0；0 JS 异常（仅 favicon 404）。截图 `wow-v7-retreat20.png` 人工检查排版正常。
+- **保存**：本地 `xiangshan-climb-wow/` 与 `xiangshan-climb-3d/` 同步为 `?v=20261228e` 完整版；`xiangshan-climb-3d` 提交并推送 `origin/main`（GitHub 仓库 `tanghaicheng008/xiangshan-climb-3d`）。线上分享链接本次未重新部署。

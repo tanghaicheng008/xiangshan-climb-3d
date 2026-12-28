@@ -14,6 +14,9 @@
     weatherShiftEvery: 3,     // 每 3 次推进重新掷天气
     disasterChance: 0.40,     // 基础灾害触发概率（随海拔上升）
     disasterCooldown: 3,      // 两次灾害之间的最小推进步数
+    stationClosedChance: 0.5, // 进站补给：每处补给站第一次上门有 50% 概率「今日不开门」
+    carnivalChance: 0.03,     // 每局出发时 3% 概率在山腰出现美食嘉年华（按 F 进入，数值全满）
+    carnivalSpots: ['红叶美食嘉年华', '山腰美食嘉年华', '松林美食嘉年华', '云顶美食嘉年华'],
     // 统一难度调节系数：数值越高越难，集中在此便于平衡（谨慎玩法整体通关率约 35%）
     difficulty: {
       staminaMul: 1.36,       // 攀登体力消耗
@@ -39,6 +42,24 @@
     slow:   { label: '慢行赏秋', progress: 6,  staminaMul: 0.62, waterMul: 0.72, timeMul: 1.42, morale: 4 },
     rest:   { label: '原地休整', progress: 0,  stamina: 18, water: -3, morale: 4, minutes: 16 }
   };
+
+  // 三档难度（走满 5 步后才选择；可通过顶部难度标签随时切换）
+  var DIFFICULTIES = [
+    { id: 'easy', name: '简单', icon: '🟢', rate: 70, desc: '体力、水分与时间消耗明显更轻，适合第一次登山与轻松赏景。', tone: 'easy' },
+    { id: 'normal', name: '中等', icon: '🟡', rate: 30, desc: '标准山道消耗，合理补给、休整并避开灾害即可冲顶。', tone: 'normal' },
+    { id: 'hell', name: '地狱', icon: '🔴', rate: 5, desc: '消耗陡增、容错极低，只有熟悉每段山道的硬核登山者才敢挑战。', tone: 'hell' }
+  ];
+  // 难度系数：乘在每座山的 levelMul 上（简单 / 地狱系数由模拟标定；单山可用 m.diffMul 覆盖）
+  var DIFF_MUL = { easy: 1, normal: 1, hell: 1 };
+  function difficultyById(id) {
+    for (var i = 0; i < DIFFICULTIES.length; i++) if (DIFFICULTIES[i].id === id) return DIFFICULTIES[i];
+    return DIFFICULTIES[1];
+  }
+  function diffFactor(mountain, id) {
+    var k = id || 'normal';
+    if (mountain && mountain.diffMul && mountain.diffMul[k] !== undefined) return mountain.diffMul[k];
+    return DIFF_MUL[k] !== undefined ? DIFF_MUL[k] : 1;
+  }
 
   var SUPPLIES = [
     { id: 'water',   key: '1', icon: '💧', name: '饮用水',   effect: '水分 +30',     desc: '补水，缓解口渴' },
@@ -120,9 +141,11 @@
     }
   };
 
-  // 路线分岔与补给站由当前山峰提供
+  // 路线分岔、补给站、索道与洗手间由当前山峰提供
   var FORKS = {};
   var SAFE_HOUSES = [];
+  var CABLEWAYS = [];
+  var RESTROOMS = [];
 
   // 随机事件模板：effects 支持 stamina / water / morale / merit / minutes / progress / supply / status / clearStatus
   var EVENTS_RAW = [
@@ -212,6 +235,8 @@
     },
     {
       id: 'cableway', icon: '🚡', title: '索道站的抉择', weight: 6,
+      // 仅原 4 座真实索道山保留该随机事件，保持三档难度标定的事件池不变（其余山仍可主动乘缆车）
+      only: ['xiangshan', 'yunmengshan', 'badaling', 'mutianyu'],
       desc: '路过索道下站，工作人员说排队约 40 分钟即可直达山顶附近，但攀登的乐趣也就此跳过。',
       when: { minProgress: 30, maxProgress: 72 },
       choices: [
@@ -292,12 +317,19 @@
 
   function buildEvents(mountain) {
     var name = mountain ? mountain.name : '香山';
+    var cw0 = mountain && mountain.cableways && mountain.cableways[0];
     return EVENTS_RAW.filter(function (ev) {
       if (ev.only && ev.only.indexOf(mountain.id) < 0) return false;
       if (ev.except && ev.except.indexOf(mountain.id) >= 0) return false;
+      // 只有真正有客运索道的山场才会遇到「索道站的抉择」
+      if (ev.id === 'cableway' && !cw0) return false;
       return true;
     }).map(function (ev) {
       var copy = Object.assign({}, ev);
+      if (copy.id === 'cableway' && cw0) {
+        copy.title = cw0.name + '的抉择';
+        copy.desc = '路过「' + cw0.name + '」下站：' + cw0.note + '。工作人员说排队即可直达山顶附近，但攀登的乐趣也就此跳过。';
+      }
       copy.desc = localize(copy.desc, name);
       copy.choices = (copy.choices || []).map(function (c) {
         var c2 = Object.assign({}, c);
@@ -332,12 +364,16 @@
       });
       generic[k] = copy;
     });
+    CABLEWAYS = current.cableways || [];
+    RESTROOMS = current.restrooms || [];
     FORKS = Object.assign({}, generic, current.forks || {});
     EVENTS = buildEvents(current);
     CONFIG.storageKey = storageKeyFor(current.id);
     if (global.XS_DATA) {
       global.XS_DATA.ROUTE = ROUTE;
       global.XS_DATA.SAFE_HOUSES = SAFE_HOUSES;
+      global.XS_DATA.CABLEWAYS = CABLEWAYS;
+      global.XS_DATA.RESTROOMS = RESTROOMS;
       global.XS_DATA.FORKS = FORKS;
       global.XS_DATA.EVENTS = EVENTS;
       global.XS_DATA.CONFIG = CONFIG;
@@ -416,6 +452,23 @@
           effects: { progress: 7, stamina: -18, riskSlip: 0.50 }, fatal: 'flash_flood',
           log: '冒雨沿排水沟急行，浑水夹着碎石猛地冲下山谷。' }
       ]
+    },
+    {
+      id: 'gale', name: '暴风来袭', icon: '🌪', persist: 2, minProgress: 15, weight: 9,
+      desc: '山脊上忽然刮起暴风，松涛像潮水一样压过来，落叶与砂石横着抽在脸上，人几乎站不稳脚跟。',
+      perStep: { stamina: -7, water: -3, morale: -4, minutes: 5 },
+      choices: [
+        { label: '压低重心，抓住护栏背风慢行', hint: '体力 -8 · 进度 -2 · 耗时 +8 · 稳妥',
+          effects: { stamina: -8, progress: -2, minutes: 8, morale: 2, merit: 2 },
+          log: '缩低身子抓住护栏，等最猛的一阵风过去再挪步。' },
+        { label: '就近进补给站躲避暴风', hint: '需处在安全屋附近 · 解除灾害',
+          preferSafeHouse: true,
+          effects: { stamina: -3, minutes: 6, merit: 3 },
+          log: '侧身顶到屋檐下，推门进屋把呼啸的暴风关在门外。' },
+        { label: '迎风硬冲过风口', hint: '⚠ 错误操作：暴风卷落山道，直接失败',
+          effects: { progress: 6, stamina: -16, riskInjury: 0.50 }, fatal: 'gale_blown',
+          log: '迎风直起身猛冲，一阵横风把人掀离石阶，滚落山道。' }
+      ]
     }
   ];
 
@@ -424,6 +477,10 @@
     ROUTE: ROUTE,
     GRADE_TEXT: GRADE_TEXT,
     PACES: PACES,
+    DIFFICULTIES: DIFFICULTIES,
+    DIFF_MUL: DIFF_MUL,
+    difficultyById: difficultyById,
+    diffFactor: diffFactor,
     SUPPLIES: SUPPLIES,
     KITS: KITS,
     WEATHERS: WEATHERS,
@@ -431,6 +488,8 @@
     FORKS: FORKS,
     EVENTS: EVENTS,
     SAFE_HOUSES: SAFE_HOUSES,
+    CABLEWAYS: CABLEWAYS,
+    RESTROOMS: RESTROOMS,
     DISASTERS: DISASTERS,
     setMountain: setMountain,
     current: function () { return current; },

@@ -12,6 +12,12 @@
   var scene = 'home', weather = 'sunny', disaster = null;
   var timer = null, step = 0, nextTime = 0, nextBird = 0, nextFire = 0;
   var unavailable = false;
+  // 配乐风格二选一：penta = 原五声音阶山野配乐（默认）；aotai = 受参考页《鳌太线》启发的新曲「松林奇趣」（林间晨曲 + 奇趣游行）
+  var track = 'penta';
+  try {
+    var savedTrack = global.localStorage && global.localStorage.getItem('xs_music_track_v1');
+    if (savedTrack === 'aotai' || savedTrack === 'penta') track = savedTrack;
+  } catch (e) { /* 隐私模式忽略 */ }
 
   var PENTA_MAJOR = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00, 987.77];
   var PENTA_MINOR = [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00];
@@ -98,10 +104,177 @@
   }
 
   function beatDur() {
+    if (track === 'aotai') {
+      if (scene === 'disaster') return 0.27;
+      if (scene === 'climb') return 0.30;
+      if (scene === 'summit') return 0.32;
+      return 0.44;
+    }
     if (scene === 'disaster') return 0.34;
     if (scene === 'climb') return 0.44;
     if (scene === 'summit') return 0.40;
     return 0.56;
+  }
+
+  // ===== 第二首配乐「松林奇趣」专用音色：木管簧片、拨弦低音、钟琴、沙锤、铜管 =====
+  function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  // 木管 / 簧片式主奏：三角波 + 轻微方波泛音，带颤音与弹性起音（奇趣游行感）
+  function reed(freq, t, dur, vol) {
+    if (!ac || !musicGain) return;
+    var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain();
+    var f = ac.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
+    o2.type = 'square'; o2.frequency.setValueAtTime(freq * 1.002, t);
+    var lfo = ac.createOscillator(), lg = ac.createGain();
+    lfo.frequency.value = 5.6; lg.gain.value = freq * 0.006;
+    lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(Math.min(3600, freq * 5), t);
+    g2.gain.value = 0.11; o2.connect(g2); g2.connect(f); o.connect(f); f.connect(g);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.018);
+    g.gain.exponentialRampToValueAtTime(vol * 0.55, t + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(musicGain); g.connect(reverb);
+    o.start(t); o2.start(t); lfo.start(t);
+    o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+  }
+
+  // 拨弦低音：短促有力，模拟巴松 / 低音提琴的「嘭-恰」伴奏
+  function bassPizz(freq, t, dur, vol) {
+    if (!ac || !musicGain) return;
+    var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
+    o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2, t);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(Math.min(900, freq * 5.5), t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(140, freq * 1.6), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(musicGain); g.connect(reverb);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  }
+
+  // 钟琴 / 八音盒：明亮短音头，点缀游行步伐
+  function glock(freq, t, vol) {
+    if (!ac || !musicGain) return;
+    [1, 2.76, 5.4].forEach(function (mul, idx) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq * mul, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol * (idx === 0 ? 1 : idx === 1 ? 0.32 : 0.14), t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9 - idx * 0.25);
+      o.connect(g); g.connect(musicGain); g.connect(reverb);
+      o.start(t); o.stop(t + 1.0);
+    });
+  }
+
+  // 沙锤 / 轻刷：带通噪声短脉冲，给游行加俏皮的切分感
+  function shaker(t, vol) {
+    if (!ac || !musicGain || !noiseBuf) return;
+    var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf;
+    f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 1.1;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    s.connect(f); f.connect(g); g.connect(musicGain);
+    s.start(t, Math.random() * 1.2, 0.11); s.stop(t + 0.12);
+  }
+
+  // 温暖铜管：锯齿波过低通，起音稍慢，用于登顶号角
+  function horn(freq, t, dur, vol) {
+    if (!ac || !musicGain) return;
+    var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
+    o2.type = 'triangle'; o2.frequency.setValueAtTime(freq * 1.003, t);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(760, t);
+    f.frequency.linearRampToValueAtTime(1250, t + dur * 0.35);
+    f.frequency.linearRampToValueAtTime(700, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + dur * 0.22);
+    g.gain.setValueAtTime(vol * 0.85, t + dur * 0.72);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(musicGain); g.connect(reverb);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.06); o2.stop(t + dur + 0.06);
+  }
+
+  // 「松林奇趣」旋律（MIDI）：-1 为休止。calm=林间晨曲 / climb=奇趣游行 / summit=登顶号角 / danger=怪诞进行
+  var PARADE = {
+    calm:   [69, -1, 72, 73, 76, -1, 74, 72, 69, -1, 71, 72, 74, -1, 71, 69],
+    climb:  [69, -1, 76, -1, 74, 72, -1, 69, 71, -1, 74, -1, 72, 71, 69, -1],
+    summit: [69, 72, 76, 81, 79, 76, 79, 81, 83, 81, 79, 76, 79, 81, 84, 86],
+    danger: [62, -1, 65, -1, 64, 63, 62, -1, 65, -1, 68, -1, 67, 66, 65, -1]
+  };
+  var PARADE_ROOTS = {
+    calm:   [45, 41, 43, 40],
+    climb:  [45, 45, 41, 43],
+    summit: [48, 53, 55, 57],
+    danger: [38, 38, 39, 38]
+  };
+  var PARADE_CHORDS = {
+    calm:   [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]],
+    climb:  [[57, 60, 64], [57, 60, 64], [53, 57, 60], [55, 59, 62]],
+    summit: [[60, 64, 67], [65, 69, 72], [67, 71, 74], [69, 73, 76]],
+    danger: [[50, 53, 57], [50, 53, 57], [51, 54, 58], [55, 58, 62]]
+  };
+
+  function playStepParade(i, t) {
+    var bar = Math.floor(i / 16), beat = i % 16, bd = beatDur();
+    var sc = scene === 'disaster' ? 'danger' : scene === 'summit' ? 'summit' : scene === 'climb' ? 'climb' : 'calm';
+    var pat = PARADE[sc];
+    var note = pat[beat];
+    var root = PARADE_ROOTS[sc][bar % 4];
+    var chords = PARADE_CHORDS[sc][bar % 4];
+
+    if (sc === 'danger') {
+      // 怪诞游行：半音下行低音 + 切分鼓点 + 小调簧片，灾害时的「女巫进行曲」
+      if (beat % 2 === 0) bassPizz(mf(root), t, bd * 1.15, 0.15);
+      if (beat === 0 || beat === 4 || beat === 8 || beat === 12) drum(t, beat === 0 ? 0.16 : 0.10);
+      if (beat === 2 || beat === 10) shaker(t, 0.05);
+      if (note > 0) reed(mf(note), t, bd * 1.45, 0.095);
+      if (beat === 6 || beat === 14) chords.forEach(function (m) { pluck(mf(m), t, bd * 0.9, 0.036); });
+      if (beat === 8 && bar % 2 === 1) glock(mf(pat[0] + 6), t, 0.05);
+      if (beat === 0) pad([mf(root - 12), mf(root), mf(root + 7)], t, bd * 15.4, 0.036);
+      if (beat === 0 || beat === 3 || beat === 8 || beat === 11) drum(t, 0.07);
+      return;
+    }
+
+    if (sc === 'calm') {
+      // 林间晨曲：柔和铺底 + 木管主题 + 钟琴回响，适合首页 / 休整 / 补给站
+      if (beat === 0) pad([mf(root - 12), mf(chords[0]), mf(chords[2])], t, bd * 15.6, 0.04);
+      if (note > 0) {
+        if (beat % 4 === 0 || beat === 12) reed(mf(note), t, bd * 2.1, 0.062);
+        else pluck(mf(note + 12), t, bd * 1.6, 0.046);
+        if (beat === 0 || beat === 8) glock(mf(note + 12), t, 0.036);
+      }
+      if (beat % 4 === 2) shaker(t, 0.022);
+      if (beat === 0 && bar % 2 === 0) bassPizz(mf(root), t, bd * 3.0, 0.075);
+      if (beat === 8) chords.forEach(function (m, k) { pluck(mf(m + 12), t + k * bd * 0.28, bd * 2.2, 0.036); });
+      return;
+    }
+
+    if (sc === 'summit') {
+      // 登顶号角：铜管 + 簧片齐奏上行旋律 + 钟琴与鼓
+      if (beat === 0) pad([mf(root - 12), mf(chords[0]), mf(chords[2])], t, bd * 15.4, 0.045);
+      if (note > 0) { reed(mf(note), t, bd * 1.7, 0.09); glock(mf(note + 12), t, 0.036); }
+      if (beat % 4 === 0) { drum(t, beat === 0 ? 0.16 : 0.10); horn(mf(root - 12), t, bd * 3.2, 0.06); }
+      if (beat % 4 === 2) { chords.forEach(function (m) { pluck(mf(m), t, bd * 1.2, 0.045); }); shaker(t, 0.04); }
+      if (beat === 0) chime(mf(81), t, 0.06);
+      return;
+    }
+
+    // climb 奇趣游行：稳健的「嘭-恰」低音与和弦交替，簧片主旋律 + 钟琴重音 + 沙锤切分
+    if (beat === 0 || beat === 8) bassPizz(mf(root), t, bd * 1.5, 0.14);
+    if (beat === 4 || beat === 12) bassPizz(mf(root + 7), t, bd * 1.3, 0.11);
+    if (beat % 4 === 2) chords.forEach(function (m, k) { pluck(mf(m), t + k * 0.012, bd * 0.85, 0.04); });
+    if (note > 0) {
+      reed(mf(note), t, bd * 1.35, 0.085);
+      if (beat % 4 === 0) glock(mf(note + 12), t, 0.045);
+    }
+    if (beat % 2 === 0) shaker(t, beat % 4 === 0 ? 0.05 : 0.032);
+    if (beat === 0 || beat === 8 || (bar % 2 === 1 && beat === 11)) drum(t, beat === 0 ? 0.13 : 0.085);
+    if (beat === 14 && bar % 2 === 1) flute(mf(chords[2] + 12), t, bd * 1.8, 0.045);
   }
 
   // 古筝／木琴式拨弦：三角波基音 + 泛音 + 低通衰减
@@ -258,7 +431,8 @@
     if (!ac || ac.state !== 'running' || !enabled) return;
     var horizon = ac.currentTime + 0.9;
     while (nextTime < horizon) {
-      playStep(step, nextTime);
+      if (track === 'aotai') playStepParade(step, nextTime);
+      else playStep(step, nextTime);
       step++;
       nextTime += beatDur();
     }
@@ -292,6 +466,7 @@
     if (disaster === 'blizzard') { wind = 0.17; rain = 0.05; freq = 780; }
     else if (disaster === 'downpour' || disaster === 'lightning') { rain = 0.16; wind = 0.09; }
     else if (disaster === 'earthquake') { wind = 0.07; freq = 210; }
+    else if (disaster === 'gale') { wind = 0.24; freq = 880; }
     if (scene === 'rest' || scene === 'station') { stream = 0.045; wind *= 0.72; }
     else if (scene === 'home') stream = 0.035;
     else if (scene === 'climb') stream = 0.014;
@@ -368,9 +543,30 @@
     if (sfx[name]) sfx[name]();
   }
 
+  function setTrack(id) {
+    var next = id === 'aotai' ? 'aotai' : 'penta';
+    if (next === track) return track;
+    track = next;
+    try { global.localStorage && global.localStorage.setItem('xs_music_track_v1', track); } catch (e) { /* 忽略 */ }
+    if (ac && ac.state === 'running') step = Math.ceil(step / 16) * 16;
+    applyScene();
+    return track;
+  }
+  function trackName() { return track === 'aotai' ? '松林奇趣' : '山野五声'; }
+  function getTrack() { return track; }
+
   function preview() {
     if (!unlock() || !enabled) return false;
     var t = ac.currentTime + 0.08;
+    if (track === 'aotai') {
+      // 第二首「松林奇趣」试听：一段轻快俏皮的奇趣游行主题
+      var motif = [69, 76, 74, 72, 71, 74, 72, 69];
+      motif.forEach(function (m, i) { reed(mf(m), t + i * 0.19, 0.24, 0.1); });
+      [45, 52, 45, 52].forEach(function (m, i) { bassPizz(mf(m), t + i * 0.38, 0.3, 0.12); });
+      glock(mf(88), t + 0.38, 0.055);
+      glock(mf(93), t + 1.14, 0.05);
+      return true;
+    }
     [0, 2, 4, 7, 9].forEach(function (idx, i) {
       pluck(PENTA_MAJOR[idx], t + i * 0.24, 1.4, 0.11);
     });
@@ -387,10 +583,13 @@
     setEnabled: setEnabled,
     setAmbient: setAmbient,
     setVolume: setVolume,
+    setTrack: setTrack,
+    getTrack: getTrack,
+    trackName: trackName,
     isEnabled: function () { return enabled; },
     isAmbient: function () { return ambEnabled; },
     getVolume: function () { return volume; },
     isSupported: function () { return !!(global.AudioContext || global.webkitAudioContext); },
-    statusText: function () { return enabled ? '🎵 配乐开启' : '🎵 配乐关闭'; }
+    statusText: function () { return enabled ? ('🎵 配乐开启 · ' + trackName()) : '🎵 配乐关闭'; }
   };
 })(window);

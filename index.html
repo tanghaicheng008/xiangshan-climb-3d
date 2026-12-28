@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#243328">
-  <title>北京名山登顶记 3D · 十四座名山 · 十二生肖卡通 · 手动点读配音</title>
+  <title>北京名山登顶记 3D · 魔兽奇幻版 · 十四座名山 · 十二生肖卡通 · 手动点读配音</title>
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261223g">
+  <link rel="stylesheet" href="styles.css?v=20261228e">
 </head>
 <body data-screen="home" data-weather="sunny" data-disaster="">
   <!-- 全屏 3D 山景 -->
@@ -25,7 +25,8 @@
         <span class="place-pill" id="placePill">东宫门</span>
         <span class="alt-pill" id="altPill">海拔 150 m</span>
         <span class="mountain-pill" id="mountainPill" title="当前攀登的山峰">🍁 香山</span>
-        <span class="net-pill" id="netPill" title="同行模式">👥 12 人同行</span>
+        <button class="diff-pill" id="diffPill" type="button" title="本局难度 · 点击切换">⚪ 难度待选</button>
+        <span class="net-pill" id="netPill" title="同行模式">👥 12 生肖同行</span>
       </div>
       <div class="topbar-right">
         <span class="weather-pill" id="weatherPill">☀ 晴朗</span>
@@ -47,6 +48,13 @@
           <button type="button" class="sp-mode selected" data-voice="manual">🔘 手动点读</button>
           <button type="button" class="sp-mode" data-voice="auto">🎙 自动旁白</button>
           <button type="button" class="sp-mode" data-voice="mute">🔇 关闭</button>
+        </div>
+      </div>
+      <div class="sp-group">
+        <div class="sp-label">配乐风格 <small>两首可切换，默认仍是原来的「山野五声」</small></div>
+        <div class="sp-modes sp-modes--two" id="musicTrackBtns">
+          <button type="button" class="sp-mode selected" data-track="penta">🎋 山野五声</button>
+          <button type="button" class="sp-mode" data-track="aotai">🎪 松林奇趣</button>
         </div>
       </div>
       <div class="sp-group sp-row">
@@ -81,18 +89,26 @@
       <div class="home-card home-card-wide">
         <div class="home-title-row">
           <div class="home-title-main">
-            <div class="eyebrow" id="homeEyebrow">北京 14 座名山 · 112 处著名景点 · 3D 卡通漫游 · 十二生肖 · 同款配音 · 最多 12 人在线同行</div>
-            <h1>北京名山登顶记 <small>3D · 生肖配音版</small></h1>
+            <div class="eyebrow" id="homeEyebrow">北京 14 座名山 · 112 处著名景点 · 魔兽奇幻画风 · 十二生肖卡通 · 手动点读配音 · 最多 100 人在线同行</div>
+            <h1>北京名山登顶记 <small>3D · 魔兽奇幻版</small></h1>
           </div>
-          <div class="home-credit">Kevin Tang 制作</div>
+          <div class="home-credit">
+            <a class="credit-qr" id="creditQr" href="https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S" target="_blank" rel="noopener" title="扫码或点击打开分享链接">
+              <img src="qr-share.svg?v=20261228e" alt="扫码打开北京名山登顶记 3D 分享页" width="92" height="92">
+            </a>
+            <div class="credit-text">
+              <span class="credit-name">Kevin Tang 制作</span>
+              <span class="credit-tip">📱 扫码打开游戏</span>
+            </div>
+          </div>
         </div>
-        <p class="home-sub" id="homeSub">挑一座北京名山、选一只可爱的卡通生肖，随旁白一起穿行于真实景点之间。路上有雷电、暴风雪、地震与暴雨，记得进补给站歇脚。</p>
+        <p class="home-sub" id="homeSub">挑一座北京名山、选一只可爱的卡通生肖，随旁白一起穿行于真实景点之间。路上有雷电、暴风雪、地震、暴雨与暴风，补给站也可能关门——运气好还会撞见 3% 概率的美食嘉年华。三档难度（简单 / 中等 / 地狱）任你挑战，每一步都会自动存档。</p>
 
         <div class="home-stats">
           <div><b>14</b><span>名山 / 长城</span></div>
           <div><b>112</b><span>著名景点</span></div>
           <div><b>42</b><span>途中补给站</span></div>
-          <div><b>12</b><span>生肖 / 在线</span></div>
+          <div><b>100</b><span>人在线同行</span></div>
         </div>
 
         <div class="mountain-section">
@@ -105,9 +121,16 @@
         </div>
 
         <div class="zodiac-section">
-          <h2>选择你的卡通生肖 <small>十二只 Q 版萌宠，各有登山天赋</small></h2>
+          <h2>选择你的卡通生肖 <small>十二只 Q 版萌宠各有登山天赋 · 末尾可登录 GM 账号</small></h2>
           <div class="zodiac-grid" id="zodiacGrid"></div>
           <div class="zodiac-detail" id="zodiacDetail"></div>
+          <div class="gm-login" id="gmLogin" hidden>
+            <span class="gm-login-label">👑 GM 账号登录</span>
+            <input id="gmPassInput" type="password" maxlength="8" inputmode="numeric" placeholder="请输入 GM 密码" autocomplete="off" aria-label="GM 账号密码">
+            <button class="btn btn-ghost btn-sm" id="gmLoginBtn" type="button">登录 GM</button>
+            <button class="btn btn-ghost btn-sm" id="gmCancelBtn" type="button">取消</button>
+            <small class="gm-login-msg" id="gmLoginMsg"></small>
+          </div>
         </div>
 
         <div class="setup-row">
@@ -128,11 +151,19 @@
 
         <div class="home-actions">
           <button class="btn btn-primary btn-lg" id="startBtn" type="button">整装出发　→</button>
+          <button class="btn btn-ghost btn-lg" id="resumeBtn" type="button" hidden>📂 继续上次攀登</button>
           <div class="best-line" id="bestLine">还没有登顶记录，去留下第一份吧</div>
         </div>
+        <div class="coin-line" id="coinLine">🪙 金币 × 0 · 每通关一次 +1，可免死一次或乘缆车</div>
+        <div class="save-line" id="resumeLine" hidden></div>
         <div class="home-note">
           🖱 拖动画面环顾 · 滚轮缩放 · `V` 切换视角 · `G` 观景歇脚 · `M` 景点手册 · `P` 声音设置<br>
-          ⌨ 空格前进 · ↑ 快走 · ↓ 慢行 · R 休整 · F 进补给站 · 1–4 补给 · H 帮助 · 旁白默认关闭，按需点 🔊 朗读<br>
+          ⌨ 空格前进 · ↑ 快走 · ↓ 慢行 · R 休整 · F 进补给站 / 进入美食嘉年华 · C 乘缆车 · 1–4 补给 · H 帮助 · 旁白默认关闭，按需点 🔊 朗读<br>
+          🚡 14 座山全部有缆车：走到下站附近按 C 花 1 金币直达上站；每通关一次奖励 1 枚金币，可免死一次或乘缆车。<br>
+          👑 生肖末尾有 GM 账号（密码 888）：所有参数全满、无视所有灾害、体力 / 水分 / 时间锁定，前进无提示，可按 ← 或点「往后倒退」自由后退，并免费直接上缆车。<br>
+          🥾 12 生肖玩家点「稳步攀登 / 加快脚步」：人物先走完 5 步（或蹦 3 步）动作并等待 1 秒后才出提示；每次提示都有「下山离开」（没有二次提示），并随机出现「往后退 20%」。<br>
+          🎓 首次出发会显示新手指导（全部按键箭头 + 说明）；走满 5 步并完成走路动作后弹出难度选择：简单约 70% / 中等约 30% / 地狱约 5% 登顶率，12 生肖 NPC 与你同一起跑线出发。<br>
+          💾 每步自动存档：刷新或关闭页面后回到首页，点「📂 继续上次攀登」即可接着爬；结算后存档自动清除。<br>
           虚构玩法体验；灵山、百花山等存在开放限制，登山请以景区官方公告与自身条件为准。
         </div>
       </div>
@@ -154,8 +185,16 @@
           <div class="danger-warn" id="dangerWarn" hidden></div>
           <button class="btn btn-ghost btn-sm narrate-btn" id="narrateBtn" type="button" title="手动朗读当前景点介绍">🔊 朗读当前景点</button>
           <div class="safehouse-bar" id="safeHouseBar" hidden>
-            <div><b id="safeHouseName">🏠 青云避风屋</b><small id="safeHouseTip">可补给、避险休整并解除灾害</small></div>
+            <div><b id="safeHouseName">🏠 青云避风屋</b><small id="safeHouseTip">可补给、避险休整并解除灾害（每站 50% 概率开门）</small></div>
             <button class="btn btn-safe btn-sm" id="safeHouseBtn" type="button">进站补给 <kbd>F</kbd></button>
+          </div>
+          <div class="carnival-bar" id="carnivalBar" hidden>
+            <div><b id="carnivalName">🎪 山腰美食嘉年华</b><small id="carnivalTip">按 F 进入嘉年华 · 体力 / 水分 / 兴致全满</small></div>
+            <button class="btn btn-carnival btn-sm" id="carnivalBtn" type="button">进入嘉年华 <kbd>F</kbd></button>
+          </div>
+          <div class="cable-bar" id="cableBar" hidden>
+            <div><b id="cableName">🚡 香山索道</b><small id="cableTip">下站附近按 C 花 1 金币乘缆车直达上站</small></div>
+            <button class="btn btn-cable btn-sm" id="cableBtn" type="button">乘缆车 🪙1 <kbd>C</kbd></button>
           </div>
         </section>
 
@@ -197,15 +236,17 @@
               <b>慢行赏景</b><small>省力省水 · 耗时更多</small><kbd>↓</kbd>
             </button>
             <button class="pace-btn" data-pace="rest" type="button">
-              <b>原地休整</b><small>恢复体力 · 消耗时间</small><kbd>R</kbd>
+              <em class="rest-left" id="restLeftBadge">×1</em>
+              <b>原地休整</b><small>恢复体力 · 本山限次</small><kbd>R</kbd>
             </button>
           </div>
+          <button class="btn btn-ghost btn-sm gm-back-btn" id="backBtn" type="button" hidden>⬅ 往后倒退 · GM 无提示 <kbd>←</kbd></button>
           <div class="supply-title">随身补给 <span class="muted">点击或按 1–4 使用</span></div>
           <div class="supply-grid" id="supplyGrid"></div>
         </section>
 
         <section class="card team-card">
-          <div class="card-title">同行队伍 <span class="muted" id="teamCount">12 / 12 人</span></div>
+          <div class="card-title">同行队伍 <span class="muted" id="teamCount">12 生肖同行</span></div>
           <div class="team-tools" id="teamTools">
             <button class="mini-btn" id="cheerBtn" type="button">💪 给大家加油</button>
             <button class="mini-btn" id="waterBtn" type="button">💧 分享补给</button>
@@ -220,6 +261,27 @@
         </section>
       </div>
     </main>
+
+    <!-- 新手指导：箭头指向 + 按键说明（首次开始游戏时出现） -->
+    <div class="tutorial-layer" id="tutorialLayer" hidden>
+      <svg class="tut-arrow" id="tutArrow" aria-hidden="true">
+        <line id="tutArrowLine" x1="0" y1="0" x2="0" y2="0"></line>
+        <polygon id="tutArrowHead" points="0,0 0,0 0,0"></polygon>
+      </svg>
+      <div class="tut-spot" id="tutSpot"></div>
+      <div class="tut-card" id="tutCard" role="dialog" aria-label="新手指导">
+        <div class="tut-head">
+          <span class="tut-step" id="tutStep">1 / 13</span>
+          <b id="tutTitle">新手指导</b>
+          <button class="tut-skip" id="tutSkipBtn" type="button">跳过</button>
+        </div>
+        <p id="tutText"></p>
+        <div class="tut-foot">
+          <button class="btn btn-ghost btn-sm" id="tutPrevBtn" type="button">← 上一步</button>
+          <button class="btn btn-primary btn-sm" id="tutNextBtn" type="button">下一步 →</button>
+        </div>
+      </div>
+    </div>
 
     <!-- 事件 / 灾害 / 分岔 / 景点 / 帮助弹窗 -->
     <div class="overlay" id="modalOverlay" hidden>
@@ -260,9 +322,9 @@
     <!-- 联机大厅弹窗 -->
     <div class="overlay" id="lobbyOverlay" hidden>
       <div class="modal lobby-modal" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
-        <div class="modal-tag">🌐 12 人在线同行</div>
+        <div class="modal-tag">🌐 100 人在线同行</div>
         <h2 id="lobbyTitle">加入登山队</h2>
-        <p>检测到本机联机服务。输入昵称和房间号，最多可 12 人同屏攀登同一座山、共同经历灾害并在补给站集合。也可以选择离线模式，与 11 位卡通生肖 AI 伙伴同行。</p>
+        <p>检测到本机联机服务。输入昵称和房间号，每个房间最多可 100 人同时在线攀登同一座山、共同经历灾害并在补给站集合。也可以选择离线模式，与 11 位卡通生肖 AI 伙伴同行。</p>
         <div class="lobby-form">
           <label>昵称<input id="lobbyName" type="text" maxlength="12" value="香山旅人"></label>
           <label>房间号<input id="lobbyRoom" type="text" maxlength="12" value="XIANGSHAN"></label>
@@ -270,7 +332,7 @@
         <div class="choices" id="lobbyChoices">
           <button class="choice-btn" id="lobbyJoinBtn" type="button">
             <div class="choice-head"><span class="choice-num">1</span><b>加入在线房间</b></div>
-            <small>与同一房间、同一座山的好友实时同步</small>
+            <small>同一房间、同一座山，最多 100 人实时同步</small>
           </button>
           <button class="choice-btn" id="lobbyOfflineBtn" type="button">
             <div class="choice-head"><span class="choice-num">2</span><b>离线 12 生肖同行</b></div>
@@ -321,20 +383,20 @@
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script src="vendor/three.min.js?v=20261223g"></script>
-  <script src="js/zodiac.js?v=20261223g"></script>
-  <script src="js/toon.js?v=20261223g"></script>
-  <script src="js/characters.js?v=20261223g"></script>
-  <script src="js/mountains.js?v=20261223g"></script>
-  <script src="js/data.js?v=20261223g"></script>
-  <script src="js/state.js?v=20261223g"></script>
-  <script src="js/rank.js?v=20261223g"></script>
-  <script src="js/engine.js?v=20261223g"></script>
-  <script src="js/music.js?v=20261223g"></script>
-  <script src="js/audio.js?v=20261223g"></script>
-  <script src="js/world.js?v=20261223g"></script>
-  <script src="js/net.js?v=20261223g"></script>
-  <script src="js/render.js?v=20261223g"></script>
-  <script src="js/main.js?v=20261223g"></script>
+  <script src="vendor/three.min.js?v=20261228e"></script>
+  <script src="js/zodiac.js?v=20261228e"></script>
+  <script src="js/toon.js?v=20261228e"></script>
+  <script src="js/characters.js?v=20261228e"></script>
+  <script src="js/mountains.js?v=20261228e"></script>
+  <script src="js/data.js?v=20261228e"></script>
+  <script src="js/state.js?v=20261228e"></script>
+  <script src="js/rank.js?v=20261228e"></script>
+  <script src="js/engine.js?v=20261228e"></script>
+  <script src="js/music.js?v=20261228e"></script>
+  <script src="js/audio.js?v=20261228e"></script>
+  <script src="js/world.js?v=20261228e"></script>
+  <script src="js/net.js?v=20261228e"></script>
+  <script src="js/render.js?v=20261228e"></script>
+  <script src="js/main.js?v=20261228e"></script>
 </body>
 </html>

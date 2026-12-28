@@ -1,6 +1,6 @@
-/* 旷野之息式卡通渲染核心：两档 cel 阴影带、冷色阴影、暖棕墨线、风动植被与手绘云
+/* 旷野之息 / 魔兽世界式卡通渲染核心：两档 cel 阴影带、冷色阴影、暖棕墨线、饱和度调色、风动植被与手绘云
  * 参考 MIT 开源实现：daniel-ilett/shaders-botw-cel-shading、nicksonthc/ghibli-threejs、
- * Jasbenben/cel-toon-3d、Kenton-GMI/sakura-crossing 的着色思路，全部程序化自绘。 */
+ * Jasbenben/cel-toon-3d、Kenton-GMI/sakura-crossing 与 levy-street/world-of-claudecraft 的着色思路，全部程序化自绘。 */
 (function (global) {
   'use strict';
 
@@ -13,7 +13,7 @@
     sunWarm: { value: 1.0 }
   };
 
-  var INK = 0x3d302b;
+  var INK = 0x2f211c;
   var inkMatCache = {};
 
   function toonMaterial(color, opts) {
@@ -33,9 +33,11 @@
     opts = opts || {};
     var o = {
       cel: opts.cel !== false,
-      edge: opts.edge === undefined ? 0.50 : opts.edge,
-      soft: opts.soft === undefined ? 0.035 : opts.soft,
-      shadowTint: opts.shadowTint === undefined ? 0x6679c8 : opts.shadowTint,
+      edge: opts.edge === undefined ? 0.46 : opts.edge,
+      soft: opts.soft === undefined ? 0.022 : opts.soft,
+      shadowTint: opts.shadowTint === undefined ? 0x5a73c8 : opts.shadowTint,
+      saturation: opts.saturation === undefined ? 1.14 : opts.saturation,
+      shadowFloor: opts.shadowFloor === undefined ? 0.30 : opts.shadowFloor,
       wind: opts.wind || 0,
       sss: opts.sss || 0,
       sssColor: opts.sssColor || 0xd9f07c,
@@ -50,6 +52,8 @@
       uToonEdge: { value: o.edge },
       uToonSoft: { value: o.soft },
       uToonShadow: { value: new T.Color(o.shadowTint) },
+      uToonSat: { value: o.saturation },
+      uToonShadowFloor: { value: o.shadowFloor },
       uToonSss: { value: o.sss },
       uToonSssColor: { value: new T.Color(o.sssColor) },
       uToonRim: { value: o.rim },
@@ -84,11 +88,11 @@
       if (o.cel || o.sss || o.rim) {
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
           '#include <common>\n' +
-          'uniform float uToonEdge;\nuniform float uToonSoft;\nuniform vec3 uToonShadow;\n' +
+          'uniform float uToonEdge;\nuniform float uToonSoft;\nuniform vec3 uToonShadow;\nuniform float uToonSat;\nuniform float uToonShadowFloor;\n' +
           'uniform float uToonSss;\nuniform vec3 uToonSssColor;\nuniform float uToonRim;\nuniform vec3 uToonRimColor;\n' +
           (o.cel ? 'vec3 xsShadeBand(float ndl) {\n' +
             '  float lit = smoothstep(uToonEdge - uToonSoft, uToonEdge + uToonSoft, ndl);\n' +
-            '  float gain = mix(0.22, clamp(1.0 / max(ndl, 0.20), 1.0, 1.80), lit);\n' +
+            '  float gain = mix(uToonShadowFloor, clamp(1.0 / max(ndl, 0.24), 1.0, 1.48), lit);\n' +
             '  return mix(uToonShadow, vec3(1.0), lit) * gain;\n}\n' : ''));
       }
 
@@ -114,6 +118,13 @@
           'float xsNV = clamp(dot(geometry.normal, geometry.viewDir), 0.0, 1.0);\n' +
           (o.sss > 0 ? 'reflectedLight.indirectDiffuse += uToonSssColor * pow(1.0 - xsNV, 2.2) * uToonSss;\n' : '') +
           (o.rim > 0 ? 'reflectedLight.indirectDiffuse += uToonRimColor * pow(1.0 - xsNV, 3.0) * uToonRim;\n' : ''));
+      }
+
+      // 魔兽世界式高饱和调色：在色调映射前对出射光做亮度保留的饱和度提升
+      if (o.saturation !== 1) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <output_fragment>',
+          '{\n float xsLuma = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));\n' +
+          ' outgoingLight = max(mix(vec3(xsLuma), outgoingLight, uToonSat), vec3(0.0));\n}\n#include <output_fragment>');
       }
     };
     return material;

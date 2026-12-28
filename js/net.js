@@ -1,4 +1,4 @@
-/* 香山登顶记 3D — 12 人联机客户端（SSE）与离线 12 生肖同伴模拟 */
+/* 香山登顶记 3D — 联机客户端（SSE，每房间最多 100 人同时在线）与离线 12 生肖同伴模拟 */
 (function (global) {
   'use strict';
 
@@ -78,7 +78,7 @@
         es.addEventListener('notice', function (e) { emit('notice', JSON.parse(e.data)); });
       }
       emit('status', { online: true, room: room, id: selfId });
-      return { ok: true, id: selfId, room: room, players: players, disaster: res.data.disaster };
+      return { ok: true, id: selfId, room: room, players: players, maxPlayers: res.data.maxPlayers || 100, disaster: res.data.disaster };
     }).catch(function () {
       return { ok: false, error: '无法连接联机服务器' };
     });
@@ -94,7 +94,8 @@
       progress: state.progress, stamina: Math.round(state.stamina),
       water: Math.round(state.water), morale: Math.round(state.morale),
       status: state.status, inSafeHouse: state.inSafeHouse || null,
-      ended: state.ended, outcome: state.outcome,
+      ended: state.ended, outcome: state.outcome, downed: !!state.downed,
+      failReason: state.failReason || state.fatalReason || '',
       minutes: Math.round(state.minutes || 0),
       score: state.score !== undefined ? state.score : (state.outcome === 'summit' ? 100 : Math.round(state.progress)),
       zodiacId: state.zodiacId, name: state.playerName,
@@ -123,7 +124,9 @@
   }
 
   // 离线模式：12 生肖全员同行，自动补足 11 位卡通 AI 队友
+  // 规则：每局必抽 1 位生肖在中途倒地（歇几回合再爬起），并在终点前随机抽 2 位生肖倒地（一直躺在冲顶路旁）
   var companions = [];
+  var offlinePlan = null;
   function startOfflineCompanions(myZodiacId, mountainId) {
     var Z = global.XS_ZODIAC;
     companions = [];
@@ -135,30 +138,74 @@
         name: AI_NAMES[z.id] || z.name,
         zodiacId: z.id,
         mountainId: mountainId || (global.XS_DATA && global.XS_DATA.current && global.XS_DATA.current().id) || 'xiangshan',
-        progress: 0,
+        progress: 0, // 与玩家统一起跑线：所有生肖都从山脚 0% 出发
         stamina: 100,
         water: 100,
         morale: 100,
         pace: pace,
         inSafeHouse: null,
         ended: false,
+        downed: false,
+        downTicks: 0,
+        downHold: false,
+        downReason: '',
         online: true
       });
     });
+    // 预先随机抽取：第 1 位「中途必倒」，第 2、3 位「终点前随机倒地」
+    var ids = companions.map(function (c) { return c.id; });
+    for (var i = ids.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;
+    }
+    offlinePlan = {
+      ticks: 0,
+      midId: ids[0] || '',
+      midDone: false,
+      lateIds: [ids[1] || '', ids[2] || ''].filter(Boolean),
+      lateDone: false
+    };
     emit('players', getPlayers());
     return companions;
+  }
+
+  function forceDown(c, ticks, hold, reason) {
+    if (!c || c.ended) return;
+    c.downed = true;
+    c.downTicks = ticks;
+    c.downHold = !!hold;
+    c.downReason = reason || '';
+    c.inSafeHouse = null;
   }
 
   function tickOfflineCompanions(playerProgress, disasterId) {
     var D = global.XS_DATA;
     var houses = D.SAFE_HOUSES || [];
+    if (offlinePlan) offlinePlan.ticks = (offlinePlan.ticks || 0) + 1;
     companions.forEach(function (c, i) {
       if (c.ended) return;
+      // 倒地休息中：停在原地侧躺，缓慢回体力；mid 过几回合爬起，终点前倒下的 2 位保持躺到本局结束
+      if (c.downed) {
+        if (c.downHold) {
+          c.stamina = Math.min(100, c.stamina + 4);
+          c.inSafeHouse = null;
+          return;
+        }
+        c.downTicks = (c.downTicks || 0) - 1;
+        c.stamina = Math.min(100, c.stamina + 7);
+        c.inSafeHouse = null;
+        if (c.downTicks <= 0) {
+          c.downed = false;
+          c.downHold = false;
+          c.stamina = Math.max(c.stamina, 36);
+        }
+        return;
+      }
       if (playerProgress - c.progress > 22) c.progress = Math.min(playerProgress - 6, c.progress + 8);
       if (Math.random() < c.pace) {
         var step = 4 + Math.floor(Math.random() * 8);
         c.progress = Math.min(100, c.progress + step);
-        c.stamina = Math.max(12, c.stamina - (disasterId ? 8 : 3) - (i % 3));
+        c.stamina = Math.max(4, c.stamina - (disasterId ? 9 : 4) - (i % 3));
         c.water = Math.max(15, c.water - (disasterId ? 5 : 2));
         c.morale = Math.max(20, c.morale - (disasterId ? 4 : 0) + (Math.random() < 0.35 ? 2 : 0));
       }
@@ -170,12 +217,76 @@
           break;
         }
       }
-      if (disasterId && Math.random() < 0.18) c.stamina = Math.max(10, c.stamina - 6);
+      if (disasterId && Math.random() < 0.18) c.stamina = Math.max(4, c.stamina - 6);
+      // 体力见底、遇灾害硬撑，或山道上不小心崴脚：可能随机倒地歇一会儿（不抢「必倒」名额）
+      if (!c.inSafeHouse && c.progress > 8 && c.progress < 88) {
+        var downChance = c.stamina <= 30 ? 0.42 : (disasterId && c.stamina <= 52 ? 0.35 : 0.055);
+        if (Math.random() < downChance) forceDown(c, 2 + (i % 2), false, '体力不支倒地');
+      }
+      // 终点前还有 2 位生肖要倒地：伙伴先在山顶下等候，不抢在剧情前冲线
+      if (offlinePlan && !offlinePlan.lateDone && c.progress >= 92) c.progress = 92;
       if (c.progress >= 100) { c.ended = true; c.outcome = 'summit'; }
     });
+
+    if (offlinePlan) {
+      // 必倒 1：玩家走到约三分之一山道后，指定生肖一定倒地歇息（约 3 个回合后自己爬起）
+      var mid = null, lateA = null, lateB = null;
+      companions.forEach(function (c) {
+        if (c.id === offlinePlan.midId) mid = c;
+        if (c.id === offlinePlan.lateIds[0]) lateA = c;
+        if (c.id === offlinePlan.lateIds[1]) lateB = c;
+      });
+      if (!offlinePlan.midDone && mid && playerProgress >= 28 && playerProgress < 96) {
+        if (mid.progress >= 97) mid.progress = 95;
+        forceDown(mid, 3, false, '半山体力不支倒地，歇一会儿再爬起');
+        offlinePlan.midDone = true;
+      }
+      // 终点前随机 2 位：玩家进度到 78% 以上（或伙伴已到冲顶前）时同时倒下，一直躺到本局结束
+      if (!offlinePlan.lateDone && playerProgress >= 78) {
+        [lateA, lateB].forEach(function (c) {
+          if (c && !c.ended) {
+            if (c.progress > 96) c.progress = 96;
+            forceDown(c, 99, true, '冲顶前体力不支倒地');
+          }
+        });
+        offlinePlan.lateDone = true;
+      }
+    }
     var list = getPlayers();
     emit('players', list);
     return list;
+  }
+
+  function getOfflinePlan() { return offlinePlan; }
+
+  // 存档用：导出 / 恢复离线 12 生肖同伴与「必倒」计划快照
+  function exportOfflineState() {
+    if (online) return null;
+    if (!companions || !companions.length) return null;
+    return {
+      companions: companions.map(function (c) { return Object.assign({}, c); }),
+      offlinePlan: offlinePlan ? {
+        ticks: offlinePlan.ticks || 0,
+        midId: offlinePlan.midId || '',
+        midDone: !!offlinePlan.midDone,
+        lateIds: (offlinePlan.lateIds || []).slice(),
+        lateDone: !!offlinePlan.lateDone
+      } : null
+    };
+  }
+
+  function importOfflineState(snap) {
+    if (!snap || !snap.companions || !snap.companions.length) return false;
+    companions = snap.companions.map(function (c) { return Object.assign({}, c); });
+    offlinePlan = snap.offlinePlan ? {
+      ticks: snap.offlinePlan.ticks || 0,
+      midId: snap.offlinePlan.midId || '',
+      midDone: !!snap.offlinePlan.midDone,
+      lateIds: (snap.offlinePlan.lateIds || []).slice(),
+      lateDone: !!snap.offlinePlan.lateDone
+    } : null;
+    emit('players', getPlayers());
+    return true;
   }
 
   function getPlayers() {
@@ -202,6 +313,9 @@
     getPlayers: getPlayers,
     getTeammatesInHouse: getTeammatesInHouse,
     startOfflineCompanions: startOfflineCompanions,
-    tickOfflineCompanions: tickOfflineCompanions
+    tickOfflineCompanions: tickOfflineCompanions,
+    getOfflinePlan: getOfflinePlan,
+    exportOfflineState: exportOfflineState,
+    importOfflineState: importOfflineState
   };
 })(window);

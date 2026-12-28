@@ -1,4 +1,4 @@
-/* 香山登顶记 — 视图渲染层（HUD、生肖选择、灾害、安全屋、12 人队伍、弹窗与结算） */
+/* 香山登顶记 — 视图渲染层（HUD、生肖选择、灾害、安全屋、同行队伍、弹窗与结算） */
 (function (global) {
   'use strict';
 
@@ -56,10 +56,19 @@
     var head = el('div', 'md-head');
     head.appendChild(el('b', '', m.icon + ' ' + m.name + ' · ' + m.badge));
     head.appendChild(el('span', '', m.region + ' · 难度 ' + difficultyStars(m.difficulty) +
-      ' · ' + m.landmarks.length + ' 处著名景点 · ' + m.stations.length + ' 座补给站'));
+      ' · 本山原地休整限 ' + (m.restLimit || 0) + ' 次 · ' + m.landmarks.length + ' 处著名景点 · ' + m.stations.length + ' 座补给站'));
     box.appendChild(head);
     box.appendChild(el('p', '', m.summary));
     box.appendChild(el('div', 'md-safety', '⚠ ' + m.safety));
+    var cwText = m.cableways && m.cableways.length
+      ? '🚡 缆车：' + m.cableways.map(function (c) {
+        return c.name + '（下站 ' + c.fromP + '% → 上站 ' + c.toP + '% · ' + c.note + '）';
+      }).join('；')
+      : '🚡 本山暂无缆车';
+    var rrText = m.restrooms && m.restrooms.length
+      ? '🚻 洗手间 ' + m.restrooms.length + ' 处：' + m.restrooms.map(function (r) { return r.name; }).join('、')
+      : '';
+    box.appendChild(el('div', 'md-facility', cwText + (rrText ? ' ｜ ' + rrText : '')));
     box.appendChild(el('div', 'md-voice', '🎧 开场旁白：' + m.introVoice));
   }
 
@@ -87,6 +96,20 @@
       btn.addEventListener('click', function () { onPick(z.id); });
       grid.appendChild(btn);
     });
+    // 生肖之后追加 GM 账号入口（单独输入密码 888 登录）
+    var gm = Z.GM_ACCOUNT || { id: 'gm', name: 'GM 管理员', tag: '全满 · 无视灾害' };
+    var gmBtn = el('button', 'zodiac-card zodiac-card-gm' + (selectedId === 'gm' ? ' selected' : ''));
+    gmBtn.type = 'button';
+    gmBtn.dataset.zodiac = 'gm';
+    gmBtn.title = gm.name + ' · ' + gm.tag + '：' + gm.desc;
+    if (selectedId === 'gm') gmBtn.appendChild(el('span', 'zodiac-check', '✓'));
+    var gmWrap = document.createElement('span');
+    gmWrap.innerHTML = Z.avatarSVG('gm', 52);
+    gmBtn.appendChild(gmWrap.firstChild);
+    gmBtn.appendChild(el('b', '', 'GM 账号'));
+    gmBtn.appendChild(el('small', '', '👑 管理员'));
+    gmBtn.addEventListener('click', function () { onPick('gm'); });
+    grid.appendChild(gmBtn);
     paintZodiacDetail(selectedId);
   }
 
@@ -98,6 +121,11 @@
     var span = document.createElement('span');
     span.innerHTML = Z.avatarSVG(z.id, 30);
     box.appendChild(span.firstChild);
+    if (z.gm) {
+      box.appendChild(el('b', '', '👑 ' + z.name + ' · ' + z.tag));
+      box.appendChild(el('span', '', z.desc));
+      return;
+    }
     box.appendChild(el('b', '', z.name + ' · ' + z.tag));
     box.appendChild(el('span', '', z.desc + '（' + bonusText(z.bonus) + '）'));
   }
@@ -226,19 +254,124 @@
     bar.hidden = false;
     $('safeHouseName').textContent = house.icon + ' ' + house.name;
     var used = state && state.visitedHouses && state.visitedHouses[house.id];
+    var closed = !!(state && state.closedHouses && state.closedHouses[house.id]);
+    var btn = $('safeHouseBtn');
+    if (closed) {
+      $('safeHouseTip').textContent = '今日不开门（每站 50% 概率关门）· 只能继续向上';
+      if (btn) { btn.disabled = true; btn.textContent = '今日未开门'; }
+      return;
+    }
+    if (btn) { btn.disabled = false; btn.innerHTML = '进站补给 <kbd>F</kbd>'; }
     $('safeHouseTip').textContent = used
       ? '已领过补给，仍可避险休整' + (teammatesInHouse ? ' · ' + teammatesInHouse + ' 位队友同站' : '')
-      : '可补给、解除灾害并恢复状态' + (teammatesInHouse ? ' · ' + teammatesInHouse + ' 位队友同站' : '');
+      : '可补给、解除灾害并恢复状态（每站 50% 概率开门）' + (teammatesInHouse ? ' · ' + teammatesInHouse + ' 位队友同站' : '');
+  }
+
+  function renderCarnival(state) {
+    var bar = $('carnivalBar');
+    if (!bar) return;
+    if (!state || !state.carnival || state.carnivalUsed || state.ended) { bar.hidden = true; return; }
+    var near = S.nearCarnival ? S.nearCarnival(state) : null;
+    var diff = state.carnival.progress - (state.progress || 0);
+    if (Math.abs(diff) > 9) { bar.hidden = true; return; }
+    bar.hidden = false;
+    $('carnivalName').textContent = '🎪 ' + state.carnival.name;
+    var btn = $('carnivalBtn');
+    if (near) {
+      $('carnivalTip').textContent = '按 F 进入嘉年华 · 体力 / 水分 / 兴致全满';
+      if (btn) { btn.disabled = false; btn.innerHTML = '进入嘉年华 <kbd>F</kbd>'; }
+    } else {
+      var tip = diff > 0 ? ('就在前方 ' + diff + '% 处 · 走近后按 F 进入') : ('刚走过 ' + (-diff) + '% · 返回或在附近时可进入');
+      $('carnivalTip').textContent = tip;
+      if (btn) { btn.disabled = true; btn.textContent = '走近可进入'; }
+    }
+  }
+
+  function renderDifficulty(state) {
+    var pill = $('diffPill');
+    if (!pill) return;
+    if (!state) {
+      pill.textContent = '⚪ 难度待选';
+      pill.dataset.diff = '';
+      pill.disabled = true;
+      return;
+    }
+    if (state.gm) {
+      pill.textContent = '👑 GM 模式';
+      pill.dataset.diff = 'gm';
+      pill.disabled = true;
+      pill.title = 'GM 账号：全参数满值、无视灾害、体力 / 水分 / 时间锁定、免费直接上缆车';
+      return;
+    }
+    var id = state.difficulty || 'normal';
+    var def = D.difficultyById ? D.difficultyById(id) : null;
+    if (state.difficultyChosen && def) {
+      pill.textContent = def.icon + ' ' + def.name;
+      pill.dataset.diff = def.id;
+      pill.disabled = false;
+      pill.title = '本局难度：' + def.name + '（通过率约 ' + def.rate + '%）· 点击切换难度';
+    } else {
+      var walks = state.walkSteps || 0;
+      pill.textContent = walks >= 5 ? '⚪ 选择难度' : '⚪ 待选 ' + walks + '/5';
+      pill.dataset.diff = '';
+      pill.disabled = walks < 5;
+      pill.title = walks >= 5 ? '已走满 5 步，点击选择本局难度' : '先完成 5 步行走，走完后才会弹出难度选择';
+    }
+  }
+
+  // 缆车提示条：每座山都有缆车；普通玩家走到下站附近可花 1 金币乘坐，GM 任意进度免费直接上
+  function renderCable(state) {
+    var bar = $('cableBar');
+    if (!bar) return;
+    var cw = (D.CABLEWAYS || [])[0];
+    if (!state || !cw || state.ended) { bar.hidden = true; return; }
+    var gm = !!state.gm;
+    var p = state.progress || 0;
+    if (gm) {
+      if (p >= cw.toP) { bar.hidden = true; return; }
+    } else {
+      if (state.cableUsed || p < cw.fromP - 6 || p >= cw.toP) { bar.hidden = true; return; }
+    }
+    bar.hidden = false;
+    var coins = S.loadCoins ? S.loadCoins() : 0;
+    $('cableName').textContent = '🚡 ' + cw.name + ' · 下站 ' + cw.fromP + '% → 上站 ' + cw.toP + '%';
+    var btn = $('cableBtn');
+    if (gm) {
+      $('cableTip').textContent = '👑 GM 直接上缆车 · 免费直达 ' + cw.toP + '% 上站（时间已锁定）';
+      if (btn) { btn.disabled = false; btn.innerHTML = '直接上缆车 <kbd>C</kbd>'; }
+    } else if (coins >= 1) {
+      $('cableTip').textContent = '🪙 1 金币乘缆车直达 ' + cw.toP + '% 上站（现有 ' + coins + ' 枚）';
+      if (btn) { btn.disabled = false; btn.innerHTML = '乘缆车 🪙1 <kbd>C</kbd>'; }
+    } else {
+      $('cableTip').textContent = '🪙 金币不足（现有 0 枚）· 每通关一次奖励 1 枚，可免死或乘缆车';
+      if (btn) { btn.disabled = true; btn.innerHTML = '金币不足 <kbd>C</kbd>'; }
+    }
   }
 
   function renderTeam(players, selfId, online) {
     var list = $('teamList');
     list.innerHTML = '';
     var Zd = global.XS_ZODIAC;
+    var total = players.length;
     var shown = players.slice(0, 12);
+    function downOf(p) { return !!(p && (p.downed || (p.ended && p.outcome && p.outcome !== 'summit'))); }
+    if (online && total > 12) {
+      // 在线房间最多 100 人：展示前 12 位，同时保证自己与倒地/失败的队友都在列表里
+      var picked = [], seen = {};
+      function addP(p) {
+        if (!p || seen[p.id] || picked.length >= 12) return;
+        seen[p.id] = true;
+        picked.push(p);
+      }
+      for (var mi = 0; mi < players.length; mi++) if (players[mi].id === selfId) { addP(players[mi]); break; }
+      for (var di = 0; di < players.length; di++) if (downOf(players[di])) addP(players[di]);
+      for (var ti = 0; ti < players.length; ti++) addP(players[ti]);
+      shown = picked;
+    }
     shown.forEach(function (p) {
       var z = Zd.byId(p.zodiacId);
-      var li = el('li', 'team-row' + (p.id === selfId ? ' me' : ''));
+      var isDown = !!(p.downed || (p.ended && p.outcome && p.outcome !== 'summit'));
+      var li = el('li', 'team-row' + (p.id === selfId ? ' me' : '') + (isDown ? ' down' : ''));
       li.appendChild(el('span', 'team-avatar', z.emoji));
       li.appendChild(el('span', 'team-name', p.name + (p.id === selfId ? '(我)' : '')));
       var bar = el('span', 'team-prog');
@@ -247,11 +380,26 @@
       bar.appendChild(fill);
       li.appendChild(bar);
       li.appendChild(el('span', 'team-pct', Math.round(p.progress || 0) + '%'));
-      if (p.inSafeHouse) li.appendChild(el('span', 'team-tag', '🏠'));
+      if (isDown) li.appendChild(el('span', 'team-tag', '😵'));
+      else if (p.inSafeHouse) li.appendChild(el('span', 'team-tag', '🏠'));
       else if (p.disaster || p.status && p.status.injured) li.appendChild(el('span', 'team-tag', '⚠'));
       list.appendChild(li);
     });
-    $('teamCount').textContent = shown.length + ' / 12 人' + (online ? ' · 在线' : ' · 离线同行');
+    if (online) {
+      var downCount = 0;
+      for (var dc = 0; dc < players.length; dc++) if (downOf(players[dc])) downCount++;
+      $('teamCount').textContent = total + ' 人在线' + (downCount ? ' · ' + downCount + ' 人倒地' : '') +
+        (total > 12 ? ' · 展示前 12 位 / 最多 100 人' : ' · 最多 100 人');
+    } else {
+      var offDown = 0, hasGm = false;
+      for (var od = 0; od < shown.length; od++) {
+        if (downOf(shown[od])) offDown++;
+        if (shown[od].zodiacId === 'gm') hasGm = true;
+      }
+      var zodiacCount = hasGm ? Math.max(0, total - 1) : total;
+      $('teamCount').textContent = zodiacCount + ' 生肖同行' + (hasGm ? ' · 👑 GM 加入' : '') +
+        (offDown ? ' · ' + offDown + ' 生肖倒地' : '');
+    }
     $('teamTools').hidden = !online;
   }
 
@@ -283,6 +431,9 @@
     setWeather(state.weather);
     renderDisaster(state.disaster);
     renderSafeHouse(state, teammatesInHouse || 0);
+    renderCarnival(state);
+    renderCable(state);
+    renderDifficulty(state);
     var mountain = D.current ? D.current() : null;
     if ($('mountainPill') && mountain) $('mountainPill').textContent = mountain.icon + ' ' + mountain.name;
     $('placePill').textContent = (node.leaf || node.icon || '📍') + ' ' + node.name;
@@ -324,6 +475,9 @@
     if (state.groupBonus) chips.appendChild(el('span', 'chip chip-good', '🤝 结伴减耗'));
     if (w.stamina > 1.2 && !state.disaster) chips.appendChild(el('span', 'chip chip-warn', '⚠ 恶劣天气'));
     if (state.progress >= 72) chips.appendChild(el('span', 'chip chip-good', '🍁 高海拔区'));
+    var restMax = S.restLimitOf ? S.restLimitOf(state) : 0;
+    var restLeft = S.restsLeft ? S.restsLeft(state) : 0;
+    if (restMax > 0 && restLeft <= 0) chips.appendChild(el('span', 'chip chip-bad', '🪨 原地休整已用完'));
     if (!chips.children.length) chips.appendChild(el('span', 'chip chip-good', '状态良好'));
     $('statusTag').textContent = state.disaster ? '避险中' :
       (state.status.injured ? '带伤攀登' : (state.stamina <= 25 ? '体力吃紧' : '状态良好'));
@@ -331,14 +485,43 @@
 
     var danger = $('dangerWarn');
     if (danger) {
-      var warn = state.disaster ? '⚠ 灾害中严禁「加快脚步」：先避险、休整或进补给站' :
+      var warn = state.gm ? '' : (state.disaster ? '⚠ 灾害中严禁「加快脚步」：先避险、休整或进补给站' :
         (seg.to.grade >= 4 ? '⚠ 前方' + D.GRADE_TEXT[seg.to.grade] + '严禁「加快脚步」：请慢行或稳步' :
-          (state.status.injured ? '⚠ 脚踝扭伤未处理，严禁「加快脚步」' : ''));
+          (state.status.injured ? '⚠ 脚踝扭伤未处理，严禁「加快脚步」' : '')));
       danger.textContent = warn;
       danger.hidden = !warn;
       var rushBtn = document.querySelector('[data-pace="rush"]');
       if (rushBtn) rushBtn.classList.toggle('pace-danger', !!warn);
     }
+
+    // 原地休整次数上限（按山道长短设定）：角标显示剩余次数，用尽后禁用按钮；GM 账号不受限
+    var restBtn = document.querySelector('[data-pace="rest"]');
+    if (restBtn) {
+      var restBadge = restBtn.querySelector('.rest-left');
+      var restSmall = restBtn.querySelector('small');
+      if (state.gm) {
+        if (restBadge) restBadge.textContent = '∞';
+        if (restSmall) restSmall.textContent = 'GM · 无限休整 · 数值锁定';
+        restBtn.disabled = false;
+        restBtn.classList.remove('rest-empty');
+        restBtn.title = 'GM 账号：体力 / 水分 / 时间锁定，可无限休整';
+      } else {
+        if (restBadge) restBadge.textContent = '×' + restLeft;
+        if (restSmall) {
+          restSmall.textContent = restLeft > 0
+            ? ('恢复体力 · 本山限 ' + restMax + ' 次 · 余 ' + restLeft + ' 次')
+            : '本山原地休整次数已用完';
+        }
+        restBtn.disabled = restLeft <= 0;
+        restBtn.classList.toggle('rest-empty', restLeft <= 0);
+        restBtn.title = restLeft > 0
+          ? ('原地休整：恢复体力、耗时 16 分钟；本山（' + state.mountainName + '）最多 ' + restMax + ' 次，已用 ' + (state.restUsed || 0) + ' 次')
+          : ('本山原地休整 ' + restMax + ' 次已用完，只能继续向上或进补给站休整');
+      }
+    }
+
+    var backBtn = $('backBtn');
+    if (backBtn) backBtn.hidden = !state.gm;
 
     var supplyGrid = $('supplyGrid');
     supplyGrid.innerHTML = '';
@@ -383,7 +566,9 @@
     var choices = $('modalChoices');
     choices.innerHTML = '';
     (cfg.choices || []).forEach(function (c, idx) {
-      var btn = el('button', 'choice-btn' + (c.safeChoice ? ' safe-choice' : '') + (c.fatalChoice ? ' fatal-choice' : ''));
+      var btn = el('button', 'choice-btn' + (c.safeChoice ? ' safe-choice' : '') +
+        (c.fatalChoice ? ' fatal-choice' : '') + (c.diffClass ? ' diff-' + c.diffClass : '') +
+        (c.retreatChoice ? ' retreat-choice' : '') + (c.descendChoice ? ' descend-choice' : ''));
       btn.type = 'button';
       var head = el('div', 'choice-head');
       head.appendChild(el('span', 'choice-num', String(idx + 1)));
@@ -456,6 +641,8 @@
       ['登顶名次', summit ? ('第 ' + rank + ' 名 / ' + total + ' 人') : '未登顶'],
       ['时间 / 名次加分', '+' + (result.timeBonus || 0) + ' / +' + (result.rankBonus || 0)],
       ['攀登山峰', (result.mountainName || '香山') + ' · ' + result.altitude + ' m'],
+      ['本局难度', result.gm ? '👑 GM 模式（全满 · 无视灾害）' : ((result.difficultyIcon || '🟡') + ' ' + (result.difficultyName || '中等') + '（通过率约 ' + (result.difficultyRate || 30) + '%）')],
+      ['金币', result.coinsEarned ? ('🪙 +' + result.coinsEarned + '（现有 ' + (result.coinsTotal || 0) + ' 枚）') : ('🪙 现有 ' + (result.coinsTotal || 0) + ' 枚')],
       ['卡通生肖', result.zodiacName || '山林虎'],
       ['完成进度', result.progress + '%'],
       ['补给站休整', (result.safeHouses || 0) + ' 次'],
@@ -581,6 +768,9 @@
     setWeather: setWeather,
     renderDisaster: renderDisaster,
     renderSafeHouse: renderSafeHouse,
+    renderCarnival: renderCarnival,
+    renderCable: renderCable,
+    renderDifficulty: renderDifficulty,
     renderTeam: renderTeam,
     renderChat: renderChat,
     renderState: renderState,

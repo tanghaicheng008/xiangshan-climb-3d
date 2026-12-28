@@ -25,18 +25,20 @@
     if (!effects) return [];
     var messages = [];
     var e = effects;
+    var gm = !!state.gm;
     var b = S.getZodiacBonus(state);
     var resist = b.disasterResist || 0;
 
     if (e.progress) state.progress = S.clamp(state.progress + e.progress, 0, 100);
-    if (e.stamina) state.stamina = S.clamp(state.stamina + e.stamina, 0, C.maxStat);
-    if (e.water) state.water = S.clamp(state.water + e.water, 0, C.maxStat);
-    if (e.morale) {
+    // GM 账号：体力 / 水分 / 兴致 / 时间全部锁定，不增不减
+    if (e.stamina && !gm) state.stamina = S.clamp(state.stamina + e.stamina, 0, C.maxStat);
+    if (e.water && !gm) state.water = S.clamp(state.water + e.water, 0, C.maxStat);
+    if (e.morale && !gm) {
       var mm = e.morale < 0 ? e.morale * (b.moraleDecayMul || 1) : e.morale;
       state.morale = S.clamp(state.morale + mm, 0, C.maxStat);
     }
     if (e.merit) state.merit += e.merit;
-    if (e.minutes) state.minutes = Math.max(0, state.minutes + e.minutes);
+    if (e.minutes && !gm) state.minutes = Math.max(0, state.minutes + e.minutes);
 
     if (e.supply) {
       Object.keys(e.supply).forEach(function (id) {
@@ -45,7 +47,7 @@
         }
       });
     }
-    if (e.status === 'injured' && !state.status.injured) {
+    if (e.status === 'injured' && !state.status.injured && !gm) {
       state.status.injured = true;
       messages.push('脚踝有些扭伤：之后体力消耗增加 35%，可用创可贴处理。');
     }
@@ -53,18 +55,18 @@
       state.status.injured = false;
       messages.push('扭伤已妥善处理，步子重新稳了。');
     }
-    if (e.riskSlip && rand() < e.riskSlip * (1 - resist * 0.6)) {
+    if (e.riskSlip && !gm && rand() < e.riskSlip * (1 - resist * 0.6)) {
       state.status.injured = true;
       state.stamina = S.clamp(state.stamina - 12, 0, C.maxStat);
       messages.push('脚下打滑扭到了脚踝！体力 -12，后续体力消耗增加。');
     }
-    if (e.riskInjury && rand() < e.riskInjury * (1 - resist)) {
+    if (e.riskInjury && !gm && rand() < e.riskInjury * (1 - resist)) {
       state.status.injured = true;
       state.stamina = S.clamp(state.stamina - 14, 0, C.maxStat);
       state.morale = S.clamp(state.morale - 5, 0, C.maxStat);
       messages.push('被碎石或闷雷波及受了伤：体力 -14、兴致 -5，之后体力消耗增加。');
     }
-    if (e.riskLost && rand() < e.riskLost) {
+    if (e.riskLost && !gm && rand() < e.riskLost) {
       state.minutes += 24;
       state.water = S.clamp(state.water - 8, 0, C.maxStat);
       state.morale = S.clamp(state.morale - 6, 0, C.maxStat);
@@ -75,6 +77,8 @@
 
   function checkEnd(state) {
     if (state.progress >= 100) return 'summit';
+    // GM 账号无视灾害、体力 / 水分 / 兴致 / 时间锁定：除登顶外不会失败
+    if (state.gm) return null;
     if (state.fatalOutcome) return state.fatalOutcome;
     if (state.stamina <= 0) return 'exhausted';
     if (state.water <= 0) return 'dehydrated';
@@ -143,13 +147,22 @@
     if (!pace || state.ended) return { kind: 'noop' };
 
     var mountain = D.current ? D.current() : null;
+    // 原地休整次数上限（按山道长短设定，每座山不同）：用尽后不能再休整
+    var restLimit = mountain && mountain.restLimit !== undefined ? mountain.restLimit : 0;
+    if (paceId === 'rest' && !state.gm && (state.restUsed || 0) >= restLimit) {
+      return { kind: 'noop', blocked: 'restLimit', restLimit: restLimit };
+    }
     var diff = mountain ? (mountain.difficulty || 2) : 2;
     var topAlt = mountain ? mountain.altTop : 575;
+    // 每座山独立难度系数（中等档）+ 所选难度系数（简单 / 地狱）
+    var levelMul = mountain && mountain.levelMul ? mountain.levelMul : 1;
+    if (D.diffFactor) levelMul *= D.diffFactor(mountain, state.difficulty || 'normal');
     var heightMul = 1 + Math.log(Math.max(1, topAlt / 575)) * 0.07 + Math.max(0, diff - 2) * 0.025;
     var crossed = [], passed = [];
     function done(res) { res.landmarks = crossed; res.stations = passed; return res; }
 
     state.steps += 1;
+    if (paceId !== 'rest') state.walkSteps = (state.walkSteps || 0) + 1;
     var seg = S.currentSegment(state);
     var kit = D.KITS.filter(function (k) { return k.id === state.kitId; })[0] || D.KITS[1];
     var b = S.getZodiacBonus(state);
@@ -161,8 +174,8 @@
     var groupMul = state.groupBonus ? 0.85 : 1;
     state.groupBonus = false;
 
-    // 高难度操作判定：灾害 / 险陡坡 / 扭伤状态下严禁加快脚步
-    if (paceId === 'rush') {
+    // 高难度操作判定：灾害 / 险陡坡 / 扭伤状态下严禁加快脚步（GM 账号无视限制，可一直加快脚步）
+    if (paceId === 'rush' && !state.gm) {
       if (state.disaster) {
         var dName = S.disasterById(state.disaster.id) ? S.disasterById(state.disaster.id).name : '灾害';
         return done(fatalFail(state, 'disaster_rush', dName + '中强行加快脚步，脚下失控滚落山道。应先慢行、休整或进补给站避险。', roster));
@@ -177,15 +190,17 @@
 
     if (paceId === 'rest') {
       var restGain = Math.round(pace.stamina * (b.restBonus || 1));
+      state.restUsed = (state.restUsed || 0) + 1;
       applyEffects(state, { stamina: restGain, water: pace.water, morale: pace.morale, minutes: pace.minutes });
-      S.addLog(state, '在石阶旁歇脚 ' + pace.minutes + ' 分钟，体力 +' + restGain + '。', 'good');
+      S.addLog(state, '在石阶旁歇脚 ' + pace.minutes + ' 分钟，体力 +' + restGain +
+        '（本山原地休整 ' + state.restUsed + '/' + restLimit + ' 次）。', 'good');
     } else {
       var staminaCost = (5.6 + seg.to.grade * 3.1) * altitudeFactor * pace.staminaMul * w.stamina *
-        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1);
+        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1) * levelMul;
       var waterCost = (3.4 + seg.to.grade * 1.05) * pace.waterMul * w.water * (b.waterMul || 1) *
-        groupMul * (df.waterMul || 1);
+        groupMul * (df.waterMul || 1) * levelMul;
       var timeCost = (10 + seg.to.grade * 3.2) * pace.timeMul * w.time * kit.timeMul *
-        (b.timeMul || 1) * (df.timeMul || 1);
+        (b.timeMul || 1) * (df.timeMul || 1) * levelMul;
 
       var before = state.progress;
       applyEffects(state, {
@@ -197,8 +212,10 @@
       });
       S.addLog(
         state,
-        pace.label + '至 ' + S.altitudeAt(state.progress) + ' m，体力 -' + Math.round(staminaCost) +
-        '、水分 -' + Math.round(waterCost) + '。',
+        state.gm
+          ? '👑 GM ' + pace.label + '至 ' + S.altitudeAt(state.progress) + ' m（体力 / 水分 / 时间已锁定，无视灾害）。'
+          : (pace.label + '至 ' + S.altitudeAt(state.progress) + ' m，体力 -' + Math.round(staminaCost) +
+            '、水分 -' + Math.round(waterCost) + '。'),
         'normal'
       );
 
@@ -214,8 +231,18 @@
           S.addLog(state, '前方抵达补给站「' + h.name + '」，可进站补给并避险休整。', 'good');
         }
       });
+      (D.RESTROOMS || []).forEach(function (r) {
+        if (before < r.p && state.progress >= r.p) {
+          S.addLog(state, '🚻 抵达洗手间「' + r.name + '」：' + (r.note || '可整理装备') + '。', 'good');
+        }
+      });
+      (D.CABLEWAYS || []).forEach(function (cw) {
+        if (before < cw.fromP && state.progress >= cw.fromP) {
+          S.addLog(state, '🚡 经过「' + cw.name + '」下站：' + cw.note + '。', 'landmark');
+        }
+      });
 
-      if (pace.injuryRisk && rand() < pace.injuryRisk * (1 - (b.disasterResist || 0))) {
+      if (pace.injuryRisk && !state.gm && rand() < pace.injuryRisk * (1 - (b.disasterResist || 0))) {
         applyEffects(state, { status: 'injured' });
         S.addLog(state, '脚步太快踩上松石，扭了一下脚踝！', 'bad');
       }
@@ -223,7 +250,7 @@
 
     // 灾害持续影响
     var newHouse = S.nearSafeHouse(state.progress);
-    if (state.disaster) {
+    if (state.disaster && !state.gm) {
       if (newHouse) {
         S.addLog(state, '已到「' + newHouse.name + '」檐下，' + S.disasterById(state.disaster.id).name + '的影响被挡在了门外。', 'good');
         state.disaster = null;
@@ -242,6 +269,16 @@
           state.disaster = null;
         }
       }
+    }
+
+    // GM 账号：无视所有灾害，且体力 / 水分 / 兴致 / 时间锁定
+    if (state.gm) {
+      state.stamina = C.maxStat;
+      state.water = C.maxStat;
+      state.morale = C.maxStat;
+      state.minutes = 0;
+      state.status.injured = false;
+      state.disaster = null;
     }
 
     var outcome = checkEnd(state);
@@ -266,8 +303,8 @@
         return done({ kind: 'fork', fork: crossedFork.data, forkKey: crossedFork.key });
       }
 
-      // 突发灾害：多人联机时由服务器统一广播；单人房间或离线时本地掷出
-      var canDisaster = (!state.online || state.soloRoom) && !state.disaster &&
+      // 突发灾害：多人联机时由服务器统一广播；单人房间或离线时本地掷出（GM 账号无视所有灾害）
+      var canDisaster = !state.gm && (!state.online || state.soloRoom) && !state.disaster &&
         (state.steps - state.lastDisasterStep) >= C.disasterCooldown;
       if (canDisaster) {
         var p = C.disasterChance + (state.progress / 100) * (df.disasterAlt !== undefined ? df.disasterAlt : 0.24) -
@@ -299,6 +336,11 @@
   function resolveChoice(state, choice, roster) {
     if (!choice || !state) return { kind: 'resolved' };
     if (choice.fatal) {
+      // GM 账号无视所有灾害与致命失误
+      if (state.gm) {
+        S.addLog(state, '👑 GM 无视了这次危险：' + (choice.log || '继续前行。'), 'good');
+        return { kind: 'resolved' };
+      }
       return fatalFail(state, choice.fatal, choice.log || '处置不当，发生了致命意外。', roster);
     }
     var house = S.nearSafeHouse(state.progress);
@@ -325,6 +367,18 @@
   function enterSafeHouse(state, teammatesInHouse) {
     var house = S.nearSafeHouse(state.progress);
     if (!house || state.ended) return { ok: false, msg: '附近没有补给站' };
+    // 今日不开门：每处补给站第一次上门有 50% 概率关门，关门后本局不能再用（只能继续向前）；GM 无视关门
+    if (!state.gm && state.closedHouses && state.closedHouses[house.id]) {
+      return { ok: false, closed: true, msg: '🏚「' + house.name + '」今日不开门，只能继续向上到下一处补给站' };
+    }
+    var closedChance = C.stationClosedChance !== undefined ? C.stationClosedChance : 0.5;
+    if (!state.gm && !state.visitedHouses[house.id] && rand() < closedChance) {
+      state.closedHouses = state.closedHouses || {};
+      state.closedHouses[house.id] = true;
+      state.minutes += 3;
+      S.addLog(state, '🏚 「' + house.name + '」今日铁门紧锁、无人值守（不开门），白跑一趟耗时 +3 分钟。', 'bad');
+      return { ok: false, closed: true, msg: '🏚 今日「' + house.name + '」不开门（补给站 50% 概率关门），只能继续向前' };
+    }
     var b = S.getZodiacBonus(state);
     var firstVisit = !state.visitedHouses[house.id];
     var diff = D.current ? (D.current().difficulty || 2) : 2;
@@ -362,6 +416,53 @@
     return { ok: true, msg: '已在「' + house.name + '」避险休整，状态回升、灾害解除' + giftText };
   }
 
+  // 进入 3% 概率出现的美食嘉年华：体力、水分、兴致全满，解除扭伤与灾害，补给各 +1，耗时 8 分钟
+  function enterCarnival(state) {
+    if (!state || state.ended) return { ok: false, msg: '本局已结束' };
+    if (state.carnivalUsed) return { ok: false, msg: '已经在嘉年华吃饱喝足了' };
+    var c = S.nearCarnival ? S.nearCarnival(state) : null;
+    if (!c) return { ok: false, msg: '还没走到美食嘉年华所在的山腰（留意路线上的 🎪 标记）' };
+    state.stamina = C.maxStat;
+    state.water = C.maxStat;
+    state.morale = C.maxStat;
+    state.status.injured = false;
+    state.disaster = null;
+    if (!state.gm) state.minutes += 8;
+    state.merit += 8;
+    D.SUPPLIES.forEach(function (s) {
+      if (state.supplies[s.id] !== undefined) state.supplies[s.id] += 1;
+    });
+    state.carnivalUsed = true;
+    state.groupBonus = true;
+    S.addLog(state, '🎪 进入「' + c.name + '」：糖葫芦、烤串、热汤与爆米花管够，体力 / 水分 / 兴致全满，补给各 +1！', 'good');
+    var outcome = checkEnd(state);
+    return {
+      ok: true,
+      msg: '🎪 在「' + c.name + '」吃饱喝足：体力、水分、兴致全满，补给各 +1！',
+      carnival: c,
+      result: outcome ? settle(state, outcome) : null
+    };
+  }
+
+  // 乘坐缆车：直达上站（普通玩家每局 1 次，按索道单程增加耗时；GM 免费、时间锁定、可重复）
+  function rideCableway(state, cw) {
+    if (!state || state.ended) return { ok: false, msg: '本局已结束' };
+    if (!cw) return { ok: false, msg: '本山暂无缆车' };
+    if (!state.gm && state.cableUsed) return { ok: false, msg: '🚡 本局已乘坐过缆车' };
+    if (state.progress >= (cw.toP || 100)) return { ok: false, msg: '已在缆车上站之上，无需再乘' };
+    state.cableUsed = true;
+    state.progress = S.clamp(Math.max(state.progress, cw.toP), 0, 100);
+    if (!state.gm) state.minutes += (cw.minutes || 10);
+    S.addLog(state, '🚡 乘坐「' + cw.name + '」凌空直达上站（' + cw.toP + '% 处）' +
+      (state.gm ? '，GM 免费直接上缆车。' : '，耗时 ' + (cw.minutes || 10) + ' 分钟。'), 'good');
+    var outcome = checkEnd(state);
+    return {
+      ok: true,
+      msg: '🚡 已乘「' + cw.name + '」到达 ' + cw.toP + '% 上站' + (state.gm ? '（GM 免费直达）' : ''),
+      result: outcome ? settle(state, outcome) : null
+    };
+  }
+
   function useSupply(state, id) {
     if (state.ended) return { ok: false, msg: '本局已结束' };
     if (!state.supplies[id]) return { ok: false, msg: '补给已用完' };
@@ -373,7 +474,7 @@
     };
     var item = map[id];
     if (!item) return { ok: false, msg: '未知补给' };
-    state.supplies[id] -= 1;
+    if (!state.gm) state.supplies[id] -= 1;
     applyEffects(state, item.effects);
     S.addLog(state, item.log, 'good');
     return { ok: true, msg: item.log };
@@ -419,6 +520,7 @@
 
     var mountain = D.current ? D.current() : null;
     var mName = mountain ? mountain.name : '香山';
+    var diffDef = D.difficultyById ? D.difficultyById(state.difficulty || 'normal') : null;
     var lastNode = D.ROUTE[D.ROUTE.length - 1];
     var summitName = lastNode ? lastNode.name : '山顶';
     var medal = ranking.rank === 1 ? '🥇 第 1 名' : ranking.rank === 2 ? '🥈 第 2 名' :
@@ -434,6 +536,7 @@
       hypothermia: '白毛风失温，停止攀登',
       rockfall: '余震落石，被迫撤离',
       flash_flood: '暴雨山洪，紧急撤退',
+      gale_blown: '暴风卷落山道，紧急下撤',
       slip_fall: '陡坡失足，滑坠受伤',
       disaster_rush: '灾害中冒进，失控下撤'
     };
@@ -449,6 +552,7 @@
       hypothermia: '暴风雪中硬顶风前行会迅速失温，应进补给站烤火或退回岩壁背风处等待风势减弱。',
       rockfall: '山体震动时碎石坡与崖壁下最危险，应迅速撤到开阔石台或进补给站暂避。',
       flash_flood: '暴雨时排水沟与低洼谷地易暴发山洪，应穿好雨衣扶栏慢行或就近进补给站避雨。',
+      gale_blown: '暴风天气切忌迎风硬冲或直立快走，应压低重心抓住护栏背风慢行，或就近进补给站躲避。',
       slip_fall: '陡坡、灾害持续或扭伤时严禁加快脚步，请改用慢行 / 稳步，先用补给处理伤势或进站休整。',
       disaster_rush: '灾害持续期间强行加速极易滑坠，须先避险、休整或进补给站解除灾害再继续攀登。'
     };
@@ -465,6 +569,10 @@
       failReason: state.fatalReason || '',
       mountainId: state.mountainId || (mountain && mountain.id) || 'xiangshan',
       mountainName: mName,
+      difficulty: state.difficulty || 'normal',
+      difficultyName: diffDef ? diffDef.name : '中等',
+      difficultyIcon: diffDef ? diffDef.icon : '🟡',
+      difficultyRate: diffDef ? diffDef.rate : 30,
       summitName: summitName,
       quote: mountain ? mountain.quote : '',
       voice: outcome === 'summit' && mountain ? mountain.summitVoice : '',
@@ -482,6 +590,7 @@
       kitName: state.kitName,
       zodiacName: state.zodiacName,
       playerName: state.playerName,
+      gm: !!state.gm,
       safeHouses: Object.keys(state.visitedHouses || {}).length,
       remainingToClose: Math.max(0, minima),
       injured: state.status.injured
@@ -493,6 +602,9 @@
     resolveChoice: resolveChoice,
     useSupply: useSupply,
     enterSafeHouse: enterSafeHouse,
+    enterCarnival: enterCarnival,
+    rideCableway: rideCableway,
+    checkEnd: checkEnd,
     setSharedDisaster: setSharedDisaster,
     settle: settle,
     rollWeather: rollWeather

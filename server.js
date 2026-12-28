@@ -1,4 +1,4 @@
-/* 香山登顶记 3D — 零依赖多人联机服务器（房间制，最多 12 人，SSE 实时同步） */
+/* 香山登顶记 3D — 零依赖多人联机服务器（房间制，每房间最多 100 人同时在线，SSE 实时同步） */
 'use strict';
 
 const http = require('http');
@@ -7,7 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = __dirname;
-const MAX_PLAYERS = 12;
+const MAX_PLAYERS = 100;
 const TIMEOUT_MS = 45000;
 const DISASTER_STEP_MS = 42000;
 const MIME = {
@@ -92,6 +92,9 @@ function publicPlayer(p) {
     inSafeHouse: p.inSafeHouse,
     ended: p.ended,
     outcome: p.outcome,
+    downed: !!p.downed,
+    downedAt: p.downedAt || 0,
+    failReason: p.failReason || '',
     score: p.score,
     lastSeen: p.lastSeen
   };
@@ -132,8 +135,13 @@ function broadcast(room, event, data) {
   for (const p of room.players.values()) sendEvent(p.stream, event, data);
 }
 
+// 100 人房间下限制广播频率：250ms 内多次状态变化合并为一次快照，避免广播风暴
 function broadcastPlayers(room) {
-  broadcast(room, 'players', snapshot(room));
+  if (room.broadcastTimer) return;
+  room.broadcastTimer = setTimeout(() => {
+    room.broadcastTimer = null;
+    broadcast(room, 'players', snapshot(room));
+  }, 250);
 }
 
 function serveStatic(req, res, pathname) {
@@ -164,7 +172,7 @@ const server = http.createServer(async (req, res) => {
     const room = getRoom(body.room, true, body.mountainId);
     syncDisasterExpiry(room);
     if (room.players.size >= MAX_PLAYERS) {
-      return writeJSON(res, 409, { ok: false, error: '房间已满（最多 12 人）', room: room.id });
+      return writeJSON(res, 409, { ok: false, error: '房间已满（最多 ' + MAX_PLAYERS + ' 人）', room: room.id });
     }
     const id = uid();
     const player = {
@@ -174,7 +182,7 @@ const server = http.createServer(async (req, res) => {
       kitId: String(body.kitId || 'balanced').slice(0, 16),
       mountainId: String(body.mountainId || 'xiangshan').slice(0, 16),
       progress: 0, stamina: 100, water: 100, morale: 100,
-      status: {}, inSafeHouse: null, ended: false, outcome: null, score: 0,
+      status: {}, inSafeHouse: null, ended: false, outcome: null, downed: false, score: 0,
       lastSeen: now(), stream: null
     };
     room.players.set(id, player);
@@ -218,11 +226,29 @@ const server = http.createServer(async (req, res) => {
     const player = room && room.players.get(body.id);
     if (!player) return writeJSON(res, 404, { error: '会话已过期' });
     player.lastSeen = now();
-    ['progress', 'minutes', 'stamina', 'water', 'morale', 'status', 'inSafeHouse', 'ended', 'outcome', 'score', 'zodiacId', 'name', 'mountainId'].forEach(k => {
+    const wasDowned = !!player.downed;
+    ['progress', 'minutes', 'stamina', 'water', 'morale', 'status', 'inSafeHouse', 'ended', 'outcome', 'downed', 'score', 'zodiacId', 'name', 'mountainId'].forEach(k => {
       if (body[k] !== undefined) player[k] = body[k];
     });
+    // 挑战失败（非登顶结束）立即标记为倒地，并广播给房间所有人，让队友在山道旁能看到倒下的玩家
+    const failed = !!(player.ended && player.outcome && player.outcome !== 'summit');
+    if (failed) {
+      player.downed = true;
+      if (!wasDowned) {
+        player.downedAt = now();
+        player.failReason = String(body.failReason || '').slice(0, 80);
+        broadcast(room, 'notice', {
+          text: player.name + ' 挑战失败，倒在了 ' + Math.round(player.progress || 0) + '% 山道旁'
+        });
+      }
+    } else {
+      // 登顶成功 / 尚未结束 / 重新开局：站起并清空倒地记录
+      player.downed = false;
+      player.downedAt = 0;
+      player.failReason = '';
+    }
     broadcastPlayers(room);
-    return writeJSON(res, 200, { ok: true });
+    return writeJSON(res, 200, { ok: true, downed: player.downed });
   }
 
   if (req.method === 'POST' && pathname === '/api/disaster') {
