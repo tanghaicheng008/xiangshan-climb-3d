@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#243328">
   <title>中国名山登顶记 3D · 奇幻版 · 全国 31 省名山 · 三山五岳 · 十二生肖卡通</title>
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261228g">
+  <link rel="stylesheet" href="styles.css?v=20261229a">
 </head>
 <body data-screen="home" data-weather="sunny" data-disaster="">
   <!-- 全屏 3D 山景 -->
@@ -51,7 +51,7 @@
         </div>
       </div>
       <div class="sp-group">
-        <div class="sp-label">配乐风格 <small>三首可切换，默认仍是原来的「山野五声」</small></div>
+        <div class="sp-label">配乐风格 <small>三首随机播放一首，也可手动切换</small></div>
         <div class="sp-modes sp-modes--three" id="musicTrackBtns">
           <button type="button" class="sp-mode selected" data-track="penta">🎋 山野五声</button>
           <button type="button" class="sp-mode" data-track="aotai">🎪 松林奇趣</button>
@@ -95,7 +95,7 @@
           </div>
           <div class="home-credit">
             <a class="credit-qr" id="creditQr" href="https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S" target="_blank" rel="noopener" title="扫码或点击打开分享链接">
-              <img src="qr-share.svg?v=20261228f" alt="扫码打开中国名山登顶记 3D 分享页" width="92" height="92">
+              <img src="qr-share.svg?v=20261229a" alt="扫码打开中国名山登顶记 3D 分享页" width="92" height="92">
             </a>
             <div class="credit-text">
               <span class="credit-name">Kevin Tang 制作</span>
@@ -127,7 +127,7 @@
         </div>
 
         <div class="zodiac-section">
-          <h2>选择你的卡通生肖 <small>先展示前 6 只 Q 版萌宠，其余可折叠展开 · 末尾可登录 GM 账号</small></h2>
+          <h2>选择你的卡通生肖 <small>开局只有 1 只 · 每成功登顶一座山解锁一只新生肖 · 末尾可登录 GM 账号</small></h2>
           <div class="zodiac-grid" id="zodiacGrid"></div>
           <div class="zodiac-detail" id="zodiacDetail"></div>
           <div class="gm-login" id="gmLogin" hidden>
@@ -164,12 +164,15 @@
         <div class="save-line" id="resumeLine" hidden></div>
         <div class="home-note">
           🖱 拖动画面环顾 · 滚轮缩放 · `V` 切换视角 · `G` 观景歇脚 · `M` 景点手册 · `P` 声音设置<br>
-          ⌨ 空格前进 · ↑ 快走 · ↓ 慢行 · R 休整 · F 进补给站 / 进入美食嘉年华 · C 乘缆车 · 1–4 补给 · H 帮助 · 旁白默认关闭，按需点 🔊 朗读<br>
-          🚡 每座山都有缆车 / 索道（每局 20% 概率随机开放）：走到下站附近按 C 花 1 金币直达上站；每通关一次奖励 1 枚金币，可免死一次或乘缆车；GM 不受开放限制。<br>
-          🧗 所有山的长度与时间均 ×2（08:00 出发、23:00 清场），随机事件弹窗概率 50%；选山区可切换「北京 15 座 / 三山五岳 / 全国 31 省各 10 座」。<br>
-          👑 生肖末尾有 GM 账号（密码 888）：所有参数全满、无视所有灾害、体力 / 水分 / 时间锁定，前进无提示，可按 ← 或点「往后倒退」自由后退；还能乘 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 直接上山顶，并免费直接上缆车。<br>
-          🥾 12 生肖玩家点「稳步攀登 / 加快脚步」：人物先走完 5 步（或蹦 3 步）动作并等待 1 秒后才出提示；每次提示都有「下山离开」（没有二次提示），并随机出现「往后退 20%」。<br>
-          🎓 首次出发会显示新手指导（全部按键箭头 + 说明）；走满 5 步并完成走路动作后弹出难度选择：简单约 70% / 中等约 30% / 地狱约 5% 登顶率，12 生肖 NPC 与你同一起跑线出发。<br>
+          ⌨ 空格前进 · ↑ 快走 · ↓ 慢行 · R 休整 · F 进补给站 / 进入美食嘉年华 · C 乘缆车 · O 吸氧（6000m+）· 1–4 补给 · H 帮助 · 旁白默认关闭，按需点 🔊 朗读<br>
+          🚡 每座山都有缆车 / 索道（每局 20% 概率随机开放）：走到下站附近按 C 花 1 金币乘缆车，吊箱滑行带特效直达上站；每通关一次奖励 1 枚金币。<br>
+          🏔 海拔 5000 m 以上全部为白雪茫茫的雪山，沿途设有真实高山营地节点（大本营 / 前进营地 / 一至四号营地 / 突击营地）；红叶只属于香山等秋色名山。雪线以上新增雪崩与暴风灾害。<br>
+          ⛺ 海拔 5000 m 起提示搭帐篷（免费）；6000 m 起开始吸氧并提示找向导（1 金币）；7000 m 起找夏尔巴人（2 金币）；8000 m 起雇佣专业登山团队（5 金币）。<br>
+          💰 进山费：5000 m 以上 5 金币、6000 m 以上 6 枚、7000 m 以上 7 枚、8000 m 以上 8 枚（GM 免收）；5000 m 以上只有中等 / 困难难度，6000 m 以上只有困难难度。<br>
+          🐯 开局只有一只生肖（山林虎），每成功登顶一座山解锁一只新生肖并提示；全国 31 省雪山初始隐藏——登顶 1 座解锁 10 省、2 座解锁 20 省、3 座解锁 30 省、5 座解锁最后的西藏。<br>
+          ⛰ 普通玩家行动卡下方有独立的「下山离开」按钮（无二次提示）；稳步攀登不再弹出中途提示。登顶成功会记录完成时间与登山者名字，先来一段 360° 环绕山顶镜头再进入结算。<br>
+          👑 生肖末尾有 GM 账号（密码 888）：全参数满值、无视灾害、数值锁定、前进无提示，可按 ← 或点「往后倒退」，旁边有「离开 · 下山」按钮；🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 会带特效沿山道一步步冲向山顶。<br>
+          🎵 三首配乐（山野五声 / 松林奇趣 / 清新微风）每局开始随机播放一首。<br>
           💾 每步自动存档：刷新或关闭页面后回到首页，点「📂 继续上次攀登」即可接着爬；结算后存档自动清除。<br>
           虚构玩法体验；灵山、百花山等存在开放限制，登山请以景区官方公告与自身条件为准。
         </div>
@@ -247,7 +250,12 @@
               <b>原地休整</b><small>恢复体力 · 本山限次</small><kbd>R</kbd>
             </button>
           </div>
+          <div class="action-extra">
+            <button class="btn btn-ghost btn-sm oxygen-btn" id="oxygenBtn" type="button" hidden>🫁 吸氧休息 <kbd>O</kbd></button>
+            <button class="btn btn-ghost btn-sm descend-btn" id="descendBtn" type="button">⛰ 下山离开</button>
+          </div>
           <button class="btn btn-ghost btn-sm gm-back-btn" id="backBtn" type="button" hidden>⬅ 往后倒退 · GM 无提示 <kbd>←</kbd></button>
+          <button class="btn btn-ghost btn-sm gm-back-btn gm-descend-btn" id="gmDescendBtn" type="button" hidden>⛰ 离开 · 下山</button>
           <div class="gm-travel-bar" id="gmTravelBar" hidden>
             <span class="gm-travel-title">👑 GM 直达山顶</span>
             <button class="btn btn-ghost btn-sm gm-travel-btn" data-travel="train" type="button">🚄 火车</button>
@@ -285,7 +293,7 @@
       <div class="tut-spot" id="tutSpot"></div>
       <div class="tut-card" id="tutCard" role="dialog" aria-label="新手指导">
         <div class="tut-head">
-          <span class="tut-step" id="tutStep">1 / 13</span>
+          <span class="tut-step" id="tutStep">1 / 14</span>
           <b id="tutTitle">新手指导</b>
           <button class="tut-skip" id="tutSkipBtn" type="button">跳过</button>
         </div>
@@ -397,22 +405,22 @@
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script src="vendor/three.min.js?v=20261228f"></script>
-  <script src="js/zodiac.js?v=20261228f"></script>
-  <script src="js/toon.js?v=20261228f"></script>
-  <script src="js/characters.js?v=20261228f"></script>
-  <script src="js/mountains.js?v=20261228f"></script>
-  <script src="js/mountains_cn.js?v=20261228f"></script>
-  <script src="js/calibration.js?v=20261228f"></script>
-  <script src="js/data.js?v=20261228f"></script>
-  <script src="js/state.js?v=20261228f"></script>
-  <script src="js/rank.js?v=20261228f"></script>
-  <script src="js/engine.js?v=20261228f"></script>
-  <script src="js/music.js?v=20261228f"></script>
-  <script src="js/audio.js?v=20261228f"></script>
-  <script src="js/world.js?v=20261228f"></script>
-  <script src="js/net.js?v=20261228f"></script>
-  <script src="js/render.js?v=20261228f"></script>
-  <script src="js/main.js?v=20261228f"></script>
+  <script src="vendor/three.min.js?v=20261229a"></script>
+  <script src="js/zodiac.js?v=20261229a"></script>
+  <script src="js/toon.js?v=20261229a"></script>
+  <script src="js/characters.js?v=20261229a"></script>
+  <script src="js/mountains.js?v=20261229a"></script>
+  <script src="js/mountains_cn.js?v=20261229a"></script>
+  <script src="js/calibration.js?v=20261229a"></script>
+  <script src="js/data.js?v=20261229a"></script>
+  <script src="js/state.js?v=20261229a"></script>
+  <script src="js/rank.js?v=20261229a"></script>
+  <script src="js/engine.js?v=20261229a"></script>
+  <script src="js/music.js?v=20261229a"></script>
+  <script src="js/audio.js?v=20261229a"></script>
+  <script src="js/world.js?v=20261229a"></script>
+  <script src="js/net.js?v=20261229a"></script>
+  <script src="js/render.js?v=20261229a"></script>
+  <script src="js/main.js?v=20261229a"></script>
 </body>
 </html>

@@ -332,3 +332,51 @@ js/
 - **GitHub**：功能提交 `754c501`（`feat: 中国名山登顶记 · 31 省 323 座名山、三山五岳专区、索道 20% 开放、长度×2、弹窗 50%、清新微风配乐、GM 四交通工具直达山顶（全库难度重校准）`，14 个文件，+1338 / −117，新增 `js/mountains_cn.js`、`js/calibration.js`）已推送 `origin/main`（`git ls-remote origin HEAD` 核对为 `754c501`）；推送途中有一次代理 502 瞬时失败，重试后成功。
 - **收尾小修**：`.sp-modes--three` 改 `grid-template-columns: repeat(3, minmax(0, 1fr))`、`.sp-mode` 加 `padding: 7px 1px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis`，桌面 1360 / 手机 390 宽度下三首配乐按钮「山野五声 / 松林奇趣 / 清新微风」均完整显示（放大截图 `wow-v8-sound-zoom.png` 复核；此前因 3 等分列被内容撑开导致「清新微风」右侧被裁）。
 - **线上分享链接**：本次未重新部署（用户未要求，线上仍为上一版）。
+
+## 二十、真实营地与雪山 · 高海拔协作提示 · 雪崩暴风 · GM 交通特效 · 360° 环绕 · 金币与逐级解锁（2026-12-29）
+
+### 1. 需求
+- 按现实名山设置中途营地（如喜马拉雅第一营地 / 第二营地），超过 6000 m 开始考虑吸氧；有雪山的雪山就白雪茫茫；红叶只给现实中的红叶名山（香山、西山、鹫峰、百望山、八达岭 / 慕田峪），喜马拉雅等雪山不能有红叶；新增雪崩与暴风；「稳定攀登」提示不再出现。
+- GM 火车 / 汽车 / 飞机 / 火箭要有特效，并且和走路一样一步一步前进，最终直接到山顶；GM 往后倒退仍无提示；旁边加入「离开 · 下山」按钮。
+- 三首音乐随机播一首；坐缆车要有特效；到达山顶先 360° 环绕旋转再结算。
+- 普通生肖独立「下山离开」按钮；爬山成功记录时间与名字。
+- 开局只有 1 只生肖，每完成一关解锁一只生肖并提示。
+- 31 省雪山为隐藏：登顶 1 次解锁 10 省、2 次解锁 20 省、3 次解锁 30 省，西藏最后（登顶 5 次解锁）。
+- 5000 m 以上全部改成雪山；5000 m 以上提示搭帐篷，6000 m 以上提示找向导 1 金币，7000 m 以上提示找夏尔巴人 2 金币，8000 m 以上提示雇佣团队 5 金币。
+- 金币系统：登一座山 +1 金币；进山费 5000 m 5 币、6000 m 6 币、7000 m 7 币、8000 m 8 币；5000 m 以上只有中等 / 困难，6000 m 以上只有困难。
+
+### 2. 数据层（`js/mountains_cn.js` / `js/data.js`）
+- `TERRAINS.snow` 新主题；`terrainOf(kind,seed,alt)` 按海拔渐变；文件末尾统一规则：`altTop >= 5000` → `theme='alpine'`、`terrain.theme='alpine'`、`snow ≥ 0.9 / 0.94`、`trees ≤ 48 / 24 / 14`、`water=false`、`snowZone=true`（实测 42 座 5000 m+ 全雪、`snow<0.9` 为 0；autumn 主题仅 6 座）；`snowZone: alt >= 3500`。
+- 真实营地：`CAMPS`（约 48 座真实雪山营地名与海拔，如珠峰大本营 / 前进营地 / 一号营地 / 突击营地）、`CAMP_ICONS / CAMP_TYPES / CAMP_GRADES / CAMP_SCENES`、`campPlanFor(name, altTop, summitName)`、`buildCampLandmarks`、`buildCampStations`（补给站取 `plan.names[2]/[4]/[6]` + 补给站）；`landmarks[0].icon === '🏕️'` 即高山营地。
+- `data.js`：`DIFFICULTIES.hell` 名称改「困难」；新增 `allowedDifficulties(m)`（≥6000 → `[hell]`；≥5000 → `[normal, hell]`；否则全部）、`coinFeeFor(m)`（≥8000 → 8；≥7000 → 7；≥6000 → 6；≥5000 → 5；否则 0）、`isSnowMountain(m)`；`maple_photo / gust / leaf_storm` 加 `autumnOnly` 被 `buildEvents` 过滤；`DISASTERS` 新增 `avalanche`（雪崩，icon 🏔️，persist 2，minProgress 30，weight 9，`snowOnly:true`，`fatal:'avalanche_buried'`），`blizzard` 加 `snowOnly:true`，`gale` 名「暴风来袭」。
+
+### 3. 状态与引擎（`js/state.js` / `js/engine.js`）
+- `state.js`：新增 `TOTAL_SUMMITS_KEY='bj_climb_total_summits_v1'`、`ZODIAC_KEY='xs_zodiac_unlocked_v1'`、`PROVINCE_ORDER`（北京…新疆，西藏最后）、`unlockedProvinceCount(total)`（0→0；≥5→31；其余 `min(30, n*10)`）、`unlockedProvinces(total)`、`isProvinceUnlocked`、`loadTotalSummits`（兼容旧记录汇总）、`addTotalSummits(n)`、`loadUnlockedZodiacs`（默认 `['tiger']`）、`saveUnlockedZodiacs`、`unlockNextZodiac()`（按 `Z.ZODIACS` 顺序返回新 id 或 null）；`createState` 增 `altPrompted:{}`、`services:{tent,guide,sherpa,team}`，初始难度按 `allowedDifficulties`；`saveRecord` 的 history / best 写入 `clock`、`playerName`、`zodiacName`。
+- `engine.js`：`ALT_THRESHOLDS`（tent@5000 免费、guide@6000 1 币、sherpa@7000 2 币、team@8000 5 币）、`ALT_SERVICES`（折扣：tent 体力 −5%；guide 体力 / 水分 −8%；sherpa −15%；team −20%）、`altitudePromptFor(state)`（仅非 GM 且 altTop ≥ 5000，按首次越过阈值置 `state.altPrompted[id]`）、`altitudeService(state,id)`（经 `S.spendCoins` 扣费）、`oxygenBreak(state)`（alt ≥ 6000：体力 +10、兴致 +3、耗时 6 分钟、`state.oxygenBreaks++`）；`advance` 消耗乘协作折扣、`paceId !== 'rest'` 时先查 `altitudePromptFor` 返回 `{kind:'altitude', altitude: th}`（优先于 fork / 灾害 / 事件）；`settle` 加 `avalanche_buried` 称号与描述；`travelToSummit(state,kind)` 沿用。
+
+### 4. 3D 世界（`js/world.js`）
+- 植被 / 粒子按主题（秋红 / 皇园 / 高山 / 森林 / 雪色）与 `crownTopColor`；`applyWeather` 中 `snow.visible = blizzard || avalanche`、`avalanche` 配置 `{fog:0.044,bg:0xd6e2ee,sun:0.82,hemi:0.88,rain:false,leaf:0.06,glow:0.26}`，`applyDisaster` avalanche 抖动 2.4 / blizzard 0.5，`updateParticles` avalanche `wind=16`。
+- **缆车乘坐特效**：`playCableRide()` 返回 2600 ms，`cableRide = {t, dur:2.6, car}`；`updateScenery` 中目标吊箱跳过巡航并做 easeInOut 上滑、`buzz = sin(rideU*32)*0.07*(1-rideU*0.4)` 抖动、`rotation.z = sin(rideU*16)*0.18*(1-rideU)`、`shake = max(shake, 0.35*sin(rideU*PI))`。
+- **GM 四交通工具（一步一步推进 + 特效）**：`buildTravelVehicles()` 建火车 / 汽车 / 飞机 / 火箭；`W.playTravel(kind, fromPct, durMs)` 设 `travelAnim = {t0, dur, from, segments: rocket 12 / plane 14 / 其余 16, lastSeg}`；**由 `tick()` 的 `requestAnimationFrame` 帧循环按 `clock.elapsedTime` 逐段推进**（无头页面定时器会被节流，不能用 `setTimeout` 链）：`targetProgress = from + (0.992 - from) * (1 - (1 - seg)^1.45)`，每跨一段切 `CH.playLocomotion(hiker, 'walk' | 'hop')` 模拟迈步；飞机螺旋桨旋转 `prop.rotation.x += dt*26`、火箭尾焰随机缩放 / 透明度 + `shake 0.22`、火车 / 汽车车身 `rotation.x = sin(elapsed*18)*0.012`；`rotation.y = atan2(-tan.z, tan.x)`，悬浮高度 plane 1.5±sin / rocket 0.7 / car 0.14 / train 0.1。
+- **360° 环绕**：`playSummitOrbit()` 返回 4200 ms，`summitOrbit = {t, dur:4.2, start}`；`updateCamera` 中绕角色转 `Math.PI*2`、`orbitRad` 9.6 → 8.0、`orbitDesired.y = pos.y + 3.4 + sin(orbitP*PI)*2.6`、位置 `lerp(dt*6.5)`、`lookAt(pos + 1.7)`，结束置 null；环绕期间 `hiker.visible` 保持显示。
+- `XS_WORLD` 追加导出 `setTravel / playTravel / getTravelKind / playCableRide / playSummitOrbit / isCableRide / isSummitOrbit`。
+
+### 5. 界面与控制器（`index.html` / `styles.css` / `js/render.js` / `js/main.js` / `js/music.js`）
+- **高海拔提示（取代「稳定攀登」）**：删除 `showStepPrompt`；新增 `showAltitudePrompt(th)` 弹窗（tag「🏔 高海拔提示 · N m」，选项：协作服务 `🪙 N 金币 · 名称` + 折扣说明、alt ≥ 6000 时「🫁 停下来吸氧休息（免费）」、以及「先不用，继续向上」，`withCommonChoices` 追加可退 / 下山）；`takeAltitudeService(id)`、`useOxygen()`；`doAdvance` 返回 `kind:'altitude'` 时弹窗；`dismissModal` 对 `modalMode === 'altitude'` 仅关闭；快捷键 `O` 吸氧；行动卡新增 `#oxygenBtn`（alt ≥ 6000 且非 GM 显示）、`#descendBtn`（普通玩家独立「⛰ 下山离开」）、`#gmDescendBtn`（GM「⛰ 离开 · 下山」）、`#backBtn`（GM 往后倒退无提示）；`render.renderState` 增加服务状态芯片与吸氧按钮显隐。
+- **难度限制**：`showDifficultyModal / chooseDifficulty` 按 `allowedDifficulties` 过滤并校验（altNote 提示「5000 m 以上只有中等 / 困难；6000 m 以上只有困难」）；山卡 `.mc-fee`「🪙 进山 N」，详情 `.md-tags`（雪山 / 进山费 / 可选难度 / 沿途营地）。
+- **进山费**：`startGame` 计算 `D.coinFeeFor(m)`（GM 为 0），不足则 toast「🪙 进山费不足…」并回首页，足够则 `S.spendCoins(fee)`。
+- **金币与解锁**：登顶 `finish` 时 `S.addCoins(1)`、`S.addTotalSummits(1)`、`S.unlockNextZodiac()`、`S.unlockedProvinces(before / after)` 差异 → 结算页与 toast 队列（`queueToasts`）提示金币 +1、解锁新生肖、解锁省份；`buildMountains` 按 `unlockedProvinces` 过滤省份下拉与山卡，0 解锁时显示 `.grid-locked`（「🔒 待解锁」）；`buildZodiacs(sel, onPick, unlocked)` 未解锁卡片加 `.zodiac-locked` + 🔒 与「登顶解锁」，点击 toast 提示；`paintZodiacs` 默认选已解锁的第一只。
+- **360° 环绕 → 结算**：`finish` 中登顶先 `W.playSummitOrbit()`，`finishTimer = setTimeout(finalize, orbitMs + 200)`，`finalize` 再 `W.setPodium / R.renderResult`；`doAdvance / goBackward / descendMountain / showHome` 清理 `finishTimer` 与 GM / 缆车状态。
+- **记录名字与时间**：`result.playerName`、`result.clock` 写入记录；`renderResult` 增加「登山者」「🏔 累计登顶」「🎉 解锁新生肖」「🗺 解锁省份 +N」，历史行与最佳行显示名字与用时。
+- **三首随机配乐**：`main.randomizeMusic()` 在每次 `startGame` 与页面初始化从 `['penta','aotai','fresh']` 随机 `MU.setTrack` 并同步 `#musicTrackBtns` 选中态（仍可手动切换）。
+- **新手指导 14 步**：`TUTORIAL_STEPS` 增 `#descendBtn` 一步，文案改为「困难」、去掉「稳定攀登」提示、提三首随机 / 难度限制 / 解锁 / 高海拔提示 / GM 交通特效；`home-note`、`showHelp`、配乐与生肖标题同步重写。
+- `index.html` 资源版本全部升为 `?v=20261229a`；`styles.css` 追加 `.action-extra / .descend-btn / .oxygen-btn / .gm-descend-btn / .mc-fee / .md-tags / .grid-locked / .zodiac-card.zodiac-locked / .zodiac-lock` 及移动端规则；`README.md` 整体重写。
+
+### 6. 验证
+- **语法**：全部 JS `node --check` 通过。
+- **单测（临时脚本）**：`xs_round20_test.js` **46/46**（deny/allow 难度、进山费映射、雪山与红叶限定、营地计划、雪崩 / 暴风雪天限制、高海拔阈值提示仅首次、服务扣费与折扣、吸氧、金币、生肖与省份解锁顺序、记录名字 / 钟点、角色初始难度、配乐三选一与非法回退）；`xs_difficulty_test.js` **22/22**（「困难」文案修正后）；`xs_round19_test.js` **41/41**；`xs_gm_coin_test.js` **39/39**；回归稳定。
+- **无头 Edge `cdp-wow-v8-r20.js`（1360×900）** **19/19**：0 解锁时省份下拉「🔒 待解锁」与 `.grid-locked` 提示、仅 1 只生肖可选、配乐随机、普通玩家独立「下山离开」+ 稳步攀登 4.5% 无稳定攀登弹窗 + 下山返回首页、珠穆朗玛峰进山费不足拦截 / 8 金币扣费成功且初始难度为「困难」、GM 登录后 GM 按钮显示而普通按钮隐藏、火箭特效中、结算前先调用 360° 环绕（4200 ms）、结算 / 历史含登山者 / 用时 / 解锁新生肖 / 解锁省份 10 省、回首页省份下拉 10 项 + 标签「已解锁 10/31」+ 锁定生肖 4 张、0 console 错误（仅 favicon 404）。
+- **截图目检**：`r20_home_locked / r20_play_normal / r20_gm_rocket / r20_result / r20_home_unlocked / r20_cable_ride / r20_v_train2 / r20_v_rocket / r20_v_orbit2 / r20_m_home_locked / r20_m_play` 均正常；手机端 390×844 无横向溢出，下山按钮单列整宽。
+
+### 7. 保存（2026-12-29）
+- 本地 `xiangshan-climb-wow/` 为完整开发版；同步到 GitHub 绑定目录 `xiangshan-climb-3d/` 并 commit / push；使用 `xiangshan-climb-3d` 重新发布线上 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`。

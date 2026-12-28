@@ -36,39 +36,63 @@
     var cur = M.byId(selectedId) || {};
     var group = nav.group || cur.group || 'beijing';
     var province = nav.province || cur.province || '北京';
+    // 31 省雪山逐级解锁：未解锁时隐藏（0 次登顶 0 省，1 座 10 省，2 座 20 省，3 座 30 省，5 座 31 省含西藏）
+    var unlockedProv = S.unlockedProvinces ? S.unlockedProvinces(S.loadTotalSummits ? S.loadTotalSummits() : 0) : (M.PROVINCES || []).slice();
+    var totalSummits = S.loadTotalSummits ? S.loadTotalSummits() : 0;
 
     // 分组标签：北京 / 三山五岳 / 全国 31 省
     var tabs = $('mountainTabs');
     if (tabs) {
       tabs.innerHTML = '';
       MOUNTAIN_GROUPS.forEach(function (g) {
-        var b = el('button', 'm-group-btn' + (g.id === group ? ' selected' : ''), g.label);
+        var label = g.label;
+        if (g.id === 'province') {
+          label = unlockedProv.length
+            ? '🗺 全国 31 省 · 已解锁 ' + unlockedProv.length + '/31'
+            : '🗺 全国 31 省 · 🔒 待解锁';
+        }
+        var b = el('button', 'm-group-btn' + (g.id === group ? ' selected' : ''), label);
         b.type = 'button';
         b.dataset.group = g.id;
         b.addEventListener('click', function () { if (nav.onGroup) nav.onGroup(g.id); });
         tabs.appendChild(b);
       });
     }
-    // 省份下拉（选中「全国 31 省」时显示）
+    // 省份下拉（选中「全国 31 省」时显示）：只列出已解锁的省份
     var row = $('provinceRow'), sel = $('provinceSelect');
     if (row) row.hidden = group !== 'province';
     if (sel && M.PROVINCES) {
-      if (!sel.options.length) {
-        M.PROVINCES.forEach(function (pn) {
-          var o = document.createElement('option');
-          o.value = pn; o.textContent = pn;
-          sel.appendChild(o);
-        });
+      if (sel.options.length !== Math.max(1, unlockedProv.length)) {
+        sel.innerHTML = '';
+        if (unlockedProv.length) {
+          unlockedProv.forEach(function (pn) {
+            var o = document.createElement('option');
+            o.value = pn; o.textContent = pn;
+            sel.appendChild(o);
+          });
+        } else {
+          var o0 = document.createElement('option');
+          o0.value = ''; o0.textContent = '🔒 暂无已解锁省份';
+          sel.appendChild(o0);
+        }
       }
-      if (sel.value !== province) sel.value = province;
+      if (unlockedProv.indexOf(province) >= 0) sel.value = province;
+      else if (unlockedProv.length) sel.value = unlockedProv[0];
       sel.onchange = function () { if (nav.onProvince) nav.onProvince(sel.value); };
     }
 
     var list = M.LIST.filter(function (m) {
-      if (group === 'province') return m.province === province;
+      if (group === 'province') return m.province === province && unlockedProv.indexOf(m.province) >= 0;
       return m.group === group;
     });
     grid.innerHTML = '';
+    if (!list.length && group === 'province') {
+      var hint = el('div', 'grid-locked');
+      hint.appendChild(el('b', '', '🔒 全国 31 省雪山尚未解锁'));
+      hint.appendChild(el('span', '', '目前累计登顶 ' + totalSummits + ' 座 · 已解锁 ' + unlockedProv.length + ' 个省份'));
+      hint.appendChild(el('span', '', '成功登顶 1 座解锁 10 个省份 · 2 座解锁 20 个 · 3 座解锁 30 个 · 5 座解锁最后的西藏（共 31 省）'));
+      grid.appendChild(hint);
+    }
     list.forEach(function (m) {
       var btn = el('button', 'mountain-card' + (m.id === selectedId ? ' selected' : ''));
       btn.type = 'button';
@@ -83,6 +107,8 @@
       btn.appendChild(el('span', 'mc-alt', m.altTop + ' m'));
       btn.appendChild(el('span', 'mc-tag', m.tag));
       btn.appendChild(el('span', 'mc-diff', difficultyStars(m.difficulty)));
+      var fee = D.coinFeeFor ? D.coinFeeFor(m) : 0;
+      if (fee > 0) btn.appendChild(el('span', 'mc-fee', '🪙 进山 ' + fee));
       btn.addEventListener('click', function () { onPick(m.id); });
       grid.appendChild(btn);
     });
@@ -100,6 +126,16 @@
     head.appendChild(el('span', '', m.region + ' · 难度 ' + difficultyStars(m.difficulty) +
       ' · 本山原地休整限 ' + (m.restLimit || 0) + ' 次 · ' + m.landmarks.length + ' 处著名景点 · ' + m.stations.length + ' 座补给站'));
     box.appendChild(head);
+    var fee = D.coinFeeFor ? D.coinFeeFor(m) : 0;
+    var diffs = D.allowedDifficulties ? D.allowedDifficulties(m).map(function (d) { return d.icon + d.name; }).join(' / ') : '';
+    var tags = [];
+    if (m.snowZone || (D.isSnowMountain && D.isSnowMountain(m))) tags.push('🏔 雪山 · 白雪茫茫');
+    if (fee > 0) tags.push('🪙 高海拔进山费 ' + fee + ' 金币（每登顶一座山奖励 1 金币）');
+    if (diffs) tags.push('⛰ 可选难度：' + diffs);
+    if (m.landmarks && m.landmarks.length && m.landmarks[0].icon === '🏕️') {
+      tags.push('⛺ 沿途高山营地：' + m.landmarks.map(function (l) { return l.name; }).join(' → '));
+    }
+    if (tags.length) box.appendChild(el('div', 'md-tags', tags.join(' ｜ ')));
     box.appendChild(el('p', '', m.summary));
     box.appendChild(el('div', 'md-safety', '⚠ ' + m.safety));
     var cwText = m.cableways && m.cableways.length
@@ -123,24 +159,35 @@
 
   var zodiacExpanded = false; // 生肖卡片默认只显示前 6 个，其余折叠
 
-  function buildZodiacs(selectedId, onPick) {
+  function buildZodiacs(selectedId, onPick, unlocked) {
     var grid = $('zodiacGrid');
+    if (!grid) return;
     grid.innerHTML = '';
+    // 生肖解锁：开局只有一只（默认老虎），每成功登顶一座山解锁一只；未解锁的卡片显示 🔒 不可选
+    var lockedIds = [];
+    if (unlocked && Z && Z.ZODIACS) {
+      Z.ZODIACS.forEach(function (z) { if (unlocked.indexOf(z.id) < 0) lockedIds.push(z.id); });
+    }
+    function isLocked(id) { return lockedIds.indexOf(id) >= 0; }
     var selIdx = -1;
     Z.ZODIACS.forEach(function (z, i) { if (z.id === selectedId) selIdx = i; });
     if (selIdx >= 6) zodiacExpanded = true; // 选中的生肖在被折叠的后半区时自动展开
     var shown = zodiacExpanded ? Z.ZODIACS : Z.ZODIACS.slice(0, 6);
     shown.forEach(function (z) {
-      var btn = el('button', 'zodiac-card' + (z.id === selectedId ? ' selected' : ''));
+      var lock = isLocked(z.id);
+      var btn = el('button', 'zodiac-card' + (z.id === selectedId ? ' selected' : '') + (lock ? ' zodiac-locked' : ''));
       btn.type = 'button';
       btn.dataset.zodiac = z.id;
-      btn.title = z.name + ' · ' + z.tag + '：' + z.desc;
+      btn.title = lock
+        ? (z.name + ' · 🔒 尚未解锁：每成功登顶一座山解锁一只新生肖')
+        : (z.name + ' · ' + z.tag + '：' + z.desc);
+      if (lock) btn.appendChild(el('span', 'zodiac-lock', '🔒'));
       if (z.id === selectedId) btn.appendChild(el('span', 'zodiac-check', '✓'));
       var wrap = document.createElement('span');
       wrap.innerHTML = Z.avatarSVG(z.id, 52);
       btn.appendChild(wrap.firstChild);
       btn.appendChild(el('b', '', z.name));
-      btn.appendChild(el('small', '', z.tag));
+      btn.appendChild(el('small', '', lock ? '登顶解锁' : z.tag));
       btn.addEventListener('click', function () { onPick(z.id); });
       grid.appendChild(btn);
     });
@@ -150,7 +197,7 @@
     more.title = zodiacExpanded ? '收起后半区生肖' : '展开其余 6 个生肖';
     more.appendChild(el('b', '', zodiacExpanded ? '收起 ▴' : '展开其余 6 个'));
     more.appendChild(el('small', '', zodiacExpanded ? '只显示前 6 个' : '还有 6 个生肖'));
-    more.addEventListener('click', function () { zodiacExpanded = !zodiacExpanded; buildZodiacs(selectedId, onPick); });
+    more.addEventListener('click', function () { zodiacExpanded = !zodiacExpanded; buildZodiacs(selectedId, onPick, unlocked); });
     grid.appendChild(more);
     // 生肖之后追加 GM 账号入口（单独输入密码 888 登录）
     var gm = Z.GM_ACCOUNT || { id: 'gm', name: 'GM 管理员', tag: '全满 · 无视灾害' };
@@ -494,7 +541,12 @@
     renderCarnival(state);
     renderCable(state);
     renderDifficulty(state);
-    if ($('gmTravelBar')) $('gmTravelBar').hidden = !(state && state.gm);
+    var gmNow = !!(state && state.gm);
+    var altNow = S.altitudeAt(state.progress);
+    if ($('gmTravelBar')) $('gmTravelBar').hidden = !gmNow;
+    if ($('descendBtn')) $('descendBtn').hidden = gmNow;
+    if ($('gmDescendBtn')) $('gmDescendBtn').hidden = !gmNow;
+    if ($('oxygenBtn')) $('oxygenBtn').hidden = !(state && !gmNow && altNow >= 6000);
     var mountain = D.current ? D.current() : null;
     if ($('mountainPill') && mountain) $('mountainPill').textContent = mountain.icon + ' ' + mountain.name;
     $('placePill').textContent = (node.leaf || node.icon || '📍') + ' ' + node.name;
@@ -535,7 +587,14 @@
     if (state.status.injured) chips.appendChild(el('span', 'chip chip-bad', '🩹 脚踝扭伤'));
     if (state.groupBonus) chips.appendChild(el('span', 'chip chip-good', '🤝 结伴减耗'));
     if (w.stamina > 1.2 && !state.disaster) chips.appendChild(el('span', 'chip chip-warn', '⚠ 恶劣天气'));
-    if (state.progress >= 72) chips.appendChild(el('span', 'chip chip-good', '🍁 高海拔区'));
+    if (altNow >= 6000) chips.appendChild(el('span', 'chip chip-warn', '🫁 海拔 6000m+ 吸氧区'));
+    else if (altNow >= 5000) chips.appendChild(el('span', 'chip chip-good', '⛺ 海拔 5000m+ 高海拔营地'));
+    if (state.services) {
+      if (state.services.team) chips.appendChild(el('span', 'chip chip-good', '🧗 专业团队协作中'));
+      else if (state.services.sherpa) chips.appendChild(el('span', 'chip chip-good', '🏔 夏尔巴人协作中'));
+      else if (state.services.guide) chips.appendChild(el('span', 'chip chip-good', '🧭 向导带路中'));
+      if (state.services.tent) chips.appendChild(el('span', 'chip chip-good', '⛺ 已搭帐篷'));
+    }
     var restMax = S.restLimitOf ? S.restLimitOf(state) : 0;
     var restLeft = S.restsLeft ? S.restsLeft(state) : 0;
     if (restMax > 0 && restLeft <= 0) chips.appendChild(el('span', 'chip chip-bad', '🪨 原地休整已用完'));
@@ -712,6 +771,14 @@
       ['剩余体力 / 水分', Math.round(result.stamina) + ' / ' + Math.round(result.water)],
       ['同行人数', total + ' 人']
     ];
+    // 登山者名字与完成时间（登顶成功时写入最佳成绩与历史记录）
+    if (result.playerName) items.splice(2, 0, ['登山者', result.playerName]);
+    if (result.totalSummits !== undefined) items.push(['🏔 累计登顶', result.totalSummits + ' 座']);
+    if (result.unlockedZodiac) items.push(['🎉 解锁新生肖', result.unlockedZodiac.emoji + ' ' + result.unlockedZodiac.name + '（下局可选用）']);
+    if (result.unlockedProvinces && result.unlockedProvinces.length) {
+      var up = result.unlockedProvinces;
+      items.push(['🗺 解锁省份 +' + up.length, up.slice(0, 7).join('、') + (up.length > 7 ? ' 等（共 ' + (result.provinceTotal || up.length) + ' 省）' : '')]);
+    }
     var grid = $('resultGrid');
     grid.innerHTML = '';
     items.forEach(function (it) {
@@ -755,7 +822,8 @@
         hist.appendChild(hTitle);
         list.slice(0, 3).forEach(function (h) {
           var line = el('div', 'history-row');
-          var left = el('span', '', (h.at || '') + ' · ' + (h.outcome === 'summit' ? ('第 ' + h.rank + ' 名') : '未登顶'));
+          var left = el('span', '', (h.playerName ? h.playerName + ' · ' : '') + (h.at || '') +
+            (h.clock ? ' ' + h.clock : '') + ' · ' + (h.outcome === 'summit' ? ('第 ' + h.rank + ' 名') : '未登顶'));
           var right = el('b', '', (h.minutes || 0) + ' 分 / ' + (h.score || 0) + ' 分（' + (h.grade || '-') + '）');
           line.appendChild(left);
           line.appendChild(right);
@@ -773,6 +841,8 @@
     if (record && record.best) {
       $('bestLine').textContent = '最佳成绩：' + record.best.score + ' 分（' + record.best.grade + '级 · 第 ' +
         (record.best.rank || '-') + ' 名）· 用时 ' + Math.round(record.best.minutes) + ' 分钟' +
+        (record.best.clock ? '（' + record.best.clock + ' 完成）' : '') +
+        (record.best.playerName ? ' · 登山者 ' + record.best.playerName : '') +
         (record.bestTime ? ' · 最快 ' + Math.round(record.bestTime.minutes) + ' 分钟' : '') +
         ' · 累计出行 ' + record.runs + ' 次';
     }

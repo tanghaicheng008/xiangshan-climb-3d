@@ -23,7 +23,11 @@
     // 3% 概率在山腰随机出现「美食嘉年华」：按 F 进入，体力 / 水分 / 兴致全满
     var carnival = null;
     if (global.Math.random() < (C.carnivalChance !== undefined ? C.carnivalChance : 0.03)) {
-      var spots = C.carnivalSpots || ['山腰美食嘉年华'];
+      var spots = (C.carnivalSpots || ['山腰美食嘉年华']).filter(function (nm) {
+        // 「红叶美食嘉年华」只出现在现实红叶名山（秋色主题），雪山/普通林区不出现红叶主题
+        return nm.indexOf('红叶') < 0 || !!(mountain && (mountain.theme === 'autumn' || (mountain.terrain && mountain.terrain.theme === 'autumn')));
+      });
+      if (!spots.length) spots = ['山腰美食嘉年华'];
       var houses = D.SAFE_HOUSES || [];
       var cands = [34, 38, 42, 46, 50, 54, 58, 62, 66, 70];
       cands = cands.filter(function (p) {
@@ -39,6 +43,10 @@
       };
     }
     var isGm = !!(zodiac && zodiac.gm);
+    // 海拔难度限制：≥6000 m 只有困难（hell）一档，初始即按困难计费；≥5000 m 只有中等 / 困难
+    var allowedDiffs = (D.allowedDifficulties ? D.allowedDifficulties(mountain) : D.DIFFICULTIES) || [];
+    var initDiff = 'normal';
+    if (allowedDiffs.length && !allowedDiffs.some(function (d) { return d.id === 'normal'; })) initDiff = allowedDiffs[0].id;
     return {
       mountainId: mountain ? mountain.id : 'xiangshan',
       mountainName: mountain ? mountain.name : '香山',
@@ -58,8 +66,10 @@
       weather: 'cloudy',
       steps: 0,
       walkSteps: 0,             // 已完成的行走步数（不含原地休整）：走满 5 步后才弹出难度选择
-      difficulty: 'normal',     // easy | normal | hell（选择前按 normal 计费）
+      difficulty: initDiff,     // easy | normal | hell（按海拔限制初值；选择前按该档计费）
       difficultyChosen: isGm,   // 是否已经在弹窗里选择了难度（GM 无需选择难度）
+      altPrompted: {},          // 已提示过的高海拔节点（5000 搭帐篷 / 6000 吸氧找向导 / 7000 夏尔巴人 / 8000 团队）
+      services: { tent: false, guide: false, sherpa: false, team: false }, // 本局已安排的高海拔协作（影响消耗）
       restUsed: 0,              // 本局已用「原地休整」次数（上限由每座山的 restLimit 决定）
       cableUsed: false,         // 本局是否已乘坐过缆车（普通玩家每局 1 次，GM 不限）
       cableOpen: isGm ? true : (global.Math.random() < (C.cableOpenChance !== undefined ? C.cableOpenChance : 0.2)), // 本局索道是否随机开放（20%）
@@ -189,9 +199,11 @@
       score: result.score,
       grade: result.grade,
       minutes: result.minutes,
+      clock: result.clock || '',
+      playerName: result.playerName || '',
+      zodiacName: result.zodiacName,
       rank: result.rank || 0,
       rankTotal: result.rankTotal || 12,
-      zodiacName: result.zodiacName,
       failReason: result.failReason || ''
     });
     if (rec.history.length > 12) rec.history.length = 12;
@@ -207,7 +219,9 @@
           rankTotal: result.rankTotal,
           clock: result.clock,
           merit: result.merit,
-          kitName: result.kitName
+          kitName: result.kitName,
+          playerName: result.playerName || '',
+          zodiacName: result.zodiacName || ''
         };
       }
       if (!rec.bestTime || result.minutes < rec.bestTime.minutes) {
@@ -216,7 +230,9 @@
           score: result.score,
           grade: result.grade,
           rank: result.rank,
-          clock: result.clock
+          clock: result.clock,
+          playerName: result.playerName || '',
+          zodiacName: result.zodiacName || ''
         };
       }
     }
@@ -249,6 +265,83 @@
     return true;
   }
 
+  // ===== 累计登顶次数 / 生肖解锁 / 省份解锁 =====
+  var TOTAL_SUMMITS_KEY = 'bj_climb_total_summits_v1';
+  var ZODIAC_KEY = 'xs_zodiac_unlocked_v1';
+  // 省份解锁顺序：先 25 个非雪山省份 → 再 5 个有雪山的省份（川/滇/甘/青/新）→ 最后西藏（第 5 次登顶解锁）
+  var PROVINCE_ORDER = [
+    '北京', '天津', '河北', '山西', '内蒙古', '辽宁', '吉林', '黑龙江', '上海', '江苏',
+    '浙江', '安徽', '福建', '江西', '山东', '河南', '湖北', '湖南', '广东', '广西',
+    '海南', '重庆', '贵州', '陕西', '宁夏', '四川', '云南', '甘肃', '青海', '新疆', '西藏'
+  ];
+  function unlockedProvinceCount(total) {
+    var n = Number(total) || 0;
+    if (n <= 0) return 0;
+    if (n >= 5) return 31;
+    return Math.min(30, n * 10);
+  }
+  function unlockedProvinces(total) {
+    var t = total === undefined ? loadTotalSummits() : total;
+    return PROVINCE_ORDER.slice(0, unlockedProvinceCount(t));
+  }
+  function isProvinceUnlocked(name, total) {
+    return unlockedProvinces(total).indexOf(name) >= 0;
+  }
+  function loadTotalSummits() {
+    try {
+      var raw = global.localStorage.getItem(TOTAL_SUMMITS_KEY);
+      if (raw !== null && raw !== '') {
+        var v = parseInt(raw, 10);
+        return (isNaN(v) || v < 0) ? 0 : v;
+      }
+    } catch (e) { /* 隐私模式 */ }
+    // 兼容旧版本：从各山历史记录累计登顶次数
+    var sum = 0;
+    try {
+      if (global.XS_MOUNTAINS && global.XS_MOUNTAINS.LIST) {
+        for (var i = 0; i < global.XS_MOUNTAINS.LIST.length; i++) {
+          var rec = loadRecord(global.XS_MOUNTAINS.LIST[i].id);
+          if (rec && rec.summits) sum += rec.summits;
+        }
+      }
+      global.localStorage.setItem(TOTAL_SUMMITS_KEY, String(sum));
+    } catch (e) { /* 忽略 */ }
+    return sum;
+  }
+  function addTotalSummits(n) {
+    var v = loadTotalSummits() + (Number(n) || 0);
+    if (v < 0) v = 0;
+    try { global.localStorage.setItem(TOTAL_SUMMITS_KEY, String(v)); } catch (e) { /* 忽略 */ }
+    return v;
+  }
+  // 生肖解锁：开局只有 1 个（默认山林虎），每登顶一座山解锁 1 个
+  function loadUnlockedZodiacs() {
+    try {
+      var raw = global.localStorage.getItem(ZODIAC_KEY);
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Object.prototype.toString.call(arr) === '[object Array]' && arr.length) return arr;
+      }
+    } catch (e) { /* 忽略 */ }
+    return ['tiger'];
+  }
+  function saveUnlockedZodiacs(arr) {
+    try { global.localStorage.setItem(ZODIAC_KEY, JSON.stringify(arr || ['tiger'])); } catch (e) { /* 忽略 */ }
+    return arr || ['tiger'];
+  }
+  function unlockNextZodiac() {
+    var list = loadUnlockedZodiacs().slice();
+    var all = (global.XS_ZODIAC && global.XS_ZODIAC.ZODIACS) || [];
+    for (var i = 0; i < all.length; i++) {
+      if (list.indexOf(all[i].id) < 0) {
+        list.push(all[i].id);
+        saveUnlockedZodiacs(list);
+        return all[i].id;
+      }
+    }
+    return null;
+  }
+
   function normalizeState(s) {
     if (!s) return s;
     if (!s.difficulty) s.difficulty = 'normal';
@@ -265,6 +358,8 @@
     if (!s.recentEvents) s.recentEvents = [];
     if (!s.status) s.status = { injured: false };
     if (!s.supplies) s.supplies = { water: 0, snack: 0, tea: 0, bandage: 0 };
+    if (!s.altPrompted) s.altPrompted = {};
+    if (!s.services) s.services = { tent: false, guide: false, sherpa: false, team: false };
     return s;
   }
 
@@ -339,6 +434,17 @@
     loadCoins: loadCoins,
     saveCoins: saveCoins,
     addCoins: addCoins,
-    spendCoins: spendCoins
+    spendCoins: spendCoins,
+    TOTAL_SUMMITS_KEY: TOTAL_SUMMITS_KEY,
+    ZODIAC_KEY: ZODIAC_KEY,
+    PROVINCE_ORDER: PROVINCE_ORDER,
+    unlockedProvinceCount: unlockedProvinceCount,
+    unlockedProvinces: unlockedProvinces,
+    isProvinceUnlocked: isProvinceUnlocked,
+    loadTotalSummits: loadTotalSummits,
+    addTotalSummits: addTotalSummits,
+    loadUnlockedZodiacs: loadUnlockedZodiacs,
+    saveUnlockedZodiacs: saveUnlockedZodiacs,
+    unlockNextZodiac: unlockNextZodiac
   };
 })(window);

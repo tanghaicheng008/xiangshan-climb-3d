@@ -33,6 +33,11 @@
   var saveTimer = null;
   var locomotionEndAt = 0; // 当前走路动画结束的时间戳：难度弹窗必须等动作播完
   var pendingPromptTimer = null; // 走完 5 步动画并等待 1 秒后才弹提示
+  var cableRideActive = false; // 缆车乘坐动画播放中
+  var gmTravelActive = false; // GM 交通工具行进动画中
+  var gmTravelTimer = null;
+  var finishTimer = null; // 登顶 360° 环绕后再进入结算
+  var MUSIC_TRACKS = ['penta', 'aotai', 'fresh'];
   var PROMPT_EXTRA_WAIT = 1000; // 动画结束后的等待时间（毫秒）
   var RETREAT_PCT = 20; // 提示中「往后退」的回退幅度（普通玩家）
   var RETREAT_CHANCE = 0.35; // 普通玩家每次提示随机出现「往后退」的概率
@@ -40,19 +45,20 @@
 
   // 首次开局的新手指导：按顺序指向所有按键 / 控件（走满 5 步后才轮到难度选择）
   var TUTORIAL_STEPS = [
-    { sel: '.pace-btn[data-pace="steady"]', title: '稳步攀登 · 空格 / 回车', text: '按「空格」（或点这里）向上攀登，消耗均衡。人物先走完 5 步动作并等待 1 秒后才弹出提示：可「继续向上」或「下山离开」（下山没有二次提示），有时还会随机出现「往后退 20%」；走满 5 步并选难度后进入正式挑战。' },
-    { sel: '.pace-btn[data-pace="rush"]', title: '加快脚步 · ↑', text: '按「↑」快走：进度更多，但体力与水分消耗大增，还有扭伤风险。同样先走完走路动作并等 1 秒才出提示；灾害中、陡坡（4 星以上）或扭伤时千万别用，会直接失足失败！' },
+    { sel: '.pace-btn[data-pace="steady"]', title: '稳步攀登 · 空格 / 回车', text: '按「空格」（或点这里）向上攀登，人物会一步一步（走 5 步 / 蹦 3 步）向前走，稳步攀登不再弹出中途提示；想中途放弃就点下面单独的「⛰ 下山离开」按钮。' },
+    { sel: '.pace-btn[data-pace="rush"]', title: '加快脚步 · ↑', text: '按「↑」快走：进度更多，但体力与水分消耗大增，还有扭伤风险。灾害中、陡坡（4 星以上）或扭伤时千万别用，会直接失足失败！' },
     { sel: '.pace-btn[data-pace="slow"]', title: '慢行赏景 · ↓', text: '按「↓」慢行：省力省水、兴致略升，适合陡坡、体力吃紧或灾害持续时稳着走。' },
     { sel: '.pace-btn[data-pace="rest"]', title: '原地休整 · R', text: '按「R」在石阶旁歇脚：恢复体力并少量补水，但每座山有次数上限（按钮左上角显示剩余次数），用完禁用。' },
+    { sel: '#descendBtn', title: '下山离开 · 独立按钮', text: '普通生肖玩家想中途退出时，点这个单独的「⛰ 下山离开」按钮立即结束本局、返回选山界面——没有二次提示，也不计通关金币。' },
     { sel: '#supplyGrid', title: '随身补给 · 1 / 2 / 3 / 4', text: '按「1」饮用水（水分 +30）、「2」能量棒（体力 +26）、「3」热姜茶（体力 +12 · 兴致 +14）、「4」创可贴（解除扭伤），也可以直接点击按钮。' },
     { sel: '#progressPct', title: '补给站 / 嘉年华 · F', text: '走到路线上 🏠 补给站附近按「F」进站休整、解除灾害并领补给（每站 50% 概率不开门）；撞见 3% 概率的 🎪 美食嘉年华时按「F」进入，体力 / 水分 / 兴致全满。' },
-    { sel: '#cableBar', altSel: '#progressPct', title: '乘坐缆车 · C', text: '每座山都有缆车：走到缆车下站附近（约 12%–25% 处），路线面板会出现缆车条，按「C」或点按钮花 1 枚金币（通关一次奖励 1 枚）即可凌空直达上站；GM 账号任意进度都能免费直接上缆车。' },
-    { sel: '#spotBtn', title: '景点手册 · M', text: '按「M」打开景点手册：查看本山全部真实景点介绍，还能点「🔊 朗读介绍」听讲解。' },
+    { sel: '#cableBar', altSel: '#progressPct', title: '乘坐缆车 · C', text: '每座山都有缆车：走到缆车下站附近（约 12%–25% 处），路线面板会出现缆车条，按「C」或点按钮花 1 枚金币（通关一次奖励 1 枚）即可乘坐吊箱凌空直达上站，乘坐时有专属动画特效；GM 账号任意进度都能免费直接上缆车。' },
+    { sel: '#spotBtn', title: '景点手册 · M', text: '按「M」打开景点手册：查看本山全部真实景点 / 高山营地介绍，还能点「🔊 朗读介绍」听讲解。' },
     { sel: '#sceneryBtn', title: '观景 / 歇脚 · G', text: '按「G」进入观景与歇脚实景镜头，看看云海山色；再按一次返回登山。' },
     { sel: '#viewBtn', title: '切换视角 · V', text: '按「V」在跟随视角与第一人称视角之间切换，方便看清前方山道。' },
-    { sel: '#audioBtn', title: '声音设置 · P', text: '按「P」打开声音面板：切换手动点读 / 自动旁白 / 关闭，配乐二选一（山野五声 / 松林奇趣），调整音量与环境音。' },
+    { sel: '#audioBtn', title: '声音设置 · P', text: '按「P」打开声音面板：切换手动点读 / 自动旁白 / 关闭，三首配乐（山野五声 / 松林奇趣 / 清新微风）每局开始随机播放一首，也可手动切换，并可调整音量与环境音。' },
     { sel: '#helpBtn', title: '玩法说明 · H', text: '按「H」随时打开玩法说明；也可以点击右上角的「?」按钮。' },
-    { sel: null, title: '环顾四周 · 难度与 GM', text: '按住画面拖动环顾四周，滚轮或双指缩放。走满 5 步并完成走路动作后会弹出简单 / 中等 / 地狱三档难度选择（约 70% / 30% / 5%），每次提示都有「下山离开」，并随机出现「往后退 20%」。GM 账号前进无提示，可按 ← 或点「往后倒退」随时后退，并免费直接上缆车。' }
+    { sel: null, title: '环顾四周 · 难度 / 海报 / 解锁', text: '按住画面拖动环顾四周，滚轮或双指缩放。走满 5 步并完成走路动作后会弹出难度选择（5000 m 以上雪山只有中等 / 困难，6000 m 以上只有困难）；登顶一座山奖励 1 枚金币并解锁一只新生肖，还会解锁 10 个省份（最多 5 座解锁全部 31 省含西藏）。海拔 5000 m 起会提示搭帐篷 / 找向导 / 夏尔巴人 / 团队，6000 m 以上可随时吸氧。GM 账号前进无提示，可按 ← 或点「往后倒退」，旁边还有「离开 · 下山」按钮，并可用 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 沿山道一步步冲向山顶。' }
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -208,11 +214,26 @@
     }
   }
 
-  // ===== 三档难度（走满 5 步且走完动作后才弹出） =====
+  // ===== 三档难度（走满 5 步且走完动作后才弹出）；高海拔雪山限制可选难度 =====
+  function allowedDifficultyList() {
+    var m = D.current ? D.current() : null;
+    var allowed = (D.allowedDifficulties && m) ? D.allowedDifficulties(m) : null;
+    if (!allowed) return D.DIFFICULTIES.slice();
+    var ids = allowed.map(function (d) { return d.id; });
+    return D.DIFFICULTIES.filter(function (d) { return ids.indexOf(d.id) >= 0; });
+  }
   function showDifficultyModal(isSwitch) {
     if (!state || state.ended || state.gm) return;
     var cur = state.difficulty || 'normal';
-    var choices = D.DIFFICULTIES.map(function (d) {
+    var list = allowedDifficultyList();
+    var m = D.current ? D.current() : null;
+    var altNote = '';
+    if (list.length < D.DIFFICULTIES.length && m) {
+      altNote = list.length === 1
+        ? '⛰ 海拔 ' + m.altTop + ' m 的极高山只开放「' + list[0].icon + ' ' + list[0].name + '」难度。'
+        : '⛰ 海拔 ' + m.altTop + ' m 的高山只开放「' + list.map(function (d) { return d.icon + ' ' + d.name; }).join(' / ') + '」难度。';
+    }
+    var choices = list.map(function (d) {
       return {
         label: d.icon + ' ' + d.name + ' · 通过率约 ' + d.rate + '%' + (isSwitch && d.id === cur ? '（当前）' : ''),
         hint: d.desc,
@@ -226,17 +247,26 @@
     R.renderModal({
       tag: '⛰ 选择难度',
       title: isSwitch ? '切换本局难度' : '选择本局登山难度',
-      desc: isSwitch
+      desc: (isSwitch
         ? '切换后从下一步起按新难度计算体力、水分与时间消耗。'
-        : '已经走满 5 步，山道就在脚下。挑一个适合自己的难度开始正式挑战——简单约 70% 能登顶，中等约 30%，地狱只有约 5%。之后也可点击顶部难度标签随时切换。',
-      extra: '<p class="diff-note">🎯 通过率为模拟统计：🟢 简单约 70% · 🟡 中等约 30% · 🔴 地狱约 5%。难度只影响体力、水分与时间消耗，不改变灾害规则与补给站开门概率。</p>',
+        : '已经走满 5 步，山道就在脚下。挑一个适合自己的难度开始正式挑战——' +
+          list.map(function (d) { return d.icon + ' ' + d.name + '通过率约 ' + d.rate + '%'; }).join('，') + '。之后也可点击顶部难度标签随时切换。') +
+        (altNote ? ' ' + altNote : ''),
+      extra: '<p class="diff-note">🎯 通过率为模拟统计：' + list.map(function (d) { return d.icon + ' ' + d.name + '约 ' + d.rate + '%'; }).join(' · ') +
+        '。<br>⛰ 海拔 5000 m 以上只有中等 / 困难；6000 m 以上只有困难。难度只影响体力、水分与时间消耗，不改变灾害规则与补给站开门概率。</p>',
       choices: modalChoices
     });
   }
   function chooseDifficulty(id) {
     if (!state || state.ended || state.gm) return;
+    var allowed = allowedDifficultyList();
+    var okAllowed = allowed.some(function (d) { return d.id === id; });
+    if (!okAllowed) {
+      R.toast('⛰ 本山海拔限制：只能选择 ' + allowed.map(function (d) { return d.name; }).join(' / '));
+      return;
+    }
     var def = D.difficultyById ? D.difficultyById(id) : null;
-    state.difficulty = def ? def.id : 'normal';
+    state.difficulty = def ? def.id : allowed[0].id;
     state.difficultyChosen = true;
     if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
     R.closeModal();
@@ -314,18 +344,47 @@
   function updateCoinUI() {
     var n = S.loadCoins ? S.loadCoins() : 0;
     var line = $('coinLine');
-    if (line) line.textContent = '🪙 金币 × ' + n + ' · 每通关一次 +1，可免死一次或乘缆车';
+    if (line) line.textContent = '🪙 金币 × ' + n + ' · 每通关一次 +1；高海拔进山费（5000m+）5 枚起，可免死一次或乘缆车';
+  }
+
+  // 三首配乐随机：每次开始新的一局从「山野五声 / 松林奇趣 / 清新微风」中随机播放一首
+  function randomizeMusic() {
+    if (!MU || !MU.setTrack) return;
+    var pick = MUSIC_TRACKS[Math.floor(Math.random() * MUSIC_TRACKS.length)];
+    try { MU.setTrack(pick); } catch (e) {}
+    if ($('musicTrackBtns')) {
+      var btns = document.querySelectorAll('#musicTrackBtns .sp-mode');
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('selected', btns[i].dataset.track === pick);
+    }
+  }
+
+  function totalSummitsNow() {
+    return S.loadTotalSummits ? S.loadTotalSummits() : 0;
+  }
+  function unlockedProvinceList() {
+    var all = (M && M.PROVINCES) ? M.PROVINCES.slice() : [];
+    if (!S.unlockedProvinces) return all;
+    return S.unlockedProvinces(totalSummitsNow());
   }
 
   function paintZodiacs() {
+    var unlocked = S.loadUnlockedZodiacs ? S.loadUnlockedZodiacs() : null;
+    if (unlocked && unlocked.indexOf(selectedZodiac) < 0 && selectedZodiac !== 'gm') {
+      selectedZodiac = unlocked[0] || 'tiger';
+    }
     R.buildZodiacs(selectedZodiac, function (id) {
       if (id === 'gm') { openGmLogin(); return; }
+      var curUnlocked = S.loadUnlockedZodiacs ? S.loadUnlockedZodiacs() : null;
+      if (curUnlocked && curUnlocked.indexOf(id) < 0) {
+        R.toast('🔒 该生肖尚未解锁：每成功登顶一座山，解锁一只新生肖');
+        return;
+      }
       selectedZodiac = id;
       closeGmLogin();
       paintZodiacs();
       if (W) W.setZodiac(id, '');
       if (!N.isOnline() && !state) { N.startOfflineCompanions(id, selectedMountain); refreshTeam(); }
-    });
+    }, unlocked);
     if (selectedZodiac !== 'gm' && $('gmLogin')) $('gmLogin').hidden = true;
   }
 
@@ -445,6 +504,8 @@
     if (rec && rec.best) {
       $('bestLine').textContent = m.icon + ' ' + m.name + ' 最佳成绩：' + rec.best.score + ' 分（' +
         rec.best.grade + '级 · 第 ' + (rec.best.rank || '-') + ' 名）· 用时 ' + Math.round(rec.best.minutes) + ' 分钟' +
+        (rec.best.clock ? '（' + rec.best.clock + ' 完成）' : '') +
+        (rec.best.playerName ? ' · 登山者 ' + rec.best.playerName : '') +
         (rec.bestTime ? ' · 最快 ' + Math.round(rec.bestTime.minutes) + ' 分钟' : '') +
         ' · 累计出行 ' + rec.runs + ' 次';
     } else {
@@ -456,20 +517,31 @@
     return { group: mountainGroup, province: mountainProvince, onGroup: pickMountainGroup, onProvince: pickProvince };
   }
   function mountainsInView() {
+    var unlocked = unlockedProvinceList();
     return M.LIST.filter(function (m) {
-      if (mountainGroup === 'province') return m.province === mountainProvince;
+      if (mountainGroup === 'province') return m.province === mountainProvince && unlocked.indexOf(m.province) >= 0;
       return m.group === mountainGroup;
     });
   }
   function pickMountainGroup(g) {
     mountainGroup = g;
-    if (g === 'province' && M.PROVINCES && M.PROVINCES.indexOf(mountainProvince) < 0) mountainProvince = '北京';
+    if (g === 'province') {
+      var unlocked = unlockedProvinceList();
+      if (unlocked.indexOf(mountainProvince) < 0) mountainProvince = unlocked[0] || '';
+    }
     var list = mountainsInView();
-    if (!list.length) return;
+    if (!list.length) { R.buildMountains(selectedMountain, selectMountain, mountainsNav()); return; }
     if (!list.some(function (m) { return m.id === selectedMountain; })) selectMountain(list[0].id, true);
     else R.buildMountains(selectedMountain, selectMountain, mountainsNav());
   }
   function pickProvince(name) {
+    if (!name) return;
+    var unlocked = unlockedProvinceList();
+    if (unlocked.indexOf(name) < 0) {
+      R.toast('🔒 该省雪山尚未解锁：成功登顶 1 座山解锁 10 个省份');
+      R.buildMountains(selectedMountain, selectMountain, mountainsNav());
+      return;
+    }
     mountainProvince = name;
     mountainGroup = 'province';
     var list = mountainsInView();
@@ -517,7 +589,11 @@
 
   function showHome() {
     if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
+    if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
     cancelPendingPrompt();
+    cancelGmTravel();
+    cableRideActive = false;
+    gmTravelActive = false;
     locomotionEndAt = 0;
     if (tutorialActive) { tutorialActive = false; if ($('tutorialLayer')) $('tutorialLayer').hidden = true; }
     R.closeModal();
@@ -541,6 +617,9 @@
     refreshTeam();
     updateResumeUI();
     updateCoinUI();
+    paintZodiacs();
+    R.buildMountains(selectedMountain, selectMountain, mountainsNav());
+    R.buildProfile();
     closeGmLogin();
   }
 
@@ -549,14 +628,32 @@
     var name = isGm ? 'GM 管理员' : playerName();
     if ($('lobbyName')) $('lobbyName').value = name;
     var m = D.setMountain(selectedMountain);
+    // 高海拔进山费：5000m+ 需 5 金币、6000m+ 6 枚、7000m+ 7 枚、8000m+ 8 枚（GM 免收；金币不足无法进山）
+    var fee = (!isGm && D.coinFeeFor) ? D.coinFeeFor(m) : 0;
+    if (fee > 0) {
+      var coinsNow = S.loadCoins ? S.loadCoins() : 0;
+      if (coinsNow < fee) {
+        R.toast('🪙 进山费不足：' + m.name + '（海拔 ' + m.altTop + ' m）需 ' + fee + ' 枚金币，现有 ' + coinsNow + ' 枚 · 先登顶较低的山峰赚金币');
+        if (document.body.dataset.screen !== 'home') showHome();
+        updateCoinUI();
+        return;
+      }
+      S.spendCoins(fee);
+    }
     if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
+    if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
     cancelPendingPrompt();
+    cancelGmTravel();
+    cableRideActive = false;
+    gmTravelActive = false;
     pendingReviveResult = null;
     cancelSaveTimer();
     tutorialActive = false;
     locomotionEndAt = 0;
     if ($('tutorialLayer')) $('tutorialLayer').hidden = true;
     if (S.clearGame) S.clearGame();
+    // 三首配乐随机：每局开始随机播放其中一首
+    randomizeMusic();
     // GM 账号强制离线体验，避免影响联机房间与排行榜
     if (isGm && onlineMode && N.isOnline()) {
       N.leave();
@@ -573,9 +670,10 @@
     S.addLog(state, '以「' + Z.byId(selectedZodiac).name + '」从' + first.name + '出发，目标：' +
       last.name + '（海拔 ' + m.altTop + ' m）。', 'landmark');
     if (isGm) {
-      S.addLog(state, '👑 GM 账号特权已启用：全参数满值 · 体力 / 水分 / 时间锁定 · 无视所有灾害 · 免费直接上缆车 · 可一直加快脚步 · 可乘 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 直达山顶。', 'good');
+      S.addLog(state, '👑 GM 账号特权已启用：全参数满值 · 体力 / 水分 / 时间锁定 · 无视所有灾害 · 免费直接上缆车 · 可一直加快脚步 · 可乘 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 沿山道一步步带特效直达山顶。', 'good');
     } else {
-      S.addLog(state, '💾 已开启自动存档；走满 5 步并完成走路动作后弹出难度选择（简单 / 中等 / 地狱）。', 'normal');
+      if (fee > 0) S.addLog(state, '🪙 已支付高海拔进山费 ' + fee + ' 枚金币（剩余 ' + S.loadCoins() + ' 枚）。', 'normal');
+      S.addLog(state, '💾 已开启自动存档；走满 5 步并完成走路动作后弹出难度选择（海拔 5000m+ 只有中等 / 困难，6000m+ 只有困难）。', 'normal');
     }
     R.closeModal();
     R.closeSpotManual();
@@ -588,6 +686,7 @@
       W.setMood('normal');
       W.setProgress(0);
       if (W.setPodium) W.setPodium(false);
+      if (W.setTravel) W.setTravel(null);
     }
     syncAll();
     N.sync(state, true);
@@ -680,45 +779,116 @@
     maybeScheduleDifficulty(650);
   }
 
+  var toastQueueTimer = null;
+  function queueToasts(msgs, gap) {
+    if (toastQueueTimer) clearTimeout(toastQueueTimer);
+    var i = 0;
+    var show = function () {
+      if (i >= msgs.length) { toastQueueTimer = null; return; }
+      R.toast(msgs[i++]);
+      toastQueueTimer = setTimeout(show, gap || 2500);
+    };
+    toastQueueTimer = setTimeout(show, 400);
+  }
+
   function finish(result) {
     if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
+    if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
     cancelPendingPrompt();
+    cancelGmTravel();
+    cableRideActive = false;
+    gmTravelActive = false;
     pendingReviveResult = null;
     cancelSaveTimer();
     locomotionEndAt = 0;
     if (tutorialActive) { tutorialActive = false; if ($('tutorialLayer')) $('tutorialLayer').hidden = true; }
     if (S.clearGame) S.clearGame();
+    if (state) state.ended = true;
+    var summit = result.outcome === 'summit';
+    // 通关奖励与解锁：每登顶一座山 +1 金币、累计登顶 +1、解锁下一只生肖；按累计登顶数解锁 31 省雪山
+    if (summit) {
+      result.coinsEarned = 1;
+      result.coinsTotal = S.addCoins ? S.addCoins(1) : (S.loadCoins ? S.loadCoins() : 0);
+      var beforeTotal = S.loadTotalSummits ? S.loadTotalSummits() : 0;
+      var afterTotal = S.addTotalSummits ? S.addTotalSummits(1) : beforeTotal;
+      result.totalSummits = afterTotal;
+      if (S.unlockNextZodiac) {
+        var newZid = S.unlockNextZodiac();
+        if (newZid && Z && Z.byId) {
+          var nz = Z.byId(newZid);
+          if (nz) result.unlockedZodiac = { id: newZid, name: nz.name, emoji: nz.emoji };
+        }
+      }
+      if (S.unlockedProvinces) {
+        var beforeProv = S.unlockedProvinces(beforeTotal);
+        var afterProv = S.unlockedProvinces(afterTotal);
+        if (afterProv.length > beforeProv.length) {
+          result.unlockedProvinces = afterProv.slice(beforeProv.length);
+          result.provinceTotal = afterProv.length;
+        }
+      }
+    } else {
+      result.coinsEarned = 0;
+      result.coinsTotal = S.loadCoins ? S.loadCoins() : 0;
+      result.totalSummits = S.loadTotalSummits ? S.loadTotalSummits() : 0;
+    }
+    // 记录成绩：保存用时、完成时刻与登山者名字
+    result.playerName = result.playerName || (state && state.playerName) || playerName();
     var rec = S.saveRecord(result, result.mountainId || selectedMountain);
     R.closeModal();
     modalMode = null;
+    activeChoiceSource = null;
+    modalChoices = [];
     if (scenicMode) setScenic(null);
+    R.renderDisaster(null);
+    var orbitMs = 0;
     if (W) {
       W.setShowcase(false);
-      W.setMood(result.outcome === 'summit' ? 'happy' : 'scared');
-      if (W.setPodium) W.setPodium(result.outcome === 'summit', result);
+      if (W.setTravel) W.setTravel(null);
+      if (W.setProgress) W.setProgress(summit ? 100 : (result.progress || 0));
+      if (W.setScenicMode) W.setScenicMode(null);
+      W.setMood(summit ? 'happy' : 'scared');
+      if (W.setPodium) W.setPodium(false);
+      // 登顶：先来一段 360° 环绕山顶的旋转镜头，再进入结算并站上领奖台
+      if (summit && W.playSummitOrbit) orbitMs = W.playSummitOrbit() || 0;
     }
-    R.renderDisaster(null);
-    // 通关奖励：每登顶一次奖励 1 枚金币（全局持久化）
-    var earned = result.outcome === 'summit' ? 1 : 0;
-    result.coinsEarned = earned;
-    result.coinsTotal = earned ? S.addCoins(earned) : S.loadCoins();
-    R.renderResult(result, rec);
-    updateBestLine();
-    updateCoinUI();
+    if (A) A.play(summit ? 'summit' : 'fail');
+    if (MU) MU.setScene('home', 'sunny', summit ? 'summit' : 'home');
     state.score = result.score;
     state.finishMinutes = result.minutes;
-    state.failReason = result.outcome === 'summit' ? '' : (result.title || result.failReason || '');
-    // 挑战失败：标记为倒地并同步到房间，其他玩家能在山道旁看到倒下的你
-    state.downed = result.outcome !== 'summit';
+    state.failReason = summit ? '' : (result.title || result.failReason || '');
+    state.downed = !summit;
     N.sync(state, true);
-    if (A) {
-      A.play(result.outcome === 'summit' ? 'summit' : 'fail');
-      var endText = result.voice || (result.title + '。' + result.desc);
-      A.speakAuto(endText);
+
+    var finalize = function () {
+      finishTimer = null;
+      if (W && W.setPodium) W.setPodium(summit, result);
+      R.renderResult(result, rec);
+      if (summit) {
+        var msgs = [];
+        msgs.push('🪙 登顶奖励金币 +1（现有 ' + result.coinsTotal + ' 枚）');
+        if (result.unlockedZodiac) msgs.push('🎉 解锁新生肖：' + result.unlockedZodiac.emoji + ' ' + result.unlockedZodiac.name + '（下一局可选用）');
+        if (result.unlockedProvinces && result.unlockedProvinces.length) {
+          var names = result.unlockedProvinces;
+          msgs.push('🗺 31 省雪山解锁 ' + names.length + ' 个省份（共 ' + result.provinceTotal + ' 省）：' +
+            names.slice(0, 8).join('、') + (names.length > 8 ? ' 等' : ''));
+        }
+        queueToasts(msgs, 2600);
+      }
+      updateBestLine();
+      updateCoinUI();
+      updateResumeUI();
+      if (A) {
+        var endText = result.voice || (result.title + '。' + result.desc);
+        A.speakAuto(endText);
+      }
+    };
+    if (orbitMs > 0) {
+      R.toast('🏔 登顶成功！先环绕山顶 360° 欣赏风光，再进入结算…');
+      finishTimer = setTimeout(finalize, orbitMs + 200);
+    } else {
+      finalize();
     }
-    if (MU) MU.setScene('home', 'sunny', result.outcome === 'summit' ? 'summit' : 'home');
-    updateResumeUI();
-    updateCoinUI();
   }
 
   // ===== 金币免死：本局即将失败时询问是否消耗 1 枚金币免死一次（每局限 1 次） =====
@@ -830,6 +1000,10 @@
   // 下山离开：无二次提示，立即结束本局并返回选山界面
   function descendMountain() {
     cancelPendingPrompt();
+    cancelGmTravel();
+    if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
+    cableRideActive = false;
+    gmTravelActive = false;
     if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
     pendingReviveResult = null;
     pendingCarnivalResult = null;
@@ -862,35 +1036,73 @@
     R.toast('⬅ 已往后退：' + Math.round(before) + '% → ' + Math.round(state.progress) + '%');
   }
   function goBackward() {
-    if (!state || state.ended || !state.gm || R.isModalOpen() || R.isSpotOpen()) return;
+    if (!state || state.ended || !state.gm || R.isModalOpen() || R.isSpotOpen() || cableRideActive || gmTravelActive) return;
     retreatStep(6);
   }
-  // 普通玩家「稳步攀登 / 加快脚步」走完动作并等待 1 秒后的登山提示
-  function showStepPrompt(paceId) {
-    var isRush = paceId === 'rush';
-    var loco = W && W.getLocomotion ? W.getLocomotion() : 'walk';
-    var stepsText = loco === 'hop' ? '蹦 3 步' : '走 5 步';
-    var continueBtn = {
-      label: '✅ 继续向上攀登',
-      hint: '保持「' + (isRush ? '加快脚步' : '稳步攀登') + '」节奏，继续向山顶前进（按 1 或空格）',
-      onClick: function () {
-        closeChoiceOnly();
-        if (state && !state.ended && !state.difficultyChosen && (state.walkSteps || 0) >= 5) maybeScheduleDifficulty(180);
-      }
-    };
-    var cfg = {
-      tag: '🥾 登山提示 · 走完动作后 1 秒',
-      title: (isRush ? '加快脚步' : '稳步攀登') + ' · 接下来？',
-      desc: '角色已' + stepsText + '并稍作停顿，当前进度 ' + Math.round(state.progress) +
-        '%。可以继续向上，或直接下山离开（下山不再弹任何提示）；有时还会随机出现「往后退 20%」的返程选项。',
-      choices: withCommonChoices([continueBtn], { retreat: true })
-    };
-    openChoiceModal(cfg, null, 'step');
+  // ===== 高海拔提示：5000 搭帐篷 / 6000 吸氧 + 找向导 1 金币 / 7000 夏尔巴人 2 金币 / 8000 团队 5 金币 =====
+  function showAltitudePrompt(th) {
+    if (!state || state.ended || !th || R.isModalOpen()) return;
+    var svc = (E.ALT_SERVICES || {})[th.service || th.id];
+    var coins = S.loadCoins ? S.loadCoins() : 0;
+    var choices = [];
+    if (svc) {
+      var can = svc.cost <= 0 || coins >= svc.cost;
+      choices.push({
+        label: (svc.cost > 0 ? ('🪙 ' + svc.cost + ' 金币 · ') : '🆓 ') + svc.name + (svc.cost > 0 && !can ? '（金币不足）' : ''),
+        hint: svc.log + (svc.cost > 0 && !can ? ' · 现有 ' + coins + ' 枚，每登顶一座山 +1 枚' : ''),
+        safeChoice: true,
+        onClick: function () { takeAltitudeService(th.service || th.id); }
+      });
+    }
+    if (S.altitudeAt(state.progress) >= 6000) {
+      choices.push({
+        label: '🫁 停下来吸氧休息（免费）',
+        hint: '含氧量不足海平面一半：吸氧片刻，体力 +10 · 兴致 +3 · 耗时 +6 分钟，可随时重复',
+        onClick: function () { useOxygen(); }
+      });
+    }
+    choices.push({
+      label: '先不用，继续向上',
+      hint: '不购买协作服务，直接关闭这条高海拔提示',
+      onClick: function () { closeChoiceOnly(); }
+    });
+    if (A) A.play('landmark');
+    narrate(th.title + '。' + th.desc);
+    openChoiceModal({
+      tag: '🏔 高海拔提示 · ' + th.alt + ' m',
+      title: th.title,
+      desc: th.desc,
+      readText: th.title + '。' + th.desc,
+      extra: '<p class="diff-note">🏔 登山提示：' + th.hint + '。海拔 5000 m 以上均为终年积雪的雪山；搭帐篷免费，向导 1 金币、夏尔巴人 2 金币、专业团队 5 金币，均会永久提升本局后续的体力 / 水分消耗折扣。</p>',
+      choices: withCommonChoices(choices, { retreat: true })
+    }, th, 'altitude');
+  }
+  function takeAltitudeService(id) {
+    if (!state || state.ended) return;
+    var res = E.altitudeService(state, id);
+    if (!res.ok) { R.toast(res.msg); return; }
+    closeChoiceOnly();
+    if (A) A.play('supply');
+    narrate(res.msg);
+    syncAll();
+    updateCoinUI();
+    R.toast(res.msg);
+    if (res.result) handleResult(res.result);
+  }
+  function useOxygen() {
+    if (!state || state.ended) return;
+    var res = E.oxygenBreak(state);
+    if (!res.ok) { R.toast(res.msg); return; }
+    if (R.isModalOpen()) closeChoiceOnly();
+    setMobileDetail(false);
+    syncAll();
+    R.toast(res.msg);
+    if (res.result) handleResult(res.result);
   }
 
-  // ===== 缆车：普通玩家走到下站附近花 1 金币乘坐；GM 任意进度免费直接上 =====
+  // ===== 缆车：普通玩家走到下站附近花 1 金币乘坐；GM 任意进度免费直接上；乘坐带吊箱滑行动画特效 =====
   function takeCableway() {
-    if (!state || state.ended || R.isModalOpen() || R.isSpotOpen()) return;
+    if (!state || state.ended || R.isModalOpen() || R.isSpotOpen() || cableRideActive || gmTravelActive) return;
     var cw = (D.CABLEWAYS || [])[0];
     if (!cw) { R.toast('本山暂无缆车'); return; }
     var gm = !!state.gm;
@@ -914,28 +1126,63 @@
       R.toast(res.msg);
       return;
     }
-    if (W && W.playLocomotion) W.playLocomotion();
     if (A) A.play('landmark');
-    syncAll();
     updateCoinUI();
-    R.toast(res.msg + (gm ? '' : '（已消耗 1 枚金币，剩余 ' + S.loadCoins() + ' 枚）'));
-    if (res.result) handleResult(res.result);
+    var rideMs = (W && W.playCableRide) ? (W.playCableRide() || 0) : 0;
+    if (W && W.playLocomotion) W.playLocomotion();
+    var finishRide = function () {
+      cableRideActive = false;
+      if (!state || state.ended || document.body.dataset.screen !== 'playing') return;
+      syncAll();
+      updateCoinUI();
+      R.toast(res.msg + (gm ? '' : '（已消耗 1 枚金币，剩余 ' + S.loadCoins() + ' 枚）'));
+      if (res.result) handleResult(res.result);
+    };
+    if (rideMs > 0) {
+      cableRideActive = true;
+      R.toast('🚡 缆车启动！吊箱正沿钢索滑向 ' + cw.toP + '% 上站…');
+      setTimeout(finishRide, rideMs);
+    } else {
+      finishRide();
+    }
   }
 
-  // ===== GM 专属交通工具：火车 / 汽车 / 飞机 / 火箭直接上山顶 =====
+  // ===== GM 专属交通工具：火车 / 汽车 / 飞机 / 火箭，带特效沿山道一步一步冲向山顶 =====
+  var TRAVEL_NAMES = { train: '🚄 火车', car: '🚗 汽车', plane: '✈️ 飞机', rocket: '🚀 火箭' };
+  function cancelGmTravel() {
+    if (gmTravelTimer) { clearTimeout(gmTravelTimer); gmTravelTimer = null; }
+    gmTravelActive = false;
+    if (W && W.setTravel) W.setTravel(null);
+  }
   function gmTravel(kind) {
     if (!state || state.ended) return;
     if (!state.gm) { R.toast('👑 仅 GM 账号可使用直达交通工具'); return; }
-    if (R.isModalOpen() || R.isSpotOpen()) return;
+    if (R.isModalOpen() || R.isSpotOpen() || gmTravelActive || cableRideActive) return;
+    if (state.progress >= 100) return;
     cancelPendingPrompt();
     if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
-    var res = E.travelToSummit(state, kind);
-    if (!res.ok) { R.toast(res.msg); return; }
-    if (W && W.playLocomotion) W.playLocomotion();
-    if (A) A.play('landmark');
-    syncAll();
-    R.toast(res.msg);
-    if (res.result) handleResult(res.result);
+    if (W && W.setShowcase) W.setShowcase(false);
+    gmTravelActive = true;
+    var name = TRAVEL_NAMES[kind] || '交通工具';
+    var durMs = kind === 'rocket' ? 1500 : kind === 'plane' ? 1900 : 2200;
+    // 3D 世界按渲染帧把进度分成小段一步步推进，车辆 / 飞机 / 火箭持续带特效
+    if (W && W.playTravel) W.playTravel(kind, state.progress || 0, durMs);
+    else if (W && W.setTravel) W.setTravel(kind);
+    if (A) { A.unlock(); A.play('landmark'); }
+    R.toast(name + ' 出发！沿着山道一步一步带特效冲向山顶…');
+    var finishTravel = function () {
+      if (!gmTravelActive) return;
+      gmTravelTimer = null;
+      gmTravelActive = false;
+      if (W && W.setTravel) W.setTravel(null);
+      if (!state || state.ended || document.body.dataset.screen !== 'playing') return;
+      var res = E.travelToSummit(state, kind);
+      if (!res.ok) { R.toast(res.msg); return; }
+      syncAll();
+      R.toast(res.msg);
+      if (res.result) handleResult(res.result);
+    };
+    gmTravelTimer = setTimeout(finishTravel, durMs + 120);
   }
 
   function openChoiceModal(cfg, source, mode) {
@@ -1073,6 +1320,7 @@
 
   function doAdvance(paceId) {
     if (!state || state.ended || R.isModalOpen() || R.isSpotOpen() || pendingPromptTimer) return;
+    if (cableRideActive || gmTravelActive || finishTimer) return;
     // 走满 5 步后必须先选定难度：未选定时再按行走键不推进步数，改为尽快弹出难度选择（等走路动作结束）；GM 无需选难度
     if (!state.gm && !state.difficultyChosen && (state.walkSteps || 0) >= 5) {
       maybeScheduleDifficulty(120);
@@ -1133,9 +1381,10 @@
           showFork(res.fork);
         } else if (res.kind === 'event') {
           showEvent(res.event);
-        } else {
-          showStepPrompt(paceId);
+        } else if (res.kind === 'altitude') {
+          showAltitudePrompt(res.altitude);
         }
+        // 稳步攀登 / 加快脚步：走完动作后不再弹「稳定攀登」提示，山道继续向前
       }, animMs);
       return;
     }
@@ -1149,6 +1398,8 @@
       showFork(res.fork);
     } else if (res.kind === 'event') {
       showEvent(res.event);
+    } else if (res.kind === 'altitude') {
+      showAltitudePrompt(res.altitude);
     }
     // 走满 5 步且这一步没有弹出事件：等走路动作播放完，再弹出难度选择
     if (!state.ended && !state.difficultyChosen && (state.walkSteps || 0) >= 5 && res.kind === 'step') {
@@ -1234,6 +1485,7 @@
 
   function dismissModal() {
     if (modalMode === 'difficulty' || modalMode === 'revive') return;
+    if (modalMode === 'altitude') { closeChoiceOnly(); return; }
     if (modalMode === 'help') {
       R.closeModal();
       modalMode = null;
@@ -1264,26 +1516,30 @@
       extra:
         '<ul class="help-list">' +
         '<li><b>目标</b>：在 ' + closeTxt + ' 清场前抵达 100% 的' + (m ? m.landmarks[m.landmarks.length - 1].name : '山顶') + '（海拔 ' + (m ? m.altTop : 575) + ' m），与同行登山者竞速排名。所有山的路线长度与用时均为加长版（×2）。</li>' +
-        '<li><b>新手指导与三档难度</b>：第一次开始游戏会显示新手指导，逐一用箭头说明全部按键；<b>走满 5 步并完成走路动作后</b>才弹出 <b>简单 / 中等 / 地狱</b> 三档难度选择（模拟通过率约 70% / 30% / 5%），也可点顶部难度标签随时切换。离线 12 生肖 NPC 与你<b>同一起跑线</b>，全部从 0% 出发。</li>' +
+        '<li><b>新手指导与三档难度</b>：第一次开始游戏会显示新手指导，逐一用箭头说明全部按键；<b>走满 5 步并完成走路动作后</b>才弹出难度选择（简单约 70% / 中等约 30% / 困难约 5%），也可点顶部难度标签随时切换。海拔 <b>5000 m 以上只有中等 / 困难</b>，<b>6000 m 以上只有困难</b>。离线 12 生肖 NPC 与你<b>同一起跑线</b>，全部从 0% 出发。</li>' +
         '<li><b>自动存档</b>：每一步都会把当前局（进度、难度、离线同伴位置）自动保存到本机；刷新或关闭页面后，首页点「📂 继续上次攀登」即可接着爬；结算后存档自动清除。</li>' +
         '<li><b>正确操作才安全</b>：灾害持续、险陡坡或扭伤时<b>严禁「加快脚步」</b>，否则直接失足失败；灾害弹窗里标有 ⚠ 的错误处置（山脊抗雷、顶风硬闯、冲碎石坡、冒雨赶路）也会立刻判负。</li>' +
         '<li><b>登顶领奖台</b>：成功登顶后角色站上 3D 一二三名领奖台，按用时与总分评出第 1/2/3 名；本机保存最佳分数、最快用时与历史成绩。</li>' +
         '<li><b>著名景点</b>：路线剖面上的每个圆点都是真实景点，按 <b>M</b> 打开景点手册查看介绍并点「🔊 朗读介绍」听讲解。</li>' +
         '<li><b>卡通生肖</b>：12 只 Q 版萌宠各有小幅辅助天赋（已整体削弱），会随你在 3D 山道上攀登，并做出眨眼、惊讶与登顶欢呼表情。离线同行时<b>每局必有一位生肖在半山倒地</b>歇几回合再爬起，<b>终点前还会随机有两位生肖倒地</b>一直躺在路旁；路边也能看到其他累倒的生肖。</li>' +
         '<li><b>原地休整次数</b>：每座山「原地休整」有次数上限（按山道长短设定，小山 1–2 次、大山最多 8 次），次数用尽后按钮禁用；越往后关卡坡度消耗越重，需靠补给站与合理节奏登顶。</li>' +
-        '<li><b>五类灾害</b>：雷电、暴风雪、山体震动、暴雨与<b>暴风</b>会突然袭来并持续数步，消耗加剧，可就近躲进补给站解除；灾害弹窗里标 ⚠ 的错误处置会直接判负。</li>' +
+        '<li><b>六类灾害</b>：雷电、暴风雪、山体震动、暴雨、<b>暴风</b>与<b>雪崩</b>会突然袭来并持续数步，消耗加剧，可就近躲进补给站解除；暴风 / 雪崩等雪地灾害更常出现在雪山，红叶类事件只会在有红叶的山出现。灾害弹窗里标 ⚠ 的错误处置会直接判负。</li>' +
         '<li><b>补给站与关门</b>：路过 🏠 标记的驿站时按 <b>F</b> 进站补给休整、解除灾害并领取物资，但<b>每处补给站首次上门有 50% 概率不开门</b>（铁门上锁、白跑一趟耗时 +3 分钟），只能继续向前到下一处；与队友同站可获结伴减耗。</li>' +
         '<li><b>美食嘉年华</b>：每局有 <b>3% 概率</b> 在山腰出现 🎪 美食嘉年华（路线与提示条会有标记），走到附近按 <b>F</b> 进入即可让体力、水分、兴致全满，解除扭伤与灾害，四种补给各 +1。</li>' +
-        '<li><b>缆车与洗手间</b>：<b>每座名山都设有缆车 / 索道</b>（3D 吊椅 / 吊箱循环运行），但<b>每局只有 20% 概率随机开放</b>：开局未开放时本局暂停运营，不能乘坐（GM 不受限）。索道开放时走到缆车下站附近（约 12%–25% 处），路线面板会出现缆车条，按 <b>C</b> 或点按钮花 <b>1 枚金币</b>即可凌空直达上站；GM 账号任意进度都能免费直接上缆车。每座名山的入口与半山补给点旁都设有生态洗手间，路线详情里可查看。</li>' +
-        '<li><b>金币与免死</b>：<b>每通关（登顶）一次奖励 1 枚金币</b>（本机永久保存）。金币有两种用途：① 本局即将失败时弹出询问，可花 1 枚<b>免死一次</b>（体力 / 水分 / 兴致恢复到 70 并解除灾害与扭伤，每局限 1 次）；② 在缆车下站花 1 枚<b>乘缆车</b>直达上站（每局限 1 次）。</li>' +
-        '<li><b>GM 账号</b>：生肖选择区末尾有「👑 GM 账号」卡片，点击后<b>单独输入密码 888</b> 登录。GM 账号所有参数全满（体力 / 水分 / 兴致 100、补给 99）、无视所有灾害、体力 / 水分 / 时间全部锁定，可以一直前进与加快脚步且<b>前进无提示</b>，可按 <b>←</b> 或点「⬅ 往后倒退」自由后退（无提示），并可免费直接上缆车（离线体验，不参与联机房间）。<b>本轮新增 GM 专属交通工具</b>：操作区「👑 GM 直达山顶」里的 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭，点一下直接登顶结算。</li>' +
-        '<li><b>✨ 本轮新玩法</b>：① 游戏更名为<b>「中国名山登顶记」</b>，新增<b>阳台山</b>，全国 <b>31 省</b>各收录 10 座名山（共 300+ 座），并把<b>三山五岳</b>单独做成专区；② 所有山的<b>长度与用时 ×2</b>；③ 每次推进<b>弹窗概率 50%</b>；④ 索道<b>每局 20% 概率随机开放</b>；⑤ 内置<b>三套配乐</b>，新增「🌿 清新微风」。</li>' +
+        '<li><b>缆车与洗手间</b>：<b>每座名山都设有缆车 / 索道</b>（3D 吊椅 / 吊箱循环运行），但<b>每局只有 20% 概率随机开放</b>：开局未开放时本局暂停运营，不能乘坐（GM 不受限）。索道开放时走到缆车下站附近（约 12%–25% 处），路线面板会出现缆车条，按 <b>C</b> 或点按钮花 <b>1 枚金币</b>即可乘坐：吊箱沿钢索滑向上站并带速度抖动特效，随后角色到达上站；GM 账号任意进度都能免费直接上缆车。每座名山的入口与半山补给点旁都设有生态洗手间，路线详情里可查看。</li>' +
+        '<li><b>高海拔进山费</b>：海拔 5000 m 以上雪山进山需 5 枚金币、6000 m 以上 6 枚、7000 m 以上 7 枚、8000 m 以上 8 枚（GM 免收）；金币不足时会提示先去登顶较低山峰攒金币。每成功登顶一座山奖励 1 枚金币。</li>' +
+        '<li><b>金币与进山费</b>：<b>每成功登顶一座山奖励 1 枚金币</b>（本机永久保存）。金币用途：① 高海拔进山费——海拔 5000 m 以上雪山需 <b>5 枚</b>、6000 m 以上 <b>6 枚</b>、7000 m 以上 <b>7 枚</b>、8000 m 以上 <b>8 枚</b>（GM 免收，金币不足无法进山）；② 本局即将失败时花 1 枚<b>免死一次</b>（状态恢复 70，每局限 1 次）；③ 在缆车下站花 1 枚<b>乘缆车</b>直达上站（每局限 1 次）。</li>' +
+        '<li><b>雪山与高山营地</b>：海拔 5000 m 以上全部为白雪茫茫的雪山（红叶只属于香山等秋色名山，喜马拉雅等雪山没有红叶）；珠峰、乔戈里、贡嘎、梅里、玉龙等真实雪山沿途设有<b>大本营 → 前进营地 → 一号营地 → 二号营地 → 三号营地 → 四号营地 → 突击营地 → 顶峰</b>等真实营地节点。海拔 <b>5000 m</b> 起提示<b>搭帐篷</b>（免费），<b>6000 m</b> 起提示开始吸氧并花 1 金币<b>找向导</b>，<b>7000 m</b> 起花 2 金币<b>找夏尔巴人</b>，<b>8000 m</b> 起花 5 金币<b>雇佣专业登山团队</b>——协作服务会提升后续体力 / 水分消耗折扣；6000 m 以上还可随时按 <b>O</b> 或点「🫁 吸氧休息」回体力。</li>' +
+        '<li><b>生肖解锁与 31 省雪山解锁</b>：开局只有 1 只生肖（山林虎），<b>每成功登顶一座山解锁一只新生肖</b>并弹出提示；全国 31 省雪山初始<b>隐藏</b>——登顶 1 座解锁 10 个省份、2 座解锁 20 个、3 座解锁 30 个、<b>5 座解锁最后的西藏</b>（共 31 省）。登顶成功会记录<b>完成时间与登山者名字</b>到本机最佳成绩与历史记录。</li>' +
+        '<li><b>GM 账号</b>：生肖选择区末尾有「👑 GM 账号」卡片，点击后<b>单独输入密码 888</b> 登录。GM 账号所有参数全满（体力 / 水分 / 兴致 100、补给 99）、无视所有灾害、体力 / 水分 / 时间全部锁定，可以一直前进与加快脚步且<b>前进无提示</b>，可按 <b>←</b> 或点「⬅ 往后倒退」自由后退（无提示），旁边还有独立的「<b>⛰ 离开 · 下山</b>」按钮；免费直接上缆车。<b>GM 专属交通工具</b>：操作区「👑 GM 直达山顶」里的 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 会带着专属特效（车体颠簸、螺旋桨旋转、火箭喷焰、镜头震动）像走步一样<b>一步一步沿山道冲向山顶</b>，抵达后同样有登顶 360° 环绕（离线体验，不参与联机房间）。</li>' +
+        '<li><b>缆车特效与登顶环绕</b>：乘坐缆车时吊箱沿钢索加速滑向上站并带速度抖动特效；成功登顶后镜头会绕山顶与角色 <b>360° 旋转一周</b>，再进入结算界面并站上领奖台。</li>' +
+        '<li><b>✨ 本轮新玩法</b>：① 雪山白雪茫茫、真实高山营地节点、雪崩与暴风；② GM 火车 / 汽车 / 飞机 / 火箭带特效一步步冲到山顶；③ 普通玩家与 GM 都有独立的「下山离开」按钮，稳步攀登不再弹中途提示；④ 三首配乐每局随机播放；⑤ 登顶记录名字与时间；⑥ 生肖与 31 省雪山逐级解锁；⑦ 5000 m 起搭帐篷 / 6000 m 找向导 / 7000 m 夏尔巴人 / 8000 m 专业团队与吸氧；⑧ 5000 m 起收进山费 5 / 6 / 7 / 8 金币，5000 m+ 只有中等 / 困难，6000 m+ 只有困难。</li>' +
         '<li><b>体验风景</b>：按 <b>G</b> 或点 🌄 观景；F 进站补给 · C 乘缆车 · M 景点 · P 声音设置 · V 视角 · H 帮助。</li>' +
-        '<li><b>走 5 步后等 1 秒出提示 · 随机往后退 20% · 下山离开</b>：12 生肖玩家点击「稳步攀登」或「加快脚步」时，人物先播完走路动作（走 5 步 ↔ 蹦 3 步交替），<b>再等待 1 秒</b>才弹出提示。每次提示都会多一个「<b>⛰ 下山离开</b>」选项（直接返回选山界面，<b>下山没有二次提示</b>，不计通关金币）；提示中还<b>随机出现</b>「<b>⬅ 往后退（回退 20%）</b>」，不判失败、不再弹提示。</li>' +
-        '<li><b>配音与配乐</b>：<b>默认不自动朗读介绍</b>；点 🔊 按钮可手动朗读景点／事件／结语，或在上角 🎧 面板切换「自动旁白」。内置三套配乐可三选一：<b>山野五声（默认）</b>、<b>松林奇趣</b>与<b>清新微风</b>，以及风、雨、溪流、鸟鸣、炉火、暴风环境音，可开关与调音量。</li>' +
+        '<li><b>下山离开 · 走 5 步不再弹稳定攀登提示</b>：普通生肖玩家点击「稳步攀登」或「加快脚步」时人物会一步一步前进（走 5 步 ↔ 蹦 3 步），<b>稳步攀登不再弹出中途提示</b>；想放弃登山时点操作区独立的「<b>⛰ 下山离开</b>」按钮即可（无二次提示，不计通关金币）。事件 / 灾害 / 分岔弹窗里仍保留「下山离开」选项并随机出现「⬅ 往后退（回退 20%）」。</li>' +
+        '<li><b>配音与配乐</b>：<b>默认不自动朗读介绍</b>；点 🔊 按钮可手动朗读景点／事件／结语，或在上角 🎧 面板切换「自动旁白」。内置三首配乐<b>每局开始随机播放一首</b>：山野五声、松林奇趣、清新微风，也可在声音面板手动切换，以及风、雨、溪流、鸟鸣、炉火、暴风环境音，可开关与调音量。</li>' +
         '<li><b>观景与歇脚</b>：按 <b>G</b> 或点 🌄 进入实景观景；「原地休整」「进站补给」会自动切到石阶歇脚／木屋炉火的近景镜头，天光随时间推移变化。</li>' +
         '<li><b>联机与离线同行</b>：启动 <code>node server.js</code> 后同一房间最多 100 人在线同屏（3D 同屏渲染离你最近的 24 位）；挑战失败的玩家会<b>倒在路旁</b>被同房间的人看到并弹出提示。离线或直接打开页面则由 12 生肖同行（11 位 AI 伙伴）。</li>' +
-        '<li><b>操作</b>：空格稳步前进 · ↑ 加快脚步 · ↓ 慢行 · R 休整 · F 进站 / 进入嘉年华 · C 乘缆车 · ←（GM 往后倒退）· 1–4 补给 / 弹窗选项 · M 景点 · G 观景 · P 声音设置 · V 视角 · H 帮助 · 顶部难度标签可切换简单 / 中等 / 地狱。</li>' +
+        '<li><b>操作</b>：空格稳步前进 · ↑ 加快脚步 · ↓ 慢行 · R 休整 · F 进站 / 进入嘉年华 · C 乘缆车 · O 吸氧休息（6000 m+）· ←（GM 往后倒退）· 1–4 补给 / 弹窗选项 · M 景点 · G 观景 · P 声音设置 · V 视角 · H 帮助 · 顶部难度标签可切换可选难度 · 行动卡下方「⛰ 下山离开」按钮随时退出。</li>' +
         '</ul>',
       choices: [],
       footLabel: '知道了'
@@ -1501,6 +1757,7 @@
       if ($('statSpots')) $('statSpots').textContent = nSpots;
       if ($('statStations')) $('statStations').textContent = nStations;
     }
+    randomizeMusic();
     bindSoundPanel();
 
     if (!W || !W.init($('world'))) {
@@ -1573,6 +1830,9 @@
       }
     }
     if ($('backBtn')) $('backBtn').addEventListener('click', goBackward);
+    if ($('gmDescendBtn')) $('gmDescendBtn').addEventListener('click', descendMountain);
+    if ($('descendBtn')) $('descendBtn').addEventListener('click', descendMountain);
+    if ($('oxygenBtn')) $('oxygenBtn').addEventListener('click', useOxygen);
     if ($('gmLoginBtn')) $('gmLoginBtn').addEventListener('click', submitGmLogin);
     if ($('gmCancelBtn')) $('gmCancelBtn').addEventListener('click', closeGmLogin);
     $('backHomeBtn').addEventListener('click', showHome);
@@ -1690,6 +1950,7 @@
       else if (key === 'v' || key === 'V') { ev.preventDefault(); $('viewBtn').click(); }
       else if (key === 'g' || key === 'G') { ev.preventDefault(); $('sceneryBtn').click(); }
       else if (key === 'c' || key === 'C') { ev.preventDefault(); takeCableway(); }
+      else if (key === 'o' || key === 'O') { ev.preventDefault(); useOxygen(); }
       else if ((key === 'ArrowLeft' || key === 'b' || key === 'B') && state.gm) { ev.preventDefault(); goBackward(); }
       else if (key === '1') useSupply('water');
       else if (key === '2') useSupply('snack');
@@ -1729,7 +1990,14 @@
     useCoinRevive: useCoinRevive,
     submitGmLogin: submitGmLogin,
     openGmLogin: openGmLogin,
+    useOxygen: useOxygen,
+    showAltitudePrompt: showAltitudePrompt,
+    takeAltitudeService: takeAltitudeService,
+    randomizeMusic: randomizeMusic,
     isTutorialActive: function () { return tutorialActive; },
+    isCableRideActive: function () { return cableRideActive; },
+    isGmTravelActive: function () { return gmTravelActive; },
+    isFinishing: function () { return !!finishTimer; },
     getState: function () { return state; }
   };
 

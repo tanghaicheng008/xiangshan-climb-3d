@@ -117,8 +117,14 @@
   }
 
   function pickDisaster(state) {
+    var mountain = D.current ? D.current() : null;
+    var snowMtn = D.isSnowMountain ? D.isSnowMountain(mountain) : false;
     var candidates = (D.DISASTERS || []).filter(function (d) {
-      return state.progress >= (d.minProgress || 0) && d.id !== (state.lastDisasterId || '');
+      if (state.progress < (d.minProgress || 0)) return false;
+      if (d.id === (state.lastDisasterId || '')) return false;
+      // 暴风雪 / 雪崩只出现在雪山（终年积雪或 3500 m 以上）；普通山不会下雪崩
+      if (d.snowOnly && !snowMtn) return false;
+      return true;
     });
     if (!candidates.length) return null;
     var total = candidates.reduce(function (sum, d) { return sum + d.weight; }, 0);
@@ -128,6 +134,91 @@
       if (r <= 0) return candidates[i];
     }
     return candidates[candidates.length - 1];
+  }
+
+  // ===== 高海拔提示与协作服务（5000 搭帐篷 / 6000 吸氧+向导 1 金币 / 7000 夏尔巴人 2 金币 / 8000 团队 5 金币） =====
+  var ALT_THRESHOLDS = [
+    { id: 'tent', alt: 5000, service: 'tent', cost: 0,
+      title: '海拔 5000 米 · 该搭帐篷了',
+      desc: '已经进入终年积雪的雪线以上，空气稀薄、风雪随时可能袭来。登山队通常会在营地搭起高山帐篷：扎营休整、挡风保暖、适应海拔，再继续向上。',
+      hint: '识别 5000 m 雪线 · 建议搭帐篷休整' },
+    { id: 'guide', alt: 6000, service: 'guide', cost: 1,
+      title: '海拔 6000 米 · 开始考虑吸氧，找向导带路',
+      desc: '超过 6000 米后含氧量只有海平面的一半左右，开始需要考虑吸氧，也建议花 1 枚金币请一位熟悉冰川裂缝的当地向导带路。',
+      hint: '6000 m 以上开始考虑吸氧 · 向导 1 金币' },
+    { id: 'sherpa', alt: 7000, service: 'sherpa', cost: 2,
+      title: '海拔 7000 米 · 找夏尔巴人协作',
+      desc: '7000 米以上进入死亡地带，缺氧与暴风雪叠加。建议花 2 枚金币请夏尔巴人背运补给、架设路绳，同时注意吸氧。',
+      hint: '7000 m 以上找夏尔巴人 2 金币' },
+    { id: 'team', alt: 8000, service: 'team', cost: 5,
+      title: '海拔 8000 米 · 雇佣专业登山团队',
+      desc: '8000 米以上是 8000 米级极高山的冲顶区域，建议花 5 枚金币雇佣专业登山团队：向导、夏尔巴、氧气与路线绳全套配齐。',
+      hint: '8000 m 以上雇佣团队 5 金币' }
+  ];
+  var ALT_SERVICES = {
+    tent: { id: 'tent', name: '高山帐篷', cost: 0, effects: { stamina: 18, morale: 12, minutes: 15 }, supply: { tea: 1 },
+      log: '⛺ 在雪线以上搭起高山帐篷，挡风保暖、适应海拔：体力 +18、兴致 +12，之后体力消耗 -5%。' },
+    guide: { id: 'guide', name: '当地向导', cost: 1, effects: { stamina: 8, morale: 6, minutes: 10 },
+      log: '🧭 请当地向导带路并开始吸氧：体力 +8、兴致 +6，之后体力 / 水分消耗 -8%。' },
+    sherpa: { id: 'sherpa', name: '夏尔巴人', cost: 2, effects: { stamina: 10, water: 10, morale: 6, minutes: 8 }, supply: { snack: 1, water: 1 },
+      log: '🏔 夏尔巴人背运补给并架好路绳：体力 +10、水分 +10，补给 +1，之后体力 / 水分消耗 -15%。' },
+    team: { id: 'team', name: '专业登山团队', cost: 5, effects: { stamina: 14, water: 10, morale: 10, minutes: 8 }, supply: { tea: 1, bandage: 1, snack: 1 },
+      log: '👨‍👩‍👧 雇佣专业登山团队：氧气、向导、夏尔巴与路绳全员就位，体力 +14、水分 +10、补给 +1，之后体力 / 水分消耗 -20%。' }
+  };
+  function altitudePromptFor(state) {
+    if (!state || state.ended || state.gm) return null;
+    var m = D.current ? D.current() : null;
+    if (!m || (m.altTop || 0) < 5000) return null;
+    var alt = S.altitudeAt(state.progress);
+    state.altPrompted = state.altPrompted || {};
+    for (var i = 0; i < ALT_THRESHOLDS.length; i++) {
+      var th = ALT_THRESHOLDS[i];
+      if (alt >= th.alt && !state.altPrompted[th.id]) {
+        state.altPrompted[th.id] = true;
+        return th;
+      }
+    }
+    return null;
+  }
+  function altitudeService(state, id) {
+    if (!state || state.ended) return { ok: false, msg: '本局已结束' };
+    if (state.gm) return { ok: false, msg: '👑 GM 无需协作服务' };
+    var def = ALT_SERVICES[id];
+    if (!def) return { ok: false, msg: '未知协作服务' };
+    state.services = state.services || { tent: false, guide: false, sherpa: false, team: false };
+    if (state.services[id]) return { ok: false, msg: '已经安排过「' + def.name + '」了' };
+    if (def.cost > 0) {
+      var c = S.loadCoins ? S.loadCoins() : 0;
+      if (c < def.cost) return { ok: false, msg: '🪙 金币不足：「' + def.name + '」需要 ' + def.cost + ' 枚金币（现有 ' + c + ' 枚，每登顶一座山 +1 枚）' };
+      if (S.spendCoins && !S.spendCoins(def.cost)) return { ok: false, msg: '🪙 金币不足' };
+    }
+    state.services[id] = true;
+    applyEffects(state, def.effects);
+    if (def.supply) {
+      Object.keys(def.supply).forEach(function (sid) {
+        if (state.supplies[sid] !== undefined) state.supplies[sid] += def.supply[sid];
+      });
+    }
+    S.addLog(state, def.log + (def.cost ? '（消耗 ' + def.cost + ' 枚金币）' : ''), 'good');
+    var outcome = checkEnd(state);
+    return {
+      ok: true,
+      service: id,
+      msg: def.log + (def.cost ? '（消耗 ' + def.cost + ' 枚金币，剩余 ' + (S.loadCoins ? S.loadCoins() : 0) + ' 枚）' : ''),
+      result: outcome ? settle(state, outcome) : null
+    };
+  }
+  // 吸氧休息：不高海拔服务也能随时吸氧缓一口气（不消耗金币）
+  function oxygenBreak(state) {
+    if (!state || state.ended) return { ok: false, msg: '本局已结束' };
+    if (state.gm) return { ok: true, msg: 'GM 无需吸氧' };
+    var alt = S.altitudeAt(state.progress);
+    if (alt < 6000) return { ok: false, msg: '海拔 6000 米以上才需要吸氧' };
+    state.oxygenBreaks = (state.oxygenBreaks || 0) + 1;
+    applyEffects(state, { stamina: 10, morale: 3, minutes: 6 });
+    S.addLog(state, '🫁 停下来吸氧休息：体力 +10、兴致 +3，耗时 +6 分钟。', 'good');
+    var outcome = checkEnd(state);
+    return { ok: true, msg: '🫁 吸氧休息片刻：体力 +10、兴致 +3（耗时 +6 分钟）', result: outcome ? settle(state, outcome) : null };
   }
 
   // 联机房间统一灾害应用到本地状态
@@ -200,10 +291,13 @@
         '（本山原地休整 ' + state.restUsed + '/' + restLimit + ' 次）。', 'good');
     } else {
       // 长度 ×2：每步进度减半、单步体力 / 水分消耗同比例减半（总预算不变）；时间消耗不变 → 全程时间翻倍，时限同步 ×2
+      var svc = state.services || {};
+      var svcStamina = (svc.tent ? 0.95 : 1) * (svc.guide ? 0.92 : 1) * (svc.sherpa ? 0.85 : 1) * (svc.team ? 0.80 : 1);
+      var svcWater = (svc.guide ? 0.92 : 1) * (svc.sherpa ? 0.85 : 1) * (svc.team ? 0.80 : 1);
       var staminaCost = (5.6 + seg.to.grade * 3.1) * altitudeFactor * pace.staminaMul * w.stamina *
-        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1) * levelMul / lengthMul;
+        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1) * levelMul / lengthMul * svcStamina;
       var waterCost = (3.4 + seg.to.grade * 1.05) * pace.waterMul * w.water * (b.waterMul || 1) *
-        groupMul * (df.waterMul || 1) * levelMul / lengthMul;
+        groupMul * (df.waterMul || 1) * levelMul / lengthMul * svcWater;
       var timeCost = (10 + seg.to.grade * 3.2) * pace.timeMul * w.time * kit.timeMul *
         (b.timeMul || 1) * (df.timeMul || 1) * levelMul;
 
@@ -297,6 +391,9 @@
     }
 
     if (paceId !== 'rest') {
+      // 高海拔节点提示（5000 搭帐篷 / 6000 吸氧找向导 / 7000 夏尔巴人 / 8000 团队），优先于其他随机事件
+      var altTh = altitudePromptFor(state);
+      if (altTh) return done({ kind: 'altitude', altitude: altTh });
       var crossedFork = null;
       Object.keys(D.FORKS).forEach(function (key) {
         var nodeP = Number(key);
@@ -572,6 +669,7 @@
       rockfall: '余震落石，被迫撤离',
       flash_flood: '暴雨山洪，紧急撤退',
       gale_blown: '暴风卷落山道，紧急下撤',
+      avalanche_buried: '雪崩掩埋，紧急下撤',
       slip_fall: '陡坡失足，滑坠受伤',
       disaster_rush: '灾害中冒进，失控下撤'
     };
@@ -588,6 +686,7 @@
       rockfall: '山体震动时碎石坡与崖壁下最危险，应迅速撤到开阔石台或进补给站暂避。',
       flash_flood: '暴雨时排水沟与低洼谷地易暴发山洪，应穿好雨衣扶栏慢行或就近进补给站避雨。',
       gale_blown: '暴风天气切忌迎风硬冲或直立快走，应压低重心抓住护栏背风慢行，或就近进补给站躲避。',
+      avalanche_buried: '雪崩来临时切忌沿雪坡继续硬闯，应立即向侧方横切躲到岩石后，或冲进就近的营地补给站避险。',
       slip_fall: '陡坡、灾害持续或扭伤时严禁加快脚步，请改用慢行 / 稳步，先用补给处理伤势或进站休整。',
       disaster_rush: '灾害持续期间强行加速极易滑坠，须先避险、休整或进补给站解除灾害再继续攀登。'
     };
@@ -644,6 +743,11 @@
     checkEnd: checkEnd,
     setSharedDisaster: setSharedDisaster,
     settle: settle,
-    rollWeather: rollWeather
+    rollWeather: rollWeather,
+    altitudePromptFor: altitudePromptFor,
+    altitudeService: altitudeService,
+    oxygenBreak: oxygenBreak,
+    ALT_THRESHOLDS: ALT_THRESHOLDS,
+    ALT_SERVICES: ALT_SERVICES
   };
 })(window);

@@ -11,25 +11,302 @@
   function round1(v) { return Math.round(v * 10) / 10; }
   function summitNameOf(name) { return /[山峰顶岭尖]$/.test(name) ? name : name + '主峰'; }
 
+  // 地形主题：snow = 5000 米以上终年积雪雪山（白雪茫茫）；alpine = 高山草甸/雪线；forest/imperial = 普通林区（绿色系，无红叶）；
+  // 只有 autumn 主题的山才有红叶（对应现实中以红叶闻名的山，如北京香山）。
   var TERRAINS = {
-    alpine: { relief: 132, ridgeAmp: 16, rugged: 1.45, trees: 180, pine: 0.72, snow: 0.52, grass: 0.62, water: true, wall: false,
-      low: 0x456345, mid: 0x7f8c56, high: 0xb8b9a2, rock: 0x8a8c84, skyTop: 0x2f6ea8, skyHorizon: 0xe4e8e5, theme: 'alpine' },
+    snow: { relief: 152, ridgeAmp: 19, rugged: 1.74, trees: 46, pine: 0.82, snow: 0.9, grass: 0.08, water: false, wall: false,
+      low: 0x93a7b8, mid: 0xc7d5e2, high: 0xf2f6fb, rock: 0x9aa4ae, skyTop: 0x235a9c, skyHorizon: 0xdfe9f3, theme: 'alpine' },
+    alpine: { relief: 134, ridgeAmp: 16, rugged: 1.48, trees: 176, pine: 0.74, snow: 0.46, grass: 0.58, water: true, wall: false,
+      low: 0x456345, mid: 0x7f8c56, high: 0xc4c8b8, rock: 0x8a8c84, skyTop: 0x2f6ea8, skyHorizon: 0xe4e8e5, theme: 'alpine' },
     forest: { relief: 112, ridgeAmp: 14, rugged: 1.18, trees: 320, pine: 0.55, snow: 0, grass: 0.35, water: true, wall: false,
-      low: 0x35603c, mid: 0x4f7a3c, high: 0x6f7f4a, rock: 0x76796f, skyTop: 0x5286b8, skyHorizon: 0xdfe8dc, theme: 'autumn' },
+      low: 0x35603c, mid: 0x4f7a3c, high: 0x6f7f4a, rock: 0x76796f, skyTop: 0x5286b8, skyHorizon: 0xdfe8dc, theme: 'forest' },
     autumn: { relief: 98, ridgeAmp: 13, rugged: 1.0, trees: 340, pine: 0.42, snow: 0, grass: 0.08, water: false, wall: false,
       low: 0x3e5e43, mid: 0xb98a3b, high: 0xb44a2c, rock: 0x76786f, skyTop: 0x5d8fb5, skyHorizon: 0xe9dcc6, theme: 'autumn' },
     imperial: { relief: 84, ridgeAmp: 10, rugged: 0.85, trees: 300, pine: 0.5, snow: 0, grass: 0.16, water: false, wall: false,
-      low: 0x3e6244, mid: 0x8c7a3e, high: 0x9a4a2c, rock: 0x7c7d72, skyTop: 0x5f8fbf, skyHorizon: 0xefe3cd, theme: 'imperial' }
+      low: 0x3e6244, mid: 0x7f8a3e, high: 0x8f7a3c, rock: 0x7c7d72, skyTop: 0x5f8fbf, skyHorizon: 0xefe3cd, theme: 'imperial' }
   };
-  function terrainOf(kind, seed) {
-    var base = TERRAINS[kind] || TERRAINS.autumn;
+  function terrainOf(kind, seed, alt) {
+    var base = TERRAINS[kind] || TERRAINS.forest;
     var t = {};
     Object.keys(base).forEach(function (k) { t[k] = base[k]; });
     // 每座山做小幅随机化，避免千山一面
     t.relief = base.relief + (seed % 5) * 4;
     t.ridgeAmp = base.ridgeAmp + (seed % 3);
-    t.trees = base.trees + (seed % 4) * 15;
+    t.trees = base.trees + (seed % 4) * (kind === 'snow' ? 4 : 15);
+    t.theme = base.theme;
+    if (alt !== undefined) {
+      if (kind === 'snow') {
+        // 5000 米以上：白雪茫茫（越高雪线越低、树越少）
+        t.snow = alt >= 6000 ? 0.94 : alt >= 5000 ? 0.9 : 0.8;
+        t.trees = alt >= 7000 ? 14 : (alt >= 6000 ? 24 : 46 + (seed % 3) * 6);
+        t.grass = alt >= 6000 ? 0.03 : 0.08;
+      } else if (kind === 'alpine') {
+        if (alt >= 4000) { t.snow = 0.78; t.trees = 70 + (seed % 3) * 6; t.grass = 0.12; }
+        else if (alt >= 3000) { t.snow = 0.56; t.trees = 128 + (seed % 4) * 8; }
+        else if (alt >= 2200) { t.snow = 0.44; }
+        else { t.snow = 0.3; }
+      }
+    }
     return t;
+  }
+
+  // ===================== 现实中名山的中途营地节点 =====================
+  // 依据现实中著名雪山的经典攀登路线（大本营 → 前进/过渡营地 → 一号/二号/三号营地 → 突击营地 → 顶峰）整理。
+  // names: 8 个路线节点（对应进度 0/14/28/44/58/72/86/100）；alts: 对应节点海拔（米，公开资料近似值）。
+  var CAMPS = {
+    '珠穆朗玛峰': {
+      names: ['珠峰大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '珠穆朗玛峰'],
+      alts: [5150, 6400, 7000, 7500, 7900, 8300, 8680, 8848.86]
+    },
+    '洛子峰': {
+      names: ['洛子峰大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '洛子峰'],
+      alts: [5150, 6000, 6550, 7050, 7450, 7850, 8250, 8516]
+    },
+    '马卡鲁峰': {
+      names: ['马卡鲁大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '马卡鲁峰'],
+      alts: [4900, 5700, 6250, 6800, 7300, 7750, 8150, 8463]
+    },
+    '卓奥友峰': {
+      names: ['卓奥友大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '卓奥友峰'],
+      alts: [5200, 6000, 6500, 7000, 7400, 7700, 8000, 8201]
+    },
+    '希夏邦马峰': {
+      names: ['希夏邦马大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '希夏邦马峰'],
+      alts: [5000, 5600, 6050, 6500, 7000, 7400, 7800, 8027]
+    },
+    '南迦巴瓦峰': {
+      names: ['南迦巴瓦大本营', '原始森林营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '南迦巴瓦峰'],
+      alts: [2900, 3800, 4700, 5600, 6400, 7000, 7400, 7782]
+    },
+    '卓木拉日峰': {
+      names: ['卓木拉日大本营', '牧场过渡营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '卓木拉日峰'],
+      alts: [3800, 4700, 5500, 6200, 6700, 7000, 7200, 7350]
+    },
+    '念青唐古拉峰': {
+      names: ['念青唐古拉大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '念青唐古拉峰'],
+      alts: [4000, 4800, 5500, 6100, 6600, 6900, 7050, 7162]
+    },
+    '加拉白垒峰': {
+      names: ['加拉白垒大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '加拉白垒峰'],
+      alts: [3800, 4700, 5400, 6100, 6700, 7000, 7200, 7294]
+    },
+    '冈仁波齐峰': {
+      names: ['塔尔钦大本营', '止热寺营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '冈仁波齐峰'],
+      alts: [4600, 5100, 5400, 5700, 6000, 6300, 6500, 6638]
+    },
+    '乔戈里峰': {
+      names: ['乔戈里大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '乔戈里峰'],
+      alts: [3900, 5000, 5900, 6700, 7300, 7900, 8300, 8611]
+    },
+    '加舒尔布鲁木Ⅰ峰': {
+      names: ['加舒尔布鲁木大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '加舒尔布鲁木Ⅰ峰'],
+      alts: [4500, 5300, 5900, 6500, 7100, 7600, 8000, 8080]
+    },
+    '布洛阿特峰': {
+      names: ['布洛阿特大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '布洛阿特峰'],
+      alts: [4800, 5500, 6100, 6700, 7200, 7700, 8000, 8051]
+    },
+    '加舒尔布鲁木Ⅱ峰': {
+      names: ['加舒尔布鲁木大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '加舒尔布鲁木Ⅱ峰'],
+      alts: [4500, 5300, 5900, 6500, 7100, 7500, 7900, 8028]
+    },
+    '公格尔峰': {
+      names: ['公格尔大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '公格尔峰'],
+      alts: [3500, 4500, 5300, 6000, 6600, 7100, 7400, 7649]
+    },
+    '慕士塔格峰': {
+      names: ['慕士塔格大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', '慕士塔格峰'],
+      alts: [3600, 4400, 5200, 6000, 6700, 7100, 7400, 7546]
+    },
+    '托木尔峰': {
+      names: ['托木尔大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '托木尔峰'],
+      alts: [3200, 4300, 5300, 6100, 6800, 7200, 7350, 7443]
+    },
+    '汗腾格里峰': {
+      names: ['汗腾格里大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '汗腾格里峰'],
+      alts: [3000, 4100, 5100, 5900, 6500, 6800, 6930, 6995]
+    },
+    '博格达峰': {
+      names: ['博格达大本营', '天池过渡营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '博格达峰'],
+      alts: [1900, 3200, 4000, 4600, 5000, 5250, 5380, 5445]
+    },
+    '贡嘎山': {
+      names: ['贡嘎山脚营地', '海螺沟营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '贡嘎山'],
+      alts: [1600, 2850, 3600, 4300, 5100, 5900, 6800, 7508.9]
+    },
+    '四姑娘山': {
+      names: ['四姑娘山镇', '长坪沟营地', '一号营地', '二号营地', '三号营地', '垭口营地', '冲顶突击营地', '四姑娘山'],
+      alts: [3200, 3600, 4200, 4800, 5300, 5700, 6000, 6250]
+    },
+    '格聂神山': {
+      names: ['格聂大本营', '冷古寺营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '格聂神山'],
+      alts: [3500, 4100, 4700, 5200, 5600, 5900, 6100, 6204]
+    },
+    '雀儿山': {
+      names: ['新路海大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '雀儿山'],
+      alts: [3400, 4100, 4700, 5200, 5600, 5900, 6100, 6168]
+    },
+    '仙乃日': {
+      names: ['亚丁村营地', '冲古寺营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '仙乃日'],
+      alts: [2900, 3900, 4600, 5200, 5600, 5800, 5950, 6032]
+    },
+    '央迈勇': {
+      names: ['亚丁村营地', '洛绒牛场营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '央迈勇'],
+      alts: [2900, 4100, 4700, 5200, 5600, 5800, 5900, 5958]
+    },
+    '夏诺多吉': {
+      names: ['亚丁村营地', '洛绒牛场营地', '一号营地', '二号营地', '三号营地', '冰川营地', '冲顶突击营地', '夏诺多吉'],
+      alts: [2900, 4100, 4700, 5200, 5600, 5800, 5900, 5958]
+    },
+    '梅里雪山': {
+      names: ['梅里雪山飞来寺', '明永冰川营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '梅里雪山'],
+      alts: [2600, 3200, 4200, 5000, 5800, 6300, 6600, 6740]
+    },
+    '玉龙雪山': {
+      names: ['玉龙雪山甘海子', '甘海子营地', '白水河营地', '云杉坪营地', '牦牛坪营地', '冰川公园营地', '一号营地', '玉龙雪山'],
+      alts: [2400, 2800, 3200, 3600, 4000, 4500, 5000, 5590.2]
+    },
+    '哈巴雪山': {
+      names: ['哈巴村大本营', '大本营', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '哈巴雪山'],
+      alts: [2600, 4100, 4600, 4900, 5100, 5300, 5350, 5396]
+    },
+    '白马雪山': {
+      names: ['白马雪山垭口营地', '一号营地', '二号营地', '三号营地', '四号营地', '冰川营地', '冲顶突击营地', '白马雪山'],
+      alts: [3000, 3800, 4300, 4800, 5100, 5300, 5400, 5429]
+    },
+    '格宗雪山': {
+      names: ['巴拉格宗大本营', '一号营地', '二号营地', '三号营地', '四号营地', '冰川营地', '冲顶突击营地', '格宗雪山'],
+      alts: [2800, 3600, 4200, 4700, 5100, 5300, 5450, 5545]
+    },
+    '西岭雪山': {
+      names: ['西岭雪山大飞水', '日月坪营地', '一号营地', '二号营地', '三号营地', '滑雪场营地', '冲顶突击营地', '西岭雪山'],
+      alts: [1200, 2200, 3200, 3900, 4500, 4900, 5200, 5364]
+    },
+    '阿尼玛卿': {
+      names: ['阿尼玛卿大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '阿尼玛卿'],
+      alts: [4000, 4600, 5100, 5500, 5800, 6000, 6150, 6282]
+    },
+    '玉珠峰': {
+      names: ['玉珠峰大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '玉珠峰'],
+      alts: [4200, 4800, 5200, 5600, 5800, 6000, 6100, 6178]
+    },
+    '玉虚峰': {
+      names: ['玉虚峰大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '玉虚峰'],
+      alts: [4300, 4800, 5200, 5500, 5700, 5850, 5920, 5980]
+    },
+    '布喀达坂峰': {
+      names: ['布喀达坂大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '布喀达坂峰'],
+      alts: [4200, 4900, 5500, 6000, 6300, 6550, 6750, 6860]
+    },
+    '格拉丹东': {
+      names: ['格拉丹东大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '格拉丹东'],
+      alts: [3800, 4600, 5200, 5700, 6100, 6350, 6500, 6621]
+    },
+    '巴颜喀拉山': {
+      names: ['巴颜喀拉大本营', '前进营地', '一号营地', '二号营地', '三号营地', '垭口营地', '冲顶突击营地', '巴颜喀拉山'],
+      alts: [4300, 4600, 4900, 5100, 5250, 5320, 5350, 5369]
+    },
+    '岗什卡雪峰': {
+      names: ['岗什卡大本营', '七彩冰瀑营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '岗什卡雪峰'],
+      alts: [3700, 4300, 4700, 5000, 5150, 5220, 5245, 5254.5]
+    },
+    '团结峰': {
+      names: ['团结峰大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '团结峰'],
+      alts: [4000, 4600, 5100, 5500, 5700, 5780, 5800, 5808]
+    },
+    '祁连山': {
+      names: ['祁连山大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '祁连山'],
+      alts: [3400, 4200, 4800, 5200, 5400, 5480, 5520, 5547]
+    },
+    '阿尔金山': {
+      names: ['阿尔金山大本营', '前进营地', '一号营地', '二号营地', '三号营地', '冰川营地', '突击营地', '阿尔金山'],
+      alts: [3600, 4400, 5000, 5400, 5650, 5740, 5770, 5798]
+    },
+    '天宝雪山': {
+      names: ['天宝雪山垭口', '一号营地', '二号营地', '三号营地', '四号营地', '高山草甸营地', '冲顶突击营地', '天宝雪山'],
+      alts: [3200, 3700, 4100, 4400, 4600, 4700, 4730, 4750]
+    },
+    '石卡雪山': {
+      names: ['石卡雪山大本营', '一号营地', '二号营地', '三号营地', '四号营地', '高山草甸营地', '冲顶营地', '石卡雪山'],
+      alts: [3300, 3600, 3900, 4100, 4300, 4400, 4430, 4449.5]
+    },
+    '轿子雪山': {
+      names: ['轿子雪山山门', '一号营地', '二号营地', '三号营地', '四号营地', '高山草甸营地', '冲顶营地', '轿子雪山'],
+      alts: [2600, 3100, 3500, 3800, 4050, 4250, 4320, 4344.1]
+    },
+    '大理苍山': {
+      names: ['大理苍山山门', '一号营地', '二号营地', '三号营地', '四号营地', '洗马潭营地', '冲顶营地', '大理苍山'],
+      alts: [2100, 2700, 3200, 3600, 3900, 4050, 4100, 4122]
+    },
+    '阿咪东索': {
+      names: ['阿咪东索大本营', '一号营地', '二号营地', '三号营地', '四号营地', '高山草甸营地', '冲顶营地', '阿咪东索'],
+      alts: [3400, 3800, 4100, 4300, 4500, 4620, 4650, 4667]
+    },
+    '阿米夏琼山': {
+      names: ['阿米夏琼山大本营', '一号营地', '二号营地', '三号营地', '四号营地', '高山草甸营地', '冲顶营地', '阿米夏琼山'],
+      alts: [3500, 3900, 4200, 4400, 4600, 4720, 4750, 4767]
+    },
+    '年钦夏格日山': {
+      names: ['年钦夏格日山大本营', '一号营地', '二号营地', '三号营地', '四号营地', '高山草甸营地', '冲顶营地', '年钦夏格日山'],
+      alts: [3300, 3600, 3850, 4050, 4250, 4340, 4372, 4385]
+    },
+    '友谊峰': {
+      names: ['友谊峰大本营', '一号营地', '二号营地', '三号营地', '四号营地', '冰川营地', '冲顶营地', '友谊峰'],
+      alts: [2400, 3000, 3400, 3800, 4100, 4300, 4350, 4373]
+    }
+  };
+  var CAMP_ICONS = ['🏕️', '⛺', '⛺', '⛺', '⛺', '⛺', '⛺', '🏔️'];
+  var CAMP_TYPES = ['gate', 'hall', 'pavilion', 'pavilion', 'pavilion', 'cave', 'villa', 'summit'];
+  var CAMP_GRADES = [1, 2, 2, 3, 3, 4, 4, 5];
+  var CAMP_SCENES = [
+    '登山大本营：帐篷、经幡与装备堆满营地',
+    '前进营地：碎石坡与冰川末端在此交接',
+    '一号营地：雪线之上的第一处扎营点',
+    '二号营地：风雪间隙里的一排高山帐',
+    '三号营地：空气稀薄，每一步都要调整呼吸',
+    '四号营地：冰川裂缝与雪坡层层铺展',
+    '突击营地：冲顶前最后的宿营与休整点',
+    '雪峰之巅：终年积雪的峰顶与茫茫云海'
+  ];
+  // 生成某座高山（≥4000 m）的营地节点；有真实营地资料的用 CAMPS，其余用通用营地模板
+  function campPlanFor(name, altTop, summitName) {
+    var def = CAMPS[name];
+    if (def) return { names: def.names.slice(), alts: def.alts.slice() };
+    var alts = [], names = ['大本营', '前进营地', '一号营地', '二号营地', '三号营地', '四号营地', '突击营地', summitName || summitNameOf(name)];
+    var base = Math.round(altTop * 0.42);
+    for (var i = 0; i < 8; i++) alts.push(Math.round(base + (altTop - base) * (i / 7)));
+    return { names: names, alts: alts };
+  }
+  function buildCampLandmarks(name, province, altTop) {
+    var summitName = summitNameOf(name);
+    var plan = campPlanFor(name, altTop, summitName);
+    var ps = [0, 14, 28, 44, 58, 72, 86, 100];
+    return plan.names.map(function (nm, i) {
+      var alt = Math.round(plan.alts[i]);
+      var full;
+      if (i === 7) full = nm || summitName;
+      else if (i === 0) full = nm === '大本营' ? (name + '大本营') : nm;
+      else full = nm.indexOf(name) >= 0 ? nm : (name + '·' + nm);
+      var scene = CAMP_SCENES[i] + '（' + province + ' · 海拔 ' + alt + ' m）';
+      return {
+        p: ps[i], name: full, alt: alt, grade: CAMP_GRADES[i], icon: CAMP_ICONS[i], type: CAMP_TYPES[i], scene: scene,
+        intro: '「' + full + '」位于' + province + name + '约海拔 ' + alt + ' 米处，是现实中' + name + '经典攀登路线上的营地节点。' + CAMP_SCENES[i] + '。',
+        voice: full + '到了，海拔 ' + alt + ' 米。' + CAMP_SCENES[i] + '。'
+      };
+    });
+  }
+  function buildCampStations(name, province, altTop, plan, seed) {
+    var stNames = [plan.names[2], plan.names[4], plan.names[6]];
+    var descs = [
+      '海拔约 ' + Math.round(plan.alts[2]) + ' 米的高山营地补给点，备有热水、高压氧与防风帐篷。',
+      '海拔约 ' + Math.round(plan.alts[4]) + ' 米的高海拔营地，可烤火取暖、躲避风雪与雪崩。',
+      '海拔约 ' + Math.round(plan.alts[6]) + ' 米的冲顶前突击营地，冲顶前最后一处补给与避险点。'
+    ];
+    return [
+      { p: 30, range: 6, name: (stNames[0] || '一号营地') + '补给站', icon: '🏕️', desc: province + name + descs[0], gift: Object.assign({}, STATION_GIFTS[seed % 6]) },
+      { p: 56, range: 6, name: (stNames[1] || '三号营地') + '补给站', icon: '⛺', desc: descs[1], gift: Object.assign({}, STATION_GIFTS[(seed + 1) % 6]) },
+      { p: 82, range: 6, name: (stNames[2] || '突击营地') + '补给站', icon: '⛺', desc: descs[2], gift: Object.assign({}, STATION_GIFTS[(seed + 2) % 6]) }
+    ];
   }
 
   var ICONS = ['🏔️', '⛰️', '🌄', '🗻', '🏞️', '🌲', '🌸', '🪨', '🌋', '🏯'];
@@ -316,10 +593,14 @@
     var diff = alt < 300 ? 1 : alt < 800 ? 2 : alt < 1500 ? 3 : alt < 2500 ? 4 : 5;
     var restLimit = alt < 400 ? 1 : alt < 1000 ? 2 : alt < 1600 ? 3 : alt < 2200 ? 4 : alt < 3200 ? 5 : 6;
     var seed = provIdx * 10 + idx;
-    var themeKind = alt >= 2800 ? 'alpine' : (seed % 4 === 0 ? 'forest' : seed % 4 === 1 ? 'autumn' : seed % 4 === 2 ? 'imperial' : 'forest');
+    // 海拔 ≥4000 m：统一为终年积雪的雪山（白雪茫茫）；≥2800 m：高山草甸带；其余为林区（绿色系，不再随机出现红叶）
+    var isSnowPeak = alt >= 4000;
+    var themeKind = isSnowPeak ? 'alpine' : alt >= 2800 ? 'alpine' : (seed % 4 === 2 ? 'imperial' : 'forest');
+    var terrainKind = isSnowPeak ? (alt >= 5000 ? 'snow' : 'snow') : (alt >= 2800 ? 'alpine' : themeKind);
     var summitName = summitNameOf(name);
+    var campPlan = isSnowPeak ? campPlanFor(name, alt, summitName) : null;
 
-    var landmarks = LM_TPL.map(function (t, i) {
+    var landmarks = isSnowPeak ? buildCampLandmarks(name, province, alt) : LM_TPL.map(function (t, i) {
       var p = t.p;
       var lmAlt = Math.round(altStart + (alt - altStart) * (p / 100));
       var lmName;
@@ -334,21 +615,23 @@
       };
     });
 
-    var stations = makeStations(name, province, seed);
+    var stations = campPlan ? buildCampStations(name, province, alt, campPlan, seed) : makeStations(name, province, seed);
     var tag = TAGS[(seed + provIdx) % TAGS.length];
     var mtn = {
-      id: id, name: name, region: '中国 · ' + province + ' · ' + province + '名山', icon: ICONS[seed % ICONS.length],
-      tag: tag, badge: province + ' · ' + alt + ' m',
+      id: id, name: name, region: '中国 · ' + province + ' · ' + province + '名山', icon: isSnowPeak ? '🏔️' : ICONS[seed % ICONS.length],
+      tag: tag, badge: province + ' · ' + alt + ' m' + (alt >= 5000 ? ' · 雪山营地' : (isSnowPeak ? ' · 雪山' : '')),
       difficulty: diff, restLimit: restLimit, levelMul: 0.96,
       diffMul: { easy: 0.715, hell: 1.295 },
       altStart: altStart, altTop: alt, theme: themeKind,
-      summary: name + '位于' + province + '，主峰' + summitName + '海拔约 ' + alt + ' 米，' + tag + '，是' + province + '知名的登山目的地之一。',
-      safety: '登山前请关注' + province + '当地天气与景区开放公告，量力而行；深山路段注意防火、防滑与环保，不进入未开放区域。',
-      introVoice: '欢迎来到' + province + name + '。主峰' + summitName + '海拔约 ' + alt + ' 米，从' + altStart + ' 米的山门出发，一路石阶、溪谷与云海相伴，祝你登顶顺利。',
+      snowZone: alt >= 3500,
+      summary: name + '位于' + province + '，主峰' + summitName + '海拔约 ' + alt + ' 米，' + tag + (isSnowPeak ? '，是一座终年积雪的雪山，沿大本营与一号、二号营地一路攀登至顶。' : '，是' + province + '知名的登山目的地之一。'),
+      safety: (isSnowPeak ? '高海拔雪山路段注意防寒、防雪崩与高原反应，' : '登山前请关注') + province + '当地天气与景区开放公告，量力而行；山区注意防火、防滑与环保，不进入未开放区域。',
+      introVoice: '欢迎来到' + province + name + '。主峰' + summitName + '海拔约 ' + alt + ' 米，' +
+        (isSnowPeak ? '从大本营出发，经前进营地与一号、二号营地一路向上，' : '从' + altStart + ' 米的山门出发，一路石阶、溪谷与云海相伴，') + '祝你登顶顺利。',
       summitVoice: '你登上了' + province + name + '！海拔 ' + alt + ' 米的' + summitName + '就在脚下，' + province + '的山川尽收眼底。',
       quote: '「山高人为峰」——' + province + name + '，海拔 ' + alt + ' 米。',
       css: CSS_COLORS[(seed + provIdx) % CSS_COLORS.length],
-      terrain: terrainOf(themeKind, seed),
+      terrain: terrainOf(terrainKind, seed, alt),
       landmarks: landmarks,
       stations: stations,
       forks: {},
@@ -382,6 +665,31 @@
     if (arr) arr.forEach(function (m) { M.LIST.push(m); });
   });
   M.count = M.LIST.length;
+  // 统一整理地形主题与雪山标记：之前北京 15 座 terrain 未写 theme（会被误判成红叶林），这里按山的真实主题补齐。
+  // 只有 theme==='autumn' 的山（北京香山、西山、鹫峰、百望山、八达岭/慕田峪秋色）保留红叶；
+  // 其余森林、纪念、高山主题一律为绿色系 / 雪线 / 白雪茫茫。
+  M.LIST.forEach(function (m) {
+    if (!m.terrain) m.terrain = terrainOf(m.theme || 'forest', 1);
+    if (!m.terrain.theme) {
+      if (m.theme === 'autumn') m.terrain.theme = 'autumn';
+      else if (m.theme === 'alpine') m.terrain.theme = 'alpine';
+      else if (m.theme === 'imperial') m.terrain.theme = 'imperial';
+      else if (m.theme === 'greatwall') m.terrain.theme = 'autumn';
+      else m.terrain.theme = 'forest';
+    }
+    if (m.snowZone === undefined) {
+      m.snowZone = m.altTop >= 3500 || (m.terrain.snow || 0) >= 0.45;
+    }
+    // 5000 米以上全部是终年积雪雪山：确保雪线、少树与高山主题一致
+    if (m.altTop >= 5000) {
+      m.theme = 'alpine';
+      m.terrain.theme = 'alpine';
+      m.terrain.snow = Math.max(m.terrain.snow || 0, m.altTop >= 6000 ? 0.94 : 0.9);
+      m.terrain.trees = Math.min(m.terrain.trees || 60, m.altTop >= 7000 ? 14 : (m.altTop >= 6000 ? 24 : 48));
+      m.terrain.water = false;
+      m.snowZone = true;
+    }
+  });
   M.SANYUE = SANYUE;
   M.PROVINCES = provinceNames;
   M.PROVINCE_MOUNTAINS = PROVINCE_MOUNTAINS;

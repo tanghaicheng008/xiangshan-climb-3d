@@ -93,6 +93,10 @@
   var teammateGroup = null, teammates = [], showcase = false, showcaseYaw = 0;
   var fallenGroup = null; // 山道旁倒地的生肖（累倒歇息的路人 + 动态倒地的同行者）
   var cablewayGroup = null, cableCars = []; // 山场索道钢索 / 支架 / 吊椅或吊箱
+  var cableRide = null; // 乘坐缆车动画：{ t, dur, car }
+  var summitOrbit = null; // 登顶后 360° 环绕镜头：{ t, dur, start }
+  var travelGroup = null, travelUnits = {}, travelKind = null; // GM 火车/汽车/飞机/火箭行进特效
+  var travelAnim = null; // GM 交通工具沿山道行进动画：{ t0, dur, from, segments, lastSeg }
   var restroomGroup = null; // 沿途洗手间
   var carnivalGroup = null, carnivalInfo = null, carnivalBalloons = []; // 3% 概率出现的美食嘉年华
   var podiumGroup = null, podiumOn = false, podiumRank = 1, podiumBase = null, podiumSnap = false;
@@ -457,12 +461,17 @@
     for (var k = 0; k <= 70; k++) trailPts.push(trailCurve.getPointAt(k / 70));
 
     var trunks = [], pines = [], maples = [], bushes = [], rocks = [], colors = [], flowers = [], flowerCols = [];
-    // 魔兽世界式鲜亮树冠：秋色更饱和、松林更翠绿
-    var leafPalette = c.theme === 'alpine'
-      ? [0x5f9a34, 0xa8942a, 0xbf9228, 0x3a7c30]
-      : c.theme === 'imperial'
-        ? [0xd49a1c, 0xc85e12, 0xb63414, 0xd9b02a, 0x6a9a32]
-        : [0xc93c12, 0xd45f10, 0xd99a18, 0xa81c10, 0xc47e14, 0x5f9c28];
+    // 树冠配色按真实主题区分：只有秋色名山（香山等 autumn）才有红叶；
+    // 高山/雪山为黄绿—墨绿，森林与纪念名山为翠绿—金黄，不再让所有山的枫叶都变红。
+    var leafTheme = c.theme || 'forest';
+    var leafPalette = leafTheme === 'autumn'
+      ? [0xc93c12, 0xd45f10, 0xd99a18, 0xa81c10, 0xc47e14, 0x5f9c28]
+      : leafTheme === 'imperial'
+        ? [0x4f8a34, 0x6f9a3a, 0xa8962a, 0x3f7a30, 0x7f9a3c]
+        : leafTheme === 'alpine'
+          ? [0x3f8236, 0x5f9a34, 0x7f9a3a, 0x2f7a30, 0xa8942a]
+          : [0x2f7d32, 0x3f9a3a, 0x5aa83c, 0x2c6e2e, 0x6f9a3a];
+    var crownTopColor = leafTheme === 'autumn' ? 0xffd85a : (leafTheme === 'imperial' ? 0xe8c04a : (leafTheme === 'alpine' ? 0x9fbf4a : 0x8fbf4a));
     var flowerPalette = [0xf7cf2a, 0xf06a9a, 0xf4f4f4, 0x9a5cf0, 0xf04a32, 0x4fc0f0];
     var maxTrees = c.trees || 340;
 
@@ -501,11 +510,13 @@
     // 风吹草甸：沿古道两侧与开阔坡地成簇分布，手机端自动减半
     var grassCount = (global.innerWidth < 760 ? 1300 : 2400);
     var grassSpots = [], grassCols = [];
-    var gPalette = c.theme === 'alpine'
-      ? [0x5a9c30, 0x74a838, 0xa8a036, 0x3f7e2c]
-      : c.theme === 'imperial'
-        ? [0x609a30, 0xb0942c, 0xc47a22, 0x4a8a2c]
-        : [0x4f9628, 0x6aa832, 0xa8a832, 0xc48a24, 0x3f7e28];
+    var gPalette = leafTheme === 'alpine'
+      ? [0x5a9c30, 0x74a838, 0x8fa83a, 0x3f7e2c]
+      : leafTheme === 'imperial'
+        ? [0x609a30, 0x8f9a2c, 0x4a8a2c, 0x3f7e2c]
+        : leafTheme === 'autumn'
+          ? [0x4f9628, 0x6aa832, 0xa8a832, 0xc48a24, 0x3f7e28]
+          : [0x3f8e2c, 0x5aa238, 0x6faa3c, 0x347a2a];
     for (var g = 0; g < grassCount * 3 && grassSpots.length < grassCount; g++) {
       var along = trailCurve.getPointAt(rng());
       var side = (rng() < 0.5 ? -1 : 1) * (3.2 + Math.pow(rng(), 0.65) * 24);
@@ -571,7 +582,7 @@
       tMat(0xffffff, { cel: true, wind: 0.026, sss: 0.52, rim: 0.26, roughness: 0.95, soft: 0.025, edge: 0.42, shadowTint: WOW.shadowTint, saturation: 1.20, shadowFloor: 0.32 }),
       maples, 4.15, 1.12, 0.86, 1.12, true, maplePalette);
     inst(new T.IcosahedronGeometry(0.78, 1),
-      tMat(0xffd85a, { cel: true, wind: 0.030, sss: 0.54, rim: 0.28, roughness: 0.95, soft: 0.025, edge: 0.42, shadowTint: WOW.shadowTint, saturation: 1.20, shadowFloor: 0.32 }),
+      tMat(crownTopColor, { cel: true, wind: 0.030, sss: 0.54, rim: 0.28, roughness: 0.95, soft: 0.025, edge: 0.42, shadowTint: WOW.shadowTint, saturation: 1.20, shadowFloor: 0.32 }),
       maples, 4.85, 1.0, 0.72, 1.0, false);
     inst(new T.IcosahedronGeometry(0.88, 1),
       tMat(c.grass > 0.4 ? 0x5a9a2e : 0x3a7e2c, { cel: true, wind: 0.036, sss: 0.40, rim: 0.16, roughness: 1, saturation: 1.16, shadowTint: WOW.shadowTint }),
@@ -1289,6 +1300,105 @@
     if (on && CH && hiker) CH.setMood(hiker, 'happy');
   }
 
+  // GM 专属交通工具 3D 模型：火车 / 汽车 / 飞机 / 火箭（沿山道逐段行进，带各自的运动特效）
+  function buildTravelVehicles() {
+    travelGroup = new T.Group();
+    travelUnits = {};
+    var metal = function (color, rough, met) { return tStd({ color: color, roughness: rough === undefined ? 0.42 : rough, metalness: met === undefined ? 0.35 : met }, { cel: false }); };
+    var glass = new T.MeshBasicMaterial({ color: 0xd8f0ff });
+    // 火车
+    var train = new T.Group();
+    var tb = box(4.8, 1.7, 2.0, 0xd9442b); tb.position.y = 1.35; train.add(tb);
+    var tc = box(1.7, 1.1, 1.75, 0xf2c84a); tc.position.set(1.45, 2.55, 0); train.add(tc);
+    var tch = new T.Mesh(new T.CylinderGeometry(0.34, 0.46, 1.5, 10), metal(0x333a44, 0.5, 0.45)); tch.position.set(-1.55, 2.65, 0); train.add(tch);
+    var tfront = box(0.5, 0.9, 1.6, 0xffd35a); tfront.position.set(2.5, 1.35, 0); train.add(tfront);
+    var tlamp = new T.Mesh(new T.SphereGeometry(0.26, 10, 8), new T.MeshBasicMaterial({ color: 0xfff3c0 })); tlamp.position.set(2.78, 1.78, 0); train.add(tlamp);
+    [-1.45, 1.35].forEach(function (wx) {
+      [-1.06, 1.06].forEach(function (wz) {
+        var w = new T.Mesh(new T.CylinderGeometry(0.46, 0.46, 0.24, 12), metal(0x2a2d33, 0.6, 0.5));
+        w.rotation.x = Math.PI / 2; w.position.set(wx, 0.48, wz); train.add(w);
+      });
+    });
+    train.userData = { kind: 'train' };
+    // 汽车
+    var car = new T.Group();
+    var cb = box(3.8, 1.15, 2.0, 0x2f8f5a); cb.position.y = 1.15; car.add(cb);
+    var cc = box(1.9, 1.0, 1.78, 0x1e6f46); cc.position.set(-0.25, 2.1, 0); car.add(cc);
+    var cwin = new T.Mesh(new T.PlaneGeometry(1.2, 0.55), glass); cwin.position.set(0.71, 2.12, 0); cwin.rotation.y = Math.PI / 2; car.add(cwin);
+    [-1.25, 1.25].forEach(function (wx) {
+      [-1.05, 1.05].forEach(function (wz) {
+        var w = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 0.3, 12), metal(0x22252a, 0.7, 0.3));
+        w.rotation.x = Math.PI / 2; w.position.set(wx, 0.5, wz); car.add(w);
+      });
+    });
+    var cl = new T.Mesh(new T.SphereGeometry(0.22, 8, 6), new T.MeshBasicMaterial({ color: 0xfff2b0 })); cl.position.set(1.92, 1.3, 0.55); car.add(cl);
+    var cl2 = cl.clone(); cl2.position.z = -0.55; car.add(cl2);
+    car.userData = { kind: 'car' };
+    // 飞机
+    var plane = new T.Group();
+    var pf = box(4.6, 0.86, 0.9, 0xf4f6fa); pf.position.y = 2.2; plane.add(pf);
+    var nose = new T.Mesh(new T.ConeGeometry(0.46, 1.2, 12), metal(0xd9442b, 0.35, 0.2)); nose.rotation.z = -Math.PI / 2; nose.position.set(2.9, 2.2, 0); plane.add(nose);
+    var wing = box(1.5, 0.14, 5.2, 0xd9442b); wing.position.set(0.3, 2.2, 0); plane.add(wing);
+    var wing2 = box(0.75, 0.12, 2.0, 0xf2c84a); wing2.position.set(-2.0, 2.25, 0); plane.add(wing2);
+    var fin = box(0.9, 1.15, 0.14, 0xd9442b); fin.position.set(-2.05, 2.95, 0); plane.add(fin);
+    var prop = box(0.1, 1.9, 0.2, 0x2c3038); prop.position.set(3.52, 2.2, 0); plane.add(prop);
+    var pw = new T.Mesh(new T.CircleGeometry(0.5, 12), new T.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.16, side: T.DoubleSide }));
+    pw.rotation.y = Math.PI / 2; pw.position.set(3.56, 2.2, 0); plane.add(pw);
+    plane.userData = { kind: 'plane', prop: prop };
+    // 火箭
+    var rocket = new T.Group();
+    var rb = new T.Mesh(new T.CylinderGeometry(0.62, 0.72, 3.3, 14), metal(0xf4f6fa, 0.32, 0.25)); rb.rotation.z = -Math.PI / 2; rb.position.y = 1.9; rocket.add(rb);
+    var rn = new T.Mesh(new T.ConeGeometry(0.62, 1.25, 14), metal(0xd9442b, 0.3, 0.2)); rn.rotation.z = -Math.PI / 2; rn.position.set(2.25, 1.9, 0); rocket.add(rn);
+    [-0.5, 0.5].forEach(function (fz) {
+      var fin = box(1.1, 1.5, 0.12, 0xd9442b); fin.position.set(-1.45, 1.9, fz); fin.rotation.x = fz > 0 ? -0.35 : 0.35; rocket.add(fin);
+    });
+    var rv = box(0.14, 1.5, 0.14, 0xd9442b); rv.position.set(-1.45, 2.55, 0); rocket.add(rv);
+    var rwin = new T.Mesh(new T.CircleGeometry(0.24, 12), new T.MeshBasicMaterial({ color: 0x9fdcff })); rwin.rotation.y = Math.PI / 2; rwin.position.set(0.76, 2.25, 0.62); rocket.add(rwin);
+    var flame = new T.Mesh(new T.ConeGeometry(0.55, 2.2, 10), new T.MeshBasicMaterial({ color: 0xffb03a, transparent: true, opacity: 0.92 }));
+    flame.rotation.z = Math.PI / 2; flame.position.set(-2.9, 1.9, 0); rocket.add(flame);
+    var flame2 = new T.Mesh(new T.ConeGeometry(0.3, 1.5, 8), new T.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.95 }));
+    flame2.rotation.z = Math.PI / 2; flame2.position.set(-2.55, 1.9, 0); rocket.add(flame2);
+    rocket.userData = { kind: 'rocket', flame: flame, flame2: flame2 };
+    [['train', train], ['car', car], ['plane', plane], ['rocket', rocket]].forEach(function (pair) {
+      pair[1].visible = false;
+      pair[1].rotation.order = 'YXZ';
+      travelGroup.add(pair[1]);
+      travelUnits[pair[0]] = pair[1];
+    });
+    scene.add(travelGroup);
+  }
+
+  function setTravel(kind) {
+    travelKind = (kind && travelUnits[kind]) ? kind : null;
+    if (!travelKind) travelAnim = null;
+    if (!travelGroup) return null;
+    Object.keys(travelUnits).forEach(function (k) { travelUnits[k].visible = (k === travelKind); });
+    return travelKind;
+  }
+  // GM 交通工具行进：由渲染帧按时间驱动，像走步一样分成小段一步步冲向山顶（不依赖会被节流的定时器链）
+  function playTravel(kind, fromPct, durMs) {
+    travelKind = (kind && travelUnits[kind]) ? kind : null;
+    if (!travelKind) return null;
+    Object.keys(travelUnits).forEach(function (k) { travelUnits[k].visible = (k === travelKind); });
+    travelAnim = {
+      t0: clock ? clock.elapsedTime : 0,
+      dur: Math.max(0.5, (durMs || 1800) / 1000),
+      from: clamp((Number(fromPct) || 0) / 100, 0, 1),
+      segments: kind === 'rocket' ? 12 : kind === 'plane' ? 14 : 16,
+      lastSeg: 0
+    };
+    return travelKind;
+  }
+  function playCableRide() {
+    if (!cableCars.length) return 0;
+    cableRide = { t: 0, dur: 2.6, car: cableCars[0] };
+    return Math.round(cableRide.dur * 1000);
+  }
+  function playSummitOrbit() {
+    summitOrbit = { t: 0, dur: 4.2, start: null };
+    return Math.round(summitOrbit.dur * 1000);
+  }
+
   function buildHiker() {
     if (hiker) scene.remove(hiker);
     hiker = CH ? CH.create(playerZodiac, { label: playerLabel }) : new T.Group();
@@ -1299,11 +1409,16 @@
   function buildParticles() {
     var c = terrainCfg;
     var n = 240, pos = new Float32Array(n * 3), cols = new Float32Array(n * 3);
-    var palette = c.theme === 'alpine'
-      ? [new T.Color(0xe4c67a), new T.Color(0xd2d6be), new T.Color(0xb7a05e)]
-      : c.theme === 'greatwall'
-        ? [new T.Color(0xd45730), new T.Color(0xe3b256), new T.Color(0xb59c72)]
-        : [new T.Color(0xd95a32), new T.Color(0xe8a43c), new T.Color(0xb83b28)];
+    // 飘落粒子随主题变化：雪山/高山为雪粒与冰晶，秋色名山才是红叶，普通林区为绿叶黄叶
+    var palette = (c.snow || 0) >= 0.6
+      ? [new T.Color(0xf2f7ff), new T.Color(0xdbe9f7), new T.Color(0xffffff)]
+      : c.theme === 'alpine'
+        ? [new T.Color(0x9fbf5a), new T.Color(0xd2d6be), new T.Color(0xb7c07e)]
+        : c.theme === 'autumn'
+          ? [new T.Color(0xd95a32), new T.Color(0xe8a43c), new T.Color(0xb83b28)]
+          : c.theme === 'imperial'
+            ? [new T.Color(0xd9b23a), new T.Color(0x9fbf4a), new T.Color(0x6f9a3a)]
+            : [new T.Color(0x6faa3c), new T.Color(0x8fbf4a), new T.Color(0x4f8f32)];
     for (var i = 0; i < n; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 90;
       pos[i * 3 + 1] = Math.random() * 35;
@@ -1442,6 +1557,7 @@
     else if (disasterId === 'blizzard') cfg = { fog: 0.036, bg: 0xb8cadc, sun: 0.90, hemi: 0.82, rain: false, leaf: 0.10, glow: 0.30 };
     else if (disasterId === 'earthquake') cfg = { fog: 0.013, bg: 0xa8926c, sun: 1.05, hemi: 0.50, rain: false, leaf: 0.54, glow: 0.38 };
     else if (disasterId === 'downpour') cfg = { fog: 0.024, bg: 0x445a72, sun: 0.36, hemi: 0.45, rain: true, leaf: 0.28, glow: 0.10 };
+    else if (disasterId === 'avalanche') cfg = { fog: 0.044, bg: 0xd6e2ee, sun: 0.82, hemi: 0.88, rain: false, leaf: 0.06, glow: 0.26 };
     else if (disasterId === 'gale') cfg = { fog: 0.020, bg: 0x7b8890, sun: 0.80, hemi: 0.58, rain: false, leaf: 1.0, glow: 0.24 };
 
     scene.fog.density = cfg.fog;
@@ -1455,10 +1571,10 @@
     skyMat.uniforms.lowColor.value.copy(scene.fog.color);
     weatherParticles.rain.visible = cfg.rain;
     weatherParticles.leaves.material.opacity = cfg.leaf;
-    weatherParticles.snow.visible = disasterId === 'blizzard';
+    weatherParticles.snow.visible = disasterId === 'blizzard' || disasterId === 'avalanche';
     weatherParticles.rocks.visible = disasterId === 'earthquake';
     if (weatherParticles.gale) weatherParticles.gale.visible = disasterId === 'gale';
-    if (cloudGroup) cloudGroup.visible = disasterId !== 'blizzard';
+    if (cloudGroup) cloudGroup.visible = disasterId !== 'blizzard' && disasterId !== 'avalanche';
     if (birdGroup) birdGroup.visible = !disasterId && weatherId !== 'rain';
     if (disasterId !== 'lightning') { lightningMesh.visible = false; lightningMesh.branch.visible = false; }
   }
@@ -1467,6 +1583,8 @@
     disasterId = id || null;
     if (disasterId === 'earthquake') shake = 2.8;
     if (disasterId === 'gale') shake = 0.9;
+    if (disasterId === 'avalanche') shake = 2.4;
+    if (disasterId === 'blizzard') shake = 0.5;
     if (disasterId === 'lightning') lightningTimer = 0.4;
     if (CH && hiker) CH.setMood(hiker, disasterId ? 'scared' : playerMood);
     if (ready) applyWeather(weatherId);
@@ -1524,6 +1642,7 @@
       // 暴风：镜头随风轻微晃动，营造站不稳的临场感
       shake = Math.max(shake, 0.5 + Math.sin(elapsed * 1.9) * 0.16);
     } else if (disasterId === 'blizzard') wind = 12;
+    else if (disasterId === 'avalanche') wind = 16;
     var lp = weatherParticles.leaves.geometry.attributes.position;
     for (var i = 0; i < lp.count; i++) {
       var x = lp.getX(i) + wind * dt * (0.6 + (i % 5) * 0.12);
@@ -1672,11 +1791,50 @@
     // 索道吊椅 / 吊箱沿钢索往返运行，带轻微摆动
     for (var cc = 0; cc < cableCars.length; cc++) {
       var car = cableCars[cc];
+      if (cableRide && cableRide.car === car) continue; // 乘坐中的吊箱交给乘坐动画驱动
       var ph = (elapsed * car.speed + car.offset) % 2;
       var cu = ph <= 1 ? ph : 2 - ph;
       var cp = car.curve.getPoint(cu);
       car.obj.position.set(cp.x, cp.y - 0.3, cp.z);
       car.obj.rotation.z = Math.sin(elapsed * 2.3 + car.sway) * 0.07 + (ph <= 1 ? -0.05 : 0.05);
+    }
+    // 乘坐缆车特效：吊箱沿钢索加速滑向山顶，带速度感抖动与光影闪烁
+    if (cableRide && cableRide.car) {
+      cableRide.t += dt;
+      var rideU = clamp(cableRide.t / cableRide.dur, 0, 1);
+      var rideEase = rideU < 0.5 ? 2 * rideU * rideU : 1 - Math.pow(-2 * rideU + 2, 2) / 2;
+      var rideP = cableRide.car.curve.getPoint(rideEase);
+      var buzz = Math.sin(rideU * 32) * 0.07 * (1 - rideU * 0.4);
+      cableRide.car.obj.position.set(rideP.x, rideP.y - 0.3 + buzz, rideP.z);
+      cableRide.car.obj.rotation.z = Math.sin(rideU * 16) * 0.18 * (1 - rideU);
+      cableRide.car.obj.rotation.x = Math.sin(rideU * 13) * 0.05;
+      shake = Math.max(shake, 0.35 * Math.sin(rideU * Math.PI));
+      if (rideU >= 1) {
+        cableRide.car.obj.rotation.x = 0;
+        cableRide = null;
+      }
+    }
+    // GM 交通工具特效：螺旋桨旋转 / 火箭火焰喷吐
+    if (travelKind && travelUnits[travelKind]) {
+      var tvUnit = travelUnits[travelKind];
+      if (travelKind === 'plane' && tvUnit.userData.prop) {
+        tvUnit.userData.prop.rotation.x += dt * 26;
+      } else if (travelKind === 'rocket') {
+        var tvF1 = tvUnit.userData.flame, tvF2 = tvUnit.userData.flame2;
+        if (tvF1) {
+          var fs1 = 0.82 + Math.random() * 0.42;
+          tvF1.scale.set(fs1, 0.78 + Math.random() * 0.55, fs1);
+          tvF1.material.opacity = 0.72 + Math.random() * 0.26;
+        }
+        if (tvF2) {
+          var fs2 = 0.7 + Math.random() * 0.6;
+          tvF2.scale.set(fs2, 0.7 + Math.random() * 0.6, fs2);
+        }
+        shake = Math.max(shake, 0.22);
+      } else if (travelKind === 'train' || travelKind === 'car') {
+        // 车体轻微颠簸
+        tvUnit.rotation.x = Math.sin(elapsed * 18) * 0.012;
+      }
     }
     // 美食嘉年华的气球轻晃
     for (var cb = 0; cb < carnivalBalloons.length; cb++) {
@@ -1797,7 +1955,7 @@
       } else {
         hiker.position.set(pos.x, pos.y + 0.30 + bob, pos.z);
         hiker.rotation.y = showcase ? (showcaseYaw += dt * 0.45) : Math.atan2(tan.x, tan.z);
-        hiker.visible = viewMode !== 'fpv' || showcase || sitting;
+        hiker.visible = !travelKind && (viewMode !== 'fpv' || showcase || sitting || !!summitOrbit);
         if (CH) CH.animate(hiker, elapsed, Math.abs(targetProgress - currentProgress) > 0.0005);
       }
     }
@@ -1805,6 +1963,34 @@
       var right = new T.Vector3(-forward.z, 0, forward.x);
       scenicGroup.position.set(pos.x + right.x * 1.3, pos.y + 0.12, pos.z + right.z * 1.3);
       scenicGroup.rotation.y = Math.atan2(forward.x, forward.z);
+    }
+    // GM 交通工具：沿山道贴着当前进度行进，车身朝向切线方向
+    if (travelKind && travelUnits[travelKind]) {
+      var tvObj = travelUnits[travelKind];
+      var hover = travelKind === 'plane' ? 1.5 + Math.sin(elapsed * 3.1) * 0.22 :
+        travelKind === 'rocket' ? 0.7 + Math.sin(elapsed * 5.2) * 0.06 :
+          travelKind === 'car' ? 0.14 : 0.1;
+      tvObj.position.set(pos.x, pos.y + 0.30 + hover, pos.z);
+      tvObj.rotation.y = Math.atan2(-tan.z, tan.x);
+      tvObj.rotation.z = travelKind === 'plane' ? Math.sin(elapsed * 2.2) * 0.14 :
+        (travelKind === 'rocket' ? -0.05 : 0);
+    }
+    // 登顶 360° 环绕镜头：绕角色与山顶整圈旋转后再进入结算
+    if (summitOrbit) {
+      if (summitOrbit.start === null) summitOrbit.start = elapsed;
+      var orbitT = elapsed - summitOrbit.start;
+      var orbitP = clamp(orbitT / summitOrbit.dur, 0, 1);
+      var orbitAng = orbitP * Math.PI * 2 + 0.5;
+      var orbitRad = 9.6 - orbitP * 1.6;
+      var orbitDesired = new T.Vector3(
+        pos.x + Math.sin(orbitAng) * orbitRad,
+        pos.y + 3.4 + Math.sin(orbitP * Math.PI) * 2.6,
+        pos.z + Math.cos(orbitAng) * orbitRad
+      );
+      camera.position.lerp(orbitDesired, Math.min(1, dt * 6.5));
+      camera.lookAt(new T.Vector3(pos.x, pos.y + 1.7, pos.z));
+      if (orbitP >= 1) summitOrbit = null;
+      return;
     }
     var targetLook = new T.Vector3(pos.x, pos.y + 2.4, pos.z);
     var desired;
@@ -1863,6 +2049,21 @@
     var dt = Math.min(clock.getDelta(), 0.05);
     var elapsed = clock.elapsedTime;
     if (TOON) TOON.setTime(elapsed);
+    // GM 交通工具行进动画：每个渲染帧按时间把进度分成小段一步步推进（火箭 / 飞机 / 火车 / 汽车）
+    if (travelAnim) {
+      var ta = travelAnim;
+      var tfrac = clamp((elapsed - ta.t0) / ta.dur, 0, 1);
+      var tseg = Math.floor(tfrac * ta.segments) / ta.segments;
+      var te = 1 - Math.pow(1 - tseg, 1.45);
+      targetProgress = ta.from + (0.992 - ta.from) * te;
+      var segNow = Math.floor(tfrac * ta.segments);
+      if (segNow > ta.lastSeg) {
+        ta.lastSeg = segNow;
+        locoState = locoState === 'walk' ? 'hop' : 'walk';
+        if (CH && hiker) CH.playLocomotion(hiker, locoState, locoState === 'hop' ? 3 : 5, elapsed);
+      }
+      if (tfrac >= 1) travelAnim = null;
+    }
     currentProgress += (targetProgress - currentProgress) * Math.min(1, dt * 2.8);
     if (Math.abs(targetProgress - currentProgress) < 0.0002) currentProgress = targetProgress;
     updateParticles(dt, elapsed);
@@ -1920,6 +2121,11 @@
     teammates = [];
     fallenGroup = null;
     cableCars = [];
+    cableRide = null;
+    summitOrbit = null;
+    travelKind = null;
+    travelAnim = null;
+    travelUnits = {};
     carnivalBalloons = [];
     carnivalGroup = null;
     carnivalInfo = null;
@@ -1953,6 +2159,7 @@
     buildFallenZodiacs();
     buildPodium();
     buildHiker();
+    buildTravelVehicles();
     buildParticles();
     buildScenicProps();
     setScenicMode(scenicMode);
@@ -2144,6 +2351,13 @@
     },
     setShowcase: function (on) { showcase = !!on; },
     setTime: function (m) { timeMinutes = m; },
+    setTravel: setTravel,
+    playTravel: playTravel,
+    getTravelKind: function () { return travelKind; },
+    playCableRide: playCableRide,
+    playSummitOrbit: playSummitOrbit,
+    isCableRide: function () { return !!cableRide; },
+    isSummitOrbit: function () { return !!summitOrbit; },
     playLocomotion: playLocomotion,
     getLocomotion: function () { return locoState; },
     toggleView: function () {

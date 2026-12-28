@@ -1113,3 +1113,47 @@ body.mobile-detail-open .log-card { max-height: 140px; }
   .gm-travel-bar { gap: 5px; padding: 6px 7px 7px; }
   .gm-travel-btn { font-size: 10.5px; padding: 6px 2px; }
 }
+
+/* ========== 第二十轮：雪山营地 / 下山按钮 / 吸氧 / 生肖与省份解锁 / 进山费 ========== */
+.action-extra { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 8px; }
+.action-extra .btn { flex: 1 1 120px; justify-content: center; }
+.descend-btn {
+  background: linear-gradient(135deg, #fff5f0, #ffe4d6); border-color: #d59a7a; color: #8a4426; font-weight: 800;
+}
+.descend-btn:hover { border-color: #b86a4a; background: #ffebe2; }
+.oxygen-btn {
+  background: linear-gradient(135deg, #eef8ff, #d8ecff); border-color: #7fb3dd; color: #2c5f86; font-weight: 800;
+}
+.oxygen-btn:hover { border-color: #4f86b8; background: #e2f2ff; }
+.oxygen-btn kbd { margin-left: 5px; }
+.gm-descend-btn { margin-top: 6px; }
+.gm-back-btn + .gm-descend-btn { margin-top: 6px; }
+
+.mountain-card .mc-fee {
+  font-size: 9.5px; font-weight: 800; color: #9a6b12; background: rgba(255, 236, 170, .8);
+  border-radius: 999px; padding: 1px 7px; align-self: flex-start;
+}
+.mountain-detail .md-tags {
+  font-size: 11px; color: #5a4a1c; background: rgba(255, 246, 214, .9);
+  border: 1px solid rgba(221, 179, 72, .45); padding: 5px 9px; border-radius: 8px; line-height: 1.6;
+}
+
+.grid-locked {
+  grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; align-items: center; text-align: center;
+  padding: 22px 16px; border-radius: 14px; border: 1.5px dashed rgba(201, 111, 69, .45);
+  background: rgba(255, 249, 240, .88); color: var(--ink-soft); font-size: 12px; line-height: 1.6;
+}
+.grid-locked b { font-size: 14px; color: var(--maple-dark); }
+
+.zodiac-card.zodiac-locked {
+  opacity: .62; filter: grayscale(.55); border-style: dashed;
+  background: rgba(244, 244, 240, .85);
+}
+.zodiac-card.zodiac-locked:hover { transform: none; border-color: rgba(34, 51, 42, .2); background: rgba(244, 244, 240, .95); }
+.zodiac-card .zodiac-lock {
+  position: absolute; top: 5px; left: 6px; font-size: 13px; line-height: 1;
+  background: rgba(255, 255, 255, .9); border-radius: 999px; padding: 2px 4px;
+}
+@media (max-width: 720px) {
+  .action-extra .btn { flex: 1 1 100%; padding: 7px 8px; font-size: 11.5px; }
+}

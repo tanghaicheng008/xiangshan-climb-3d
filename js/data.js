@@ -46,12 +46,13 @@
   };
 
   // 三档难度（走满 5 步后才选择；可通过顶部难度标签随时切换）
+  // 海拔限制：≥5000 m 只有中等 / 困难两档；≥6000 m 只有困难一档
   var DIFFICULTIES = [
     { id: 'easy', name: '简单', icon: '🟢', rate: 70, desc: '体力、水分与时间消耗明显更轻，适合第一次登山与轻松赏景。', tone: 'easy' },
     { id: 'normal', name: '中等', icon: '🟡', rate: 30, desc: '标准山道消耗，合理补给、休整并避开灾害即可冲顶。', tone: 'normal' },
-    { id: 'hell', name: '地狱', icon: '🔴', rate: 5, desc: '消耗陡增、容错极低，只有熟悉每段山道的硬核登山者才敢挑战。', tone: 'hell' }
+    { id: 'hell', name: '困难', icon: '🔴', rate: 5, desc: '消耗陡增、容错极低，只有熟悉每段山道的硬核登山者才敢挑战。', tone: 'hell' }
   ];
-  // 难度系数：乘在每座山的 levelMul 上（简单 / 地狱系数由模拟标定；单山可用 m.diffMul 覆盖）
+  // 难度系数：乘在每座山的 levelMul 上（简单 / 困难系数由模拟标定；单山可用 m.diffMul 覆盖）
   var DIFF_MUL = { easy: 1, normal: 1, hell: 1 };
   function difficultyById(id) {
     for (var i = 0; i < DIFFICULTIES.length; i++) if (DIFFICULTIES[i].id === id) return DIFFICULTIES[i];
@@ -61,6 +62,29 @@
     var k = id || 'normal';
     if (mountain && mountain.diffMul && mountain.diffMul[k] !== undefined) return mountain.diffMul[k];
     return DIFF_MUL[k] !== undefined ? DIFF_MUL[k] : 1;
+  }
+  // 按海拔限制可选难度：≥5000 m 只有中等 / 困难；≥6000 m 只有困难
+  function allowedDifficulties(mountain) {
+    var alt = mountain ? (mountain.altTop || 0) : 0;
+    if (alt >= 6000) return [DIFFICULTIES[2]];
+    if (alt >= 5000) return [DIFFICULTIES[1], DIFFICULTIES[2]];
+    return DIFFICULTIES.slice();
+  }
+  // 高海拔进山费（登顶一次 +1 金币）：≥5000 m 需 5 金币，≥6000 m 需 6 金币，≥7000 m 需 7 金币，≥8000 m 需 8 金币
+  function coinFeeFor(mountain) {
+    var alt = mountain ? (mountain.altTop || 0) : 0;
+    if (alt >= 8000) return 8;
+    if (alt >= 7000) return 7;
+    if (alt >= 6000) return 6;
+    if (alt >= 5000) return 5;
+    return 0;
+  }
+  // 是否为雪山（可触发暴风雪 / 雪崩）
+  function isSnowMountain(mountain) {
+    if (!mountain) return false;
+    if (mountain.snowZone) return true;
+    if ((mountain.altTop || 0) >= 3500) return true;
+    return !!(mountain.terrain && (mountain.terrain.snow || 0) >= 0.45);
   }
 
   var SUPPLIES = [
@@ -152,7 +176,7 @@
   // 随机事件模板：effects 支持 stamina / water / morale / merit / minutes / progress / supply / status / clearStatus
   var EVENTS_RAW = [
     {
-      id: 'maple_photo', icon: '📷', title: '红叶打卡点', weight: 10,
+      id: 'maple_photo', icon: '📷', title: '红叶打卡点', weight: 10, autumnOnly: true,
       desc: '一株火红的黄栌立在石阶旁，游人排着队等合影。同行的阿姨热情地招呼你帮忙拍一张。',
       when: { minProgress: 8, maxProgress: 65 },
       choices: [
@@ -190,7 +214,7 @@
       ]
     },
     {
-      id: 'gust', icon: '🌬', title: '山脊阵风', weight: 9,
+      id: 'gust', icon: '🌬', title: '山脊阵风', weight: 9, autumnOnly: true,
       desc: '一阵狂风卷着红叶扑面而来，帽子几乎被吹走，体感温度骤降。',
       when: { minProgress: 45, maxProgress: 100, weather: ['windy', 'rain', 'cloudy'] },
       choices: [
@@ -283,7 +307,7 @@
       ]
     },
     {
-      id: 'leaf_storm', icon: '🍁', title: '红叶旋风', weight: 8,
+      id: 'leaf_storm', icon: '🍁', title: '红叶旋风', weight: 8, autumnOnly: true,
       desc: '一阵风把满坡黄栌叶卷上半空，漫天红叶扑在脸上，视野一时全是秋色。',
       when: { minProgress: 35, maxProgress: 100, weather: ['sunny', 'windy', 'cloudy'] },
       choices: [
@@ -320,9 +344,13 @@
   function buildEvents(mountain) {
     var name = mountain ? mountain.name : '香山';
     var cw0 = mountain && mountain.cableways && mountain.cableways[0];
+    var hasAutumn = !!(mountain && (mountain.theme === 'autumn' || (mountain.terrain && mountain.terrain.theme === 'autumn')));
+    var snowMtn = isSnowMountain(mountain);
     return EVENTS_RAW.filter(function (ev) {
       if (ev.only && ev.only.indexOf(mountain.id) < 0) return false;
       if (ev.except && ev.except.indexOf(mountain.id) >= 0) return false;
+      // 红叶类事件只属于现实中以红叶闻名的山（香山等秋色主题山），雪山与普通林区不会出现红叶
+      if (ev.autumnOnly && !hasAutumn) return false;
       // 只有真正有客运索道的山场才会遇到「索道站的抉择」
       if (ev.id === 'cableway' && !cw0) return false;
       return true;
@@ -408,8 +436,8 @@
       ]
     },
     {
-      id: 'blizzard', name: '暴风雪', icon: '❄', persist: 3, minProgress: 38, weight: 9,
-      desc: '深秋的山腰忽然卷起白毛风，雪粒横着打在脸上，石阶与护栏眨眼间覆上一层白。',
+      id: 'blizzard', name: '暴风雪', icon: '❄', persist: 3, minProgress: 38, weight: 9, snowOnly: true,
+      desc: '山腰忽然卷起白毛风，雪粒横着打在脸上，石阶与护栏眨眼间覆上一层白。',
       perStep: { stamina: -9, water: -4, morale: -5, minutes: 8 },
       choices: [
         { label: '躲进安全屋烤火等风停', hint: '需处在安全屋附近 · 立即解除灾害',
@@ -474,6 +502,23 @@
           effects: { progress: 6, stamina: -16, riskInjury: 0.50 }, fatal: 'gale_blown',
           log: '迎风直起身猛冲，一阵横风把人掀离石阶，滚落山道。' }
       ]
+    },
+    {
+      id: 'avalanche', name: '雪崩', icon: '🏔️', persist: 2, minProgress: 30, weight: 9, snowOnly: true,
+      desc: '头顶雪坡传来一声闷响，成片积雪像白色巨浪一样倾泻而下，气浪卷起漫天雪雾，脚下的雪面开始颤动。',
+      perStep: { stamina: -10, water: -5, morale: -6, minutes: 9 },
+      choices: [
+        { label: '立刻向侧方横切，躲到岩石后', hint: '体力 -12 · 进度 -3 · 耗时 +10 · 较安全',
+          effects: { stamina: -12, progress: -3, minutes: 10, merit: 3 },
+          log: '迅速横切离开雪崩路径，缩在岩石背后，雪浪轰隆着从身旁冲下。' },
+        { label: '冲进就近补给站躲避雪崩', hint: '需处在安全屋附近 · 解除灾害',
+          preferSafeHouse: true,
+          effects: { stamina: -4, minutes: 6, merit: 4 },
+          log: '砸开营地门帘冲进补给站，雪雾拍打着篷布，里面炉火还亮着。' },
+        { label: '继续沿雪坡硬闯过去', hint: '⚠ 错误操作：被雪崩掩埋，直接失败',
+          effects: { progress: 5, stamina: -20, morale: -8 }, fatal: 'avalanche_buried',
+          log: '硬着头皮沿雪坡上冲，整面雪坡轰然垮下，瞬间被白色雪浪吞没。' }
+      ]
     }
   ];
 
@@ -486,6 +531,9 @@
     DIFF_MUL: DIFF_MUL,
     difficultyById: difficultyById,
     diffFactor: diffFactor,
+    allowedDifficulties: allowedDifficulties,
+    coinFeeFor: coinFeeFor,
+    isSnowMountain: isSnowMountain,
     SUPPLIES: SUPPLIES,
     KITS: KITS,
     WEATHERS: WEATHERS,
