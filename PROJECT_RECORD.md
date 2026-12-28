@@ -301,7 +301,7 @@ js/
 - **生肖折叠**：`render.buildZodiacs` 默认只渲染前 6 只 + 全宽虚线按钮 `.zodiac-more-btn`「展开其余 6 个 / 还有 6 个生肖」+ GM 卡片；选中后半区生肖自动展开；`styles.css` 新增 `.zodiac-more-btn` 等样式。
 - **GM 交通栏 / 配乐三选一 / 移动端**：`styles.css` 追加 `.mountain-groups / .m-group-btn / .province-row / .gm-travel-bar / .gm-travel-title / .gm-travel-btn / .sp-modes--three` 及 `@media (max-width:720px)` 规则；`#musicTrackBtns` 改 `sp-modes sp-modes--three` 增加「🌿 清新微风」；`main.bindSoundPanel` toast 区分三首配乐。
 - **文案**：`showHelp`、首页 `home-note`、`#homeEyebrow`、指导与帮助同步本轮规则（23:00 清场、长度×2、弹窗 50%、索道 20% 开放、GM 直达交通工具、三首配乐、31 省 + 三山五岳）。
-- **版本号**：`index.html` 全部 `?v=20261228e → ?v=20261228f`（并新增 `js/calibration.js`，共 17 个带版本脚本）。
+- **版本号**：`index.html` 全部脚本 `?v=20261228e → ?v=20261228f`（并新增 `js/calibration.js`，共 17 个带版本脚本）；样式 `styles.css?v=20261228f → styles.css?v=20261228g`（配乐三按钮防截断微调）。
 
 ### 4. 第三首配乐「清新微风」（`js/music.js`）
 - 新增 `FRESH / FRESH_ROOTS / FRESH_CHORDS` 与 `playStepFresh(i, t)`（D 大调明亮底色；home/rest/station 为玻璃铃音 + 竹笛 + 轻拨弦 + 轻沙锤；climb 为「山间徐行」；summit 为铃音 + 竹笛 + 柔和号角；disaster 为薄雾微雨小调铃音）；新增空灵音色 `glass(freq, t, dur, vol)`；`beatDur()`、`schedule()`、`setTrack()`（白名单 `aotai / fresh / penta`）、`trackName()`（清新微风）、`preview()`（玻璃铃音动机）、localStorage `xs_music_track_v1` 读取与保存均支持 `fresh`。
@@ -326,3 +326,9 @@ js/
   - 普通玩家（虎）：`gm:false`、`#gmTravelBar` 隐藏；首次稳步推进 0%→4.5%（长度 ×2 生效）。索道未开放时调 `takeCableway()` toast「🎲 今日索道未开放（每局 20% 概率随机开放），本局请徒步登顶」、进度不变、金币不扣、`cableUsed:false`；改为开放后 toast「🚡 已乘「黄山观光索道」到达 85% 上站（已消耗 1 枚金币，剩余 4 枚）」、进度直达 `toP`、用时增加、`cableUsed:true`。
   - `JS-ERRORS` 仅 favicon 404（`/favicon.ico` 经 curl 验证 404）与沙箱无外网导致的 jsdelivr 统计脚本 `ERR_CONNECTION_CLOSED`，无应用 JS 异常。截图 `wow-v8-sanyue.png / province.png / sound.png / gm-travel.png / gm-rocket-result.png / zodiac-section.png / zodiac-section-expanded.png / mobile.png / mobile-province.png` 人工检查排版正常（分组标签、省份下拉、三首配乐、生肖折叠条、GM 交通栏、手机端换行均正常）。
 - **文档**：`README.md` 全面改写为「中国名山登顶记 3D · 奇幻版」，`PROJECT_RECORD.md` 增加本第十九节；工作日志 `.workbuddy/memory/2026-12-28.md` 追加。
+
+### 7. 保存（2026-12-28 / 29）
+- **本地**：`xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`。
+- **GitHub**：功能提交 `754c501`（`feat: 中国名山登顶记 · 31 省 323 座名山、三山五岳专区、索道 20% 开放、长度×2、弹窗 50%、清新微风配乐、GM 四交通工具直达山顶（全库难度重校准）`，14 个文件，+1338 / −117，新增 `js/mountains_cn.js`、`js/calibration.js`）已推送 `origin/main`（`git ls-remote origin HEAD` 核对为 `754c501`）；推送途中有一次代理 502 瞬时失败，重试后成功。
+- **收尾小修**：`.sp-modes--three` 改 `grid-template-columns: repeat(3, minmax(0, 1fr))`、`.sp-mode` 加 `padding: 7px 1px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis`，桌面 1360 / 手机 390 宽度下三首配乐按钮「山野五声 / 松林奇趣 / 清新微风」均完整显示（放大截图 `wow-v8-sound-zoom.png` 复核；此前因 3 等分列被内容撑开导致「清新微风」右侧被裁）。
+- **线上分享链接**：本次未重新部署（用户未要求，线上仍为上一版）。
