@@ -12,7 +12,7 @@
   var MOUNTAINS = [
     {
       id: 'xiangshan', name: '香山', region: '海淀区', icon: '🍁',
-      tag: '红叶皇家园林', badge: '京西赏枫胜地', difficulty: 2, restLimit: 1, levelMul: 0.987, diffMul: { easy: 0.718, hell: 1.308 },
+      tag: '红叶皇家园林', badge: '京西赏枫胜地', difficulty: 2, restLimit: 1, levelMul: 1.017, diffMul: { easy: 0.748, hell: 1.207 },
       altStart: 150, altTop: 575, theme: 'autumn',
       summary: '金代起便是皇家御苑，以黄栌红叶与香山寺、双清别墅闻名，香炉峰「鬼见愁」是北京人最熟悉的秋日登顶目标。',
       safety: '秋日游人较多，石阶陡处注意避让；请以公园当日开放公告为准。',
@@ -76,7 +76,7 @@
     },
     {
       id: 'lingshan', name: '灵山', region: '门头沟区 · 东灵山', icon: '🏔️',
-      tag: '北京第一高峰', badge: '2303 m · 北京屋脊', difficulty: 5, restLimit: 5, levelMul: 0.848, diffMul: { easy: 0.705, hell: 1.285 },
+      tag: '北京第一高峰', badge: '2303 m · 北京屋脊', difficulty: 5, restLimit: 5, levelMul: 0.877, diffMul: { easy: 0.802, hell: 1.35 },
       altStart: 1100, altTop: 2303, theme: 'alpine',
       summary: '东灵山主峰海拔 2303 米，是北京最高峰，山顶有约 3000 亩高山草甸，牦牛成群、云海苍茫，昼夜温差极大。',
       safety: '东灵山自 2019 年起暂停对外开放并禁止擅自穿越攀登；本路线为虚拟还原，请以官方安全公告为准，切勿违规进入。',
@@ -128,7 +128,7 @@
     },
     {
       id: 'dahaituo', name: '大海坨山', region: '延庆区', icon: '❄️',
-      tag: '北京第二高峰', badge: '2241 m · 海坨戴雪', difficulty: 5, restLimit: 8, levelMul: 0.846, diffMul: { easy: 0.795, hell: 1.292 },
+      tag: '北京第二高峰', badge: '2241 m · 海坨戴雪', difficulty: 5, restLimit: 8, levelMul: 0.944, diffMul: { easy: 0.802, hell: 1.277 },
       altStart: 900, altTop: 2241, theme: 'alpine',
       summary: '主峰大海坨海拔 2241 米，为北京第二高峰。山顶有近 10 公里长、约 500 米宽的高山草甸，是徒步露营与观日出日落的经典地，「海坨戴雪」为延庆一景。',
       safety: '高山气候变化快，冬季积雪与大风常见；请按保护区与景区管理规定出行。',
@@ -180,7 +180,7 @@
     },
     {
       id: 'baihuashan', name: '百花山', region: '门头沟区', icon: '🌸',
-      tag: '华北天然植物园', badge: '1991 m · 百花草甸', difficulty: 4, restLimit: 5, levelMul: 0.842, diffMul: { easy: 0.714, hell: 1.253 },
+      tag: '华北天然植物园', badge: '1991 m · 百花草甸', difficulty: 4, restLimit: 5, levelMul: 0.858, diffMul: { easy: 0.788, hell: 1.212 },
       altStart: 800, altTop: 1991, theme: 'alpine',
       summary: '主峰海拔 1991 米，属太行山北端支脉，山上野生花卉上百种，夏季百花草甸绚烂如锦，「万年冰肌」「百花山瀑布」「望海楼」并称胜景。',
       safety: '门头沟侧百花山景区自 2025 年 10 月 1 日起闭园升级并进入防火期；本体验为虚拟还原，出行请关注官方开放通知。',
@@ -232,7 +232,7 @@
     },
     {
       id: 'yunmengshan', name: '云蒙山', region: '密云区', icon: '⛰️',
-      tag: '北方小黄山', badge: '1414 m · 云蒙林海', difficulty: 4, restLimit: 4, levelMul: 0.853, diffMul: { easy: 0.75, hell: 1.297 },
+      tag: '北方小黄山', badge: '1414 m · 云蒙林海', difficulty: 4, restLimit: 4, levelMul: 0.877, diffMul: { easy: 0.802, hell: 1.277 },
       altStart: 300, altTop: 1414, theme: 'forest',
       summary: '国家森林公园与国家地质公园，主峰海拔 1414 米。以奇峰怪石、六十余处水潭、三十多条瀑布与 95% 森林覆盖率著称，有「黄山缩影」之誉。',
       safety: '山区气温比山下低 6–7℃，雨后石阶湿滑，请留意景区封闭与防火公告。',
@@ -284,7 +284,7 @@
     },
     {
       id: 'miaofengshan', name: '妙峰山', region: '门头沟区', icon: '🌹',
-      tag: '金顶庙会 · 千亩玫瑰', badge: '1291 m · 金顶', difficulty: 3, restLimit: 3, levelMul: 0.814, diffMul: { easy: 0.775, hell: 1.324 },
+      tag: '金顶庙会 · 千亩玫瑰', badge: '1291 m · 金顶', difficulty: 3, restLimit: 3, levelMul: 0.877, diffMul: { easy: 0.802, hell: 1.277 },
       altStart: 300, altTop: 1291, theme: 'forest',
       summary: '主峰金顶海拔 1291 米，是距北京城区最近的千米高山。以「古刹、奇松、怪石、异卉」和华北规模最大的金顶娘娘庙会闻名，山下千亩玫瑰花香十里。',
       safety: '庙会期间香道人流密集；山脊风大，注意防火与台阶安全。',
@@ -336,7 +336,7 @@
     },
     {
       id: 'lianhuashan', name: '莲花山', region: '延庆区 · 大庄科乡', icon: '🪷',
-      tag: '旭日红莲', badge: '1005 m · 花岗岩莲峰', difficulty: 3, restLimit: 1, levelMul: 0.899, diffMul: { easy: 0.71, hell: 1.297 },
+      tag: '旭日红莲', badge: '1005 m · 花岗岩莲峰', difficulty: 3, restLimit: 1, levelMul: 0.928, diffMul: { easy: 0.761, hell: 1.255 },
       altStart: 500, altTop: 1005, theme: 'forest',
       summary: '位于延庆大庄科乡，主峰海拔 1005 米。粉红色花岗岩垂直节理风化后形似含苞莲花，日出时染成一片绯红，称「旭日红莲」；峰顶有玉皇庙遗址与神仙棋盘传说。',
       safety: '山路多花岗岩碎石与陡坡，雨后湿滑；请沿既有步道行走。',
@@ -388,7 +388,7 @@
     },
     {
       id: 'mangshan', name: '蟒山', region: '昌平区 · 十三陵', icon: '🐉',
-      tag: '莽山 · 最长登山台阶', badge: '659 m · 1299 级', difficulty: 2, restLimit: 1, levelMul: 0.941, diffMul: { easy: 0.77, hell: 1.317 },
+      tag: '莽山 · 最长登山台阶', badge: '659 m · 1299 级', difficulty: 2, restLimit: 1, levelMul: 1.017, diffMul: { easy: 0.802, hell: 1.277 },
       altStart: 120, altTop: 659, theme: 'forest',
       summary: '因山势起伏如巨蟒而得名，常被写作「莽山」。位于十三陵水库东侧，是北京面积最大的国家森林公园，拥有 1299 级登山台阶、9.99 米石雕弥勒大佛与仿古瞭望塔。',
       safety: '台阶绵长且坡度均匀，量力而行；夏季注意防暑补水。',
@@ -440,7 +440,7 @@
     },
     {
       id: 'xishan', name: '西山', region: '海淀 · 石景山', icon: '🌲',
-      tag: '神京右臂 · 鬼笑石', badge: '473 m · 俯瞰北京城', difficulty: 2, restLimit: 1, levelMul: 1.079, diffMul: { easy: 0.742, hell: 1.267 },
+      tag: '神京右臂 · 鬼笑石', badge: '473 m · 俯瞰北京城', difficulty: 2, restLimit: 1, levelMul: 1.179, diffMul: { easy: 0.748, hell: 1.207 },
       altStart: 120, altTop: 473, theme: 'autumn',
       summary: '北京西郊山地的总称，明清有「西山八院」「三山五园」之盛。本路线取西山国家森林公园至鬼笑石一段，登顶可俯瞰京城天际线，是观城市日落的热门所在。',
       safety: '节假日步道人流较多，鬼笑石崖边拍照注意安全。',
@@ -492,7 +492,7 @@
     },
     {
       id: 'jiufeng', name: '鹫峰', region: '海淀区 · 北安河', icon: '🦅',
-      tag: '中国第一座地震台', badge: '465 m · 千年古道', difficulty: 2, restLimit: 1, levelMul: 0.965, diffMul: { easy: 0.738, hell: 1.389 },
+      tag: '中国第一座地震台', badge: '465 m · 千年古道', difficulty: 2, restLimit: 1, levelMul: 1.095, diffMul: { easy: 0.748, hell: 1.207 },
       altStart: 100, altTop: 465, theme: 'autumn',
       summary: '因两峰相对如振翅欲飞的鹫鸟得名，属大西山中部。园内有辽代鹫峰山庄、明代秀峰寺、清代响塘庙与 1929 年中国自建的第一座地震台，古迹与林海并重。',
       safety: '古道部分石阶较陡，雨后注意防滑；请遵守森林公园开放时间。',
@@ -544,7 +544,7 @@
     },
     {
       id: 'baiwangshan', name: '百望山', region: '海淀区 · 黑山扈', icon: '🍁',
-      tag: '太行前哨第一峰', badge: '210 m · 近千亩红叶', difficulty: 1, restLimit: 1, levelMul: 1.309, diffMul: { easy: 0.725, hell: 1.34 },
+      tag: '太行前哨第一峰', badge: '210 m · 近千亩红叶', difficulty: 1, restLimit: 1, levelMul: 1.367, diffMul: { easy: 0.802, hell: 1.207 },
       altStart: 60, altTop: 210, theme: 'autumn',
       summary: '太行山余脉进入华北平原最东端的山峰，有「太行前哨第一峰」之誉。距颐和园仅约 3 公里，近千亩红叶林与首都绿色文化碑林相映，是距城最近的登山乐园。',
       safety: '步道平缓、难度亲和，适合全家；金秋红叶季游人较多。',
@@ -596,7 +596,7 @@
     },
     {
       id: 'jingshan', name: '景山', region: '西城区 · 中轴线', icon: '🏮',
-      tag: '紫禁之巅 · 中轴制高点', badge: '94.2 m · 万春亭', difficulty: 1, restLimit: 1, levelMul: 1.517, diffMul: { easy: 0.8, hell: 1.209 },
+      tag: '紫禁之巅 · 中轴制高点', badge: '94.2 m · 万春亭', difficulty: 1, restLimit: 1, levelMul: 1.585, diffMul: { easy: 0.802, hell: 1.141 },
       altStart: 49, altTop: 94.2, theme: 'imperial',
       summary: '元明清三代皇城御苑，位于北京中轴线中心，山高 45.7 米、海拔 94.2 米，曾是明清北京城制高点。五峰五亭一字排开，万春亭俯瞰故宫全貌，为「京华揽胜第一处」。',
       safety: '园内台阶规整、路线轻松；节假日观景平台人流密集，请有序登亭。',
@@ -648,7 +648,7 @@
     },
     {
       id: 'badaling', name: '八达岭长城', region: '延庆区 · 关沟', icon: '🧱',
-      tag: '不到长城非好汉', badge: '1015 m · 北八楼', difficulty: 4, restLimit: 1, levelMul: 0.914, diffMul: { easy: 0.545, hell: 1.373 },
+      tag: '不到长城非好汉', badge: '1015 m · 北八楼', difficulty: 4, restLimit: 1, levelMul: 0.944, diffMul: { easy: 0.748, hell: 1.277 },
       altStart: 620, altTop: 1015, theme: 'greatwall',
       summary: '明长城中最精华、最早对游客开放的一段，地势险要，为居庸关前哨、「北京北大门的钥匙」。沿北线攀至海拔约 1015 米的北八楼「观日台」，即俗语「不到长城非好汉」所指。',
       safety: '城砖台阶陡滑，风雨雷电时应及时下撤或进敌楼躲避；请按景区实时开放段游览。',
@@ -707,7 +707,7 @@
     },
     {
       id: 'mutianyu', name: '慕田峪长城', region: '怀柔区 · 渤海镇', icon: '🧱',
-      tag: '万里长城，慕田峪独秀', badge: '1039 m · 正关台', difficulty: 4, restLimit: 3, levelMul: 0.902, diffMul: { easy: 0.665, hell: 1.444 },
+      tag: '万里长城，慕田峪独秀', badge: '1039 m · 正关台', difficulty: 4, restLimit: 3, levelMul: 1.017, diffMul: { easy: 0.802, hell: 1.277 },
       altStart: 486, altTop: 1039, theme: 'greatwall',
       summary: '明长城中保存最完整、最具代表性的段落之一，植被覆盖率 96% 以上，有「万里长城慕田峪独秀」之誉。三座敌楼并矗一台的正关台、双面垛口与密集敌楼皆为罕见，西段直上 1039 米的牛犄角边，险峻如箭扣。',
       safety: '未开放野长城（箭扣、鹰飞倒仰等）严禁擅自攀爬；请沿慕田峪游览段与敌楼避险。',
@@ -761,6 +761,65 @@
           choices: [
             { label: '沿主墙直奔高处', hint: '进度 +9 · 体力 -16 · 省时', effects: { progress: 9, stamina: -16, minutes: -8 }, log: '沿着主城墙一路向上，敌楼一座接一座从身边掠过。' },
             { label: '绕行内支城观景', hint: '兴致 +8 · 文明值 +3 · 耗时 +12', effects: { morale: 8, merit: 3, minutes: 12, stamina: -4 }, log: '顺着支城走了段回头路，把双面垛口的格局看个透彻。' }
+          ] }
+      }
+    },
+    {
+      id: 'yangtaishan', name: '阳台山', region: '海淀区 · 苏家坨', icon: '🌿',
+      tag: '西山古香道', badge: '1276 m · 妙峰古道', difficulty: 3, restLimit: 3, levelMul: 0.877, diffMul: { easy: 0.748, hell: 1.207 },
+      altStart: 100, altTop: 1276, theme: 'forest',
+      summary: '阳台山位于海淀区苏家坨镇，主峰海拔约 1276 米，是西山北段的高峰。山中古香道、大觉寺、金山寺与高山草甸相连，秋日银杏与红叶相映，也是京郊徒步的经典路线。',
+      safety: '阳台山有多条野路与古香道交叉，请沿正规步道前行；春秋防火期严禁携带火种进山，以公园与防火公告为准。',
+      introVoice: '欢迎来到阳台山。从大觉寺出发，沿着古香道一路向上，经金山寺与金山庵，穿过高山草甸，目标是海拔一千二百七十六米的阳台山主峰。',
+      summitVoice: '你登上了阳台山主峰！西山群峰在脚下铺开，远处北京城的天际线隐隐可见，古香道这一路走得值了。',
+      quote: '「古香道尽处，阳台山色新」——京西阳台山，海拔 1276 米。',
+      css: '#4f8f5a',
+      terrain: { relief: 104, ridgeAmp: 13, rugged: 1.08, trees: 330, pine: 0.55, snow: 0, grass: 0.30, water: true, wall: false,
+        low: 0x3a6242, mid: 0x5c7f3e, high: 0x8a7a3a, rock: 0x76786f, skyTop: 0x5488b8, skyHorizon: 0xe3e8d8 },
+      landmarks: [
+        { p: 0, name: '大觉寺', alt: 100, grade: 1, icon: '🏯', type: 'gate',
+          scene: '千年古刹，玉兰与银杏掩映红墙',
+          intro: '大觉寺始建于辽代，因寺内清泉、古树与玉兰闻名，是阳台山古香道的传统起点。山门前石阶西行，便进入西山幽谷。',
+          voice: '大觉寺到了。千年古刹，玉兰和银杏最出名，从这里开始走古香道。' },
+        { p: 14, name: '古香道', alt: 240, grade: 2, icon: '🪨', type: 'hall',
+          scene: '青石铺就的进香古道，在林荫里蜿蜒',
+          intro: '妙峰山古香道中北道的一段，旧时香客自京城来此进香，石板被脚步磨得发亮，沿途每隔一段便有茶棚遗迹。',
+          voice: '古香道，石头都被磨亮了，当年香客就是走这条路上妙峰山。' },
+        { p: 28, name: '金山寺', alt: 380, grade: 2, icon: '⛩️', type: 'temple',
+          scene: '山腰古寺，泉水绕殿而过',
+          intro: '金山寺依山而建，寺旁山泉常年不涸。周围林木茂密，夏日浓荫蔽日，是古香道上最清幽的一段。',
+          voice: '金山寺，山泉绕着大殿流，听听水声，歇口气。' },
+        { p: 44, name: '骆驼石', alt: 540, grade: 3, icon: '🪨', type: 'cave',
+          scene: '巨石形似骆驼，卧于古道旁',
+          intro: '古道边一块天然巨石，轮廓酷似伏地歇息的骆驼，是旧时香客辨认方向的天然路标，也是今天徒步者合影的地标。',
+          voice: '骆驼石，真的像一头趴着的骆驼，古时候就当路标用。' },
+        { p: 58, name: '金山庵', alt: 700, grade: 3, icon: '🏮', type: 'temple',
+          scene: '庵堂静谧，山风送来松涛',
+          intro: '古香道上的小庵，规模不大却香火绵延。庵前平台可远望西山群峰，是半山腰歇脚的好地方。',
+          voice: '金山庵到了，半山腰的清净地，歇歇脚再往上。' },
+        { p: 72, name: '古香道中北道', alt: 860, grade: 4, icon: '🪜', type: 'pavilion',
+          scene: '石阶陡然拔高，山脊线在望',
+          intro: '古香道中北道最陡的一段，石阶顺着山脊一路向上。秋日黄栌与枫叶层叠，是阳台山色彩最浓的一段山路。',
+          voice: '中北道这段最陡，慢点走，抬头看红叶，别只顾脚下。' },
+        { p: 86, name: '阳台山草甸', alt: 1080, grade: 4, icon: '🌿', type: 'villa',
+          scene: '高山草甸铺展，风起草浪',
+          intro: '接近主峰的开阔草甸，林木渐稀，视野豁然开朗。夏秋季节山花与野草铺满坡面，远望如同一片空中草原。',
+          voice: '阳台山草甸，草浪一直铺到天边，冲顶前最后一段平缓路。' },
+        { p: 100, name: '阳台山主峰', alt: 1276, grade: 5, icon: '🏔️', type: 'summit',
+          scene: '1276 米，西山群峰与北京城尽收眼底',
+          intro: '阳台山主峰海拔约 1276 米，登顶可俯瞰西山层峦、远眺北京城；晴日可见云海与落日，是京郊登高望远的经典山顶。',
+          voice: '阳台山主峰，一千二百七十六米！西山群峰都在脚下，北京城就在天边。' }
+      ],
+      stations: [
+        { p: 28, range: 6, name: '金山寺补给屋', icon: '🏠', desc: '金山寺旁的服务点，山泉与干粮齐备。', gift: { water: 1, snack: 1 } },
+        { p: 56, range: 6, name: '古香道茶棚', icon: '🏡', desc: '复建的老茶棚，可歇脚补给并躲避风雨。', gift: { water: 1, tea: 1 } },
+        { p: 82, range: 6, name: '草甸前驿屋', icon: '🏠', desc: '冲顶草甸前最后一处补给与避险屋。', gift: { tea: 1, bandage: 1 } }
+      ],
+      forks: {
+        34: { title: '古香道还是野径？', desc: '骆驼石上方分出两条路：正路沿古香道石阶平缓绕行，野径穿过山谷直插金山庵，省时但容易走岔。',
+          choices: [
+            { label: '沿古香道主路', hint: '体力 -5 · 兴致 +4 · 稳妥', effects: { stamina: -5, morale: 4, minutes: 12, merit: 2 }, log: '沿着古香道石阶稳步上行，石板路踏实可靠。' },
+            { label: '抄山谷野径', hint: '进度 +8 · 体力 -16 · 有迷路风险', effects: { progress: 8, stamina: -16, minutes: -8, riskLost: 0.40 }, log: '拐进山谷野径，树影遮住了路标。' }
           ] }
       }
     }
@@ -825,6 +884,10 @@
     mutianyu: [{
       name: '慕田峪索道', fromP: 12, toP: 58, side: -1, type: 'chair', lengthM: 550, minutes: 6,
       note: '全长约 550 米，约 6 分钟直达 6 号敌楼，另有滑道可下山'
+    }],
+    yangtaishan: [{
+      name: '阳台山观光索道', fromP: 20, toP: 86, side: 1, type: 'chair', lengthM: 1200, climbM: 640, minutes: 10,
+      note: '游戏体验索道：双人吊椅越过古香道与金山寺林海，直达 86% 上站，再徒步草甸冲顶'
     }]
   };
 

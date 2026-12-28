@@ -1051,3 +1051,65 @@ body.mobile-detail-open .log-card { max-height: 140px; }
   .gm-back-btn { margin-top: 6px; padding: 6px 8px; font-size: 11px; }
   .choice-btn { padding: 10px 11px; }
 }
+
+/* ========== 中国名山登顶记：分组选山 / 31 省下拉 / 生肖折叠 / GM 直达交通工具 ========== */
+.mountain-groups {
+  display: flex; gap: 7px; flex-wrap: wrap; margin: 8px 0 4px;
+}
+.m-group-btn {
+  border: 1.5px solid rgba(34, 51, 42, .16); border-radius: 999px;
+  background: rgba(255, 255, 255, .8); color: var(--ink-soft);
+  padding: 6px 13px; font-size: 12px; font-weight: 800; cursor: pointer; transition: .15s ease;
+}
+.m-group-btn:hover { border-color: var(--cartoon); color: var(--ink); background: #fff9f0; }
+.m-group-btn.selected {
+  border-color: var(--maple); background: linear-gradient(135deg, #c96f45, #e0a04a);
+  color: #fff; box-shadow: 0 4px 12px rgba(201, 111, 69, .28);
+}
+.province-row {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 7px 0 2px; padding: 7px 11px; border-radius: 11px;
+  background: rgba(232, 242, 247, .72); border: 1px solid rgba(120, 160, 185, .35);
+  font-size: 12px;
+}
+.province-row label { display: flex; align-items: center; gap: 6px; font-weight: 800; color: #2f566c; }
+.province-row select {
+  padding: 5px 9px; border-radius: 9px; border: 1px solid #9fc3e6; background: #fff;
+  color: var(--ink); font-size: 12px; font-weight: 700; max-width: 180px;
+}
+.province-row small { font-size: 10px; color: #5a7b8f; }
+
+.zodiac-card.zodiac-more-btn {
+  grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 12px; border-style: dashed; border-color: rgba(201, 111, 69, .5);
+  background: rgba(255, 249, 240, .85); color: var(--maple-dark); font-size: 12px; font-weight: 800;
+}
+.zodiac-card.zodiac-more-btn:hover { background: #fff2e2; border-color: var(--maple); }
+.zodiac-card.zodiac-more-btn b { font-size: 12px; }
+.zodiac-card.zodiac-more-btn small { font-size: 10px; color: var(--ink-soft); font-weight: 600; }
+
+.sp-modes--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sp-modes--three .sp-mode { font-size: 10.5px; padding: 7px 1px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.gm-travel-bar {
+  margin-top: 8px; padding: 8px 9px 9px; border-radius: 12px;
+  background: linear-gradient(135deg, #fff8dc, #ffeeb8 55%, #ffe3a1);
+  border: 1px solid #e2b53a;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+}
+.gm-travel-title {
+  grid-column: 1 / -1; font-size: 11.5px; font-weight: 800; color: #8a5a12; letter-spacing: .5px;
+}
+.gm-travel-btn {
+  justify-content: center; padding: 7px 4px; font-size: 11.5px; font-weight: 800;
+  background: #fffdf5; border-color: #ddb348; color: #7a4f0a; white-space: nowrap;
+}
+.gm-travel-btn:hover { border-color: #c98a1c; background: #fff3c4; transform: translateY(-1px); }
+
+@media (max-width: 720px) {
+  .m-group-btn { padding: 5px 10px; font-size: 11px; }
+  .province-row { padding: 6px 8px; gap: 6px; }
+  .province-row small { display: none; }
+  .gm-travel-bar { gap: 5px; padding: 6px 7px 7px; }
+  .gm-travel-btn { font-size: 10.5px; padding: 6px 2px; }
+}

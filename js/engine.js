@@ -29,7 +29,8 @@
     var b = S.getZodiacBonus(state);
     var resist = b.disasterResist || 0;
 
-    if (e.progress) state.progress = S.clamp(state.progress + e.progress, 0, 100);
+    // 所有山长度 ×2：事件 / 分岔带来的进度增减同步按比例缩放
+    if (e.progress) state.progress = S.clamp(state.progress + e.progress / (C.lengthMul || 1), 0, 100);
     // GM 账号：体力 / 水分 / 兴致 / 时间全部锁定，不增不减
     if (e.stamina && !gm) state.stamina = S.clamp(state.stamina + e.stamina, 0, C.maxStat);
     if (e.water && !gm) state.water = S.clamp(state.water + e.water, 0, C.maxStat);
@@ -154,10 +155,13 @@
     }
     var diff = mountain ? (mountain.difficulty || 2) : 2;
     var topAlt = mountain ? mountain.altTop : 575;
+    // 全国极高海拔名山（>2303 m）在游戏内按北京最高峰同档计算体力消耗，避免 7000–8800 m 峰不可通关
+    var effTopAlt = Math.min(topAlt, 2303);
     // 每座山独立难度系数（中等档）+ 所选难度系数（简单 / 地狱）
     var levelMul = mountain && mountain.levelMul ? mountain.levelMul : 1;
     if (D.diffFactor) levelMul *= D.diffFactor(mountain, state.difficulty || 'normal');
-    var heightMul = 1 + Math.log(Math.max(1, topAlt / 575)) * 0.07 + Math.max(0, diff - 2) * 0.025;
+    var heightMul = 1 + Math.log(Math.max(1, effTopAlt / 575)) * 0.07 + Math.max(0, diff - 2) * 0.025;
+    var lengthMul = C.lengthMul || 1; // 所有山长度 / 时间 ×2
     var crossed = [], passed = [];
     function done(res) { res.landmarks = crossed; res.stations = passed; return res; }
 
@@ -168,7 +172,7 @@
     var b = S.getZodiacBonus(state);
     var w = D.WEATHERS[state.weather];
     var df = C.difficulty || {};
-    var gainAlt = Math.max(0, seg.to.altitude - (mountain ? mountain.altStart : 150));
+    var gainAlt = Math.min(1400, Math.max(0, seg.to.altitude - (mountain ? mountain.altStart : 150)));
     var altitudeFactor = Math.min(2.5, (1 + gainAlt / 1300) * heightMul);
     var injureMul = state.status.injured ? 1.35 : 1;
     var groupMul = state.groupBonus ? 0.85 : 1;
@@ -195,14 +199,16 @@
       S.addLog(state, '在石阶旁歇脚 ' + pace.minutes + ' 分钟，体力 +' + restGain +
         '（本山原地休整 ' + state.restUsed + '/' + restLimit + ' 次）。', 'good');
     } else {
+      // 长度 ×2：每步进度减半、单步体力 / 水分消耗同比例减半（总预算不变）；时间消耗不变 → 全程时间翻倍，时限同步 ×2
       var staminaCost = (5.6 + seg.to.grade * 3.1) * altitudeFactor * pace.staminaMul * w.stamina *
-        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1) * levelMul;
+        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1) * levelMul / lengthMul;
       var waterCost = (3.4 + seg.to.grade * 1.05) * pace.waterMul * w.water * (b.waterMul || 1) *
-        groupMul * (df.waterMul || 1) * levelMul;
+        groupMul * (df.waterMul || 1) * levelMul / lengthMul;
       var timeCost = (10 + seg.to.grade * 3.2) * pace.timeMul * w.time * kit.timeMul *
         (b.timeMul || 1) * (df.timeMul || 1) * levelMul;
 
       var before = state.progress;
+      // 进度同样在 applyEffects 内按 lengthMul 缩放，这里传原始值即可（避免重复除）
       applyEffects(state, {
         progress: pace.progress + (b.progressBonus || 0),
         stamina: -staminaCost,
@@ -284,7 +290,8 @@
     var outcome = checkEnd(state);
     if (outcome) return done({ kind: 'result', result: settle(state, outcome, roster) });
 
-    if (state.steps % C.weatherShiftEvery === 0) {
+    // 长度 ×2 后每步只走原来一半距离：天气按「等效步数」切换，保持与原来相同的变天节奏
+    if (state.steps % (C.weatherShiftEvery * lengthMul) === 0) {
       var nw = rollWeather(state);
       S.addLog(state, '天气转为「' + D.WEATHERS[nw].name + '」：' + D.WEATHERS[nw].note + '。', 'weather');
     }
@@ -304,8 +311,11 @@
       }
 
       // 突发灾害：多人联机时由服务器统一广播；单人房间或离线时本地掷出（GM 账号无视所有灾害）
+      // 长度 ×2 后按「等效步数」掷灾害（每 lengthMul 步掷一次、冷却 ×lengthMul），
+      // 使灾害出现的里程间隔与全程总消耗与加长前保持一致，不因路程翻倍而让难度失控。
       var canDisaster = !state.gm && (!state.online || state.soloRoom) && !state.disaster &&
-        (state.steps - state.lastDisasterStep) >= C.disasterCooldown;
+        (state.steps - state.lastDisasterStep) >= C.disasterCooldown * lengthMul &&
+        (state.steps % lengthMul === 0);
       if (canDisaster) {
         var p = C.disasterChance + (state.progress / 100) * (df.disasterAlt !== undefined ? df.disasterAlt : 0.24) -
           (b.disasterResist || 0) * 0.35;
@@ -448,6 +458,8 @@
   function rideCableway(state, cw) {
     if (!state || state.ended) return { ok: false, msg: '本局已结束' };
     if (!cw) return { ok: false, msg: '本山暂无缆车' };
+    // 索道每局 20% 概率随机开放：未开放时普通玩家不可乘坐（GM 不受限）
+    if (!state.gm && state.cableOpen === false) return { ok: false, msg: '🎲 今日索道未开放（每局 20% 概率随机开放），本局请徒步登顶' };
     if (!state.gm && state.cableUsed) return { ok: false, msg: '🚡 本局已乘坐过缆车' };
     if (state.progress >= (cw.toP || 100)) return { ok: false, msg: '已在缆车上站之上，无需再乘' };
     state.cableUsed = true;
@@ -459,6 +471,29 @@
     return {
       ok: true,
       msg: '🚡 已乘「' + cw.name + '」到达 ' + cw.toP + '% 上站' + (state.gm ? '（GM 免费直达）' : ''),
+      result: outcome ? settle(state, outcome) : null
+    };
+  }
+
+  // GM 专属交通工具：火车 / 汽车 / 飞机 / 火箭，直接登上山顶（普通玩家调用无效）
+  var GM_TRAVEL = {
+    train: { icon: '🚄', name: '火车', line: '高铁专列沿盘山铁轨一路直达山顶站台' },
+    car:   { icon: '🚗', name: '汽车', line: '越野观光车沿盘山公路一路开到山顶停车场' },
+    plane: { icon: '✈️', name: '飞机', line: '观光小飞机越过云海直接降落在山顶停机坪' },
+    rocket:{ icon: '🚀', name: '火箭', line: '火箭点火升空，眨眼间把你送上山顶' }
+  };
+  function travelToSummit(state, kind) {
+    if (!state || state.ended) return { ok: false, msg: '本局已结束' };
+    if (!state.gm) return { ok: false, msg: '👑 仅 GM 账号可使用直达交通工具' };
+    var t = GM_TRAVEL[kind];
+    if (!t) return { ok: false, msg: '未知交通工具' };
+    state.progress = 100;
+    S.addLog(state, t.icon + ' GM 乘坐「' + t.name + '」直达山顶：' + t.line + '！', 'good');
+    var outcome = checkEnd(state);
+    return {
+      ok: true,
+      msg: t.icon + ' 已乘「' + t.name + '」直达山顶（GM 专属）',
+      travel: kind,
       result: outcome ? settle(state, outcome) : null
     };
   }
@@ -488,7 +523,7 @@
     state.ended = true;
     state.outcome = outcome;
     var minima = (C.closeMinute - C.startHour * 60) - state.minutes;
-    var timeBonus = outcome === 'summit' ? Math.max(0, 28 - state.minutes / 12) : 0;
+    var timeBonus = outcome === 'summit' ? Math.max(0, 28 - state.minutes / (12 * (C.lengthMul || 1))) : 0;
     var baseScore = Math.round(
       state.progress * 0.30 +
       state.stamina * 0.24 +
@@ -604,6 +639,8 @@
     enterSafeHouse: enterSafeHouse,
     enterCarnival: enterCarnival,
     rideCableway: rideCableway,
+    travelToSummit: travelToSummit,
+    GM_TRAVEL: GM_TRAVEL,
     checkEnd: checkEnd,
     setSharedDisaster: setSharedDisaster,
     settle: settle,

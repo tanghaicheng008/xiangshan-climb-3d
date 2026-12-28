@@ -1,4 +1,4 @@
-# 北京名山登顶记 3D · 项目记录
+# 中国名山登顶记 3D（原名：北京名山登顶记 3D）· 项目记录
 
 > 记录日期：2026-12-22
 > 项目性质：参考《鳌太线模拟器》（https://www.bilibili.com/toy/aotai）玩法与页面组织方式制作的北京登山 3D 网页游戏
@@ -278,3 +278,51 @@ js/
   - `node --check js/*.js` 全过；旧单测 `xs_gm_coin_test.js` 37/37、`xs_difficulty_test.js` 22/22 全过（引擎与数据未改动，三档难度不受影响）。
   - 无头 Edge `cdp-wow-v7.js`：版本 `20261228e`（15 个脚本、0 旧版）；14/14 山有缆车；关闭随机事件与灾害后连续 10 次稳步推进，提示中「⬅ 往后退（回退 20%）」出现 3 次、未出现 7 次（随机性确认），每次均含「下山离开」；点击后退时进度 27%→7%（−20%）、耗时 +3 分钟、无额外弹窗（另两次 16%→0%、9%→0% 为触及 0% 下限钳位）；GM 快速前进无弹窗，点「往后倒退」14%→8%，数值保持 100/100/100/0；0 JS 异常（仅 favicon 404）。截图 `wow-v7-retreat20.png` 人工检查排版正常。
 - **保存**：本地 `xiangshan-climb-wow/` 与 `xiangshan-climb-3d/` 同步为 `?v=20261228e` 完整版；`xiangshan-climb-3d` 提交（`a7877ba`）并推送 `origin/main`（GitHub 仓库 `tanghaicheng008/xiangshan-climb-3d`）。线上分享链接本次未重新部署。
+
+## 十九、中国名山登顶记 · 全国 31 省 323 座名山 · 三山五岳专区 · 索道 20% 开放 · 长度×2 · 弹窗 50% · 清新微风 · GM 直达山顶（2026-12-28）
+
+> 用户本轮要求原文：「索道随机开放20% 主界面魔兽奇幻画风的文字改为休闲画风  魔兽奇幻版文字改正奇幻版 北京再加一座城 阳台山，然后31个省都加入选择 每个省从网上找排名前十的山加入数据库 名称改为中国名山登顶记 把三山五岳单独做出来 选开  卡通人物也是显示6个剩下折叠起来 所有山的长度增加一倍时间 弹窗几率50% 音乐再增加一个清新的音乐 GM账号增加火车 汽车 飞机 火箭 直接上山顶」。按上一轮约定「制作好分别保存本地和github」同步本地开发目录、绑定目录与 GitHub（未要求更新线上站点，线上分享链接本次未重新部署）。
+
+### 1. 数据库扩展（323 座）
+- **改名**：`index.html` 标题 / 品牌 / h1 / `#homeEyebrow`、`server.js` 启动标题、`js/data.js` 注释均改为「中国名山登顶记 3D · 奇幻版」；「魔兽奇幻画风」→「休闲画风」，「魔兽奇幻版」→「奇幻版」（页面 `body.innerText` 已无「魔兽」）。
+- **北京新增阳台山**（`js/mountains.js`）：`id:'yangtaishan'`，海淀区苏家坨，1276 m，`group:'beijing'`，8 处景点（大觉寺 / 古香道 / 金山寺 / 骆驼石 / 金山庵 / 古香道中北道 / 阳台山草甸 / 阳台山主峰）、3 座补给站、`CABLEWAYS.yangtaishan` 阳台山观光索道（20%→86%，吊椅，1200 m，爬升 640 m，约 10 分钟，注「每局 20% 概率开放」）。
+- **三山五岳独立专区**（`js/mountains_cn.js` 新建）：`SANYUE_DEFS` 8 座独立详细路线（`sy_huangshan` 黄山 1864.8、`sy_lushan` 庐山 1473.4、`sy_yandangshan` 雁荡山 1108、`sy_taishan` 泰山 1532.7、`sy_huashan` 华山 2154.9、`sy_hengshan` 衡山 1300.2、`sy_hengshanbei` 恒山 2016.1、`sy_songshan` 嵩山 1491.7），每座 8 景点（含正文 / 旁白）+ 3 补给站 + 缆车 + 2 洗手间，`group:'sanyue'`。
+- **全国 31 省各 10 座（北京复用北京 15 座）**：联网检索整理 31 省（含港澳台外的 31 个省级行政区：京津沪渝 + 23 省 + 5 自治区）常用名山清单写入 `PROVINCES`，`buildProvinceMountain()` 统一生成 30 省 × 10 = 300 座（`group:'province'`，`id` 为省代码 + 序号，如 `sc1` 贡嘎山、`xz1` 珠穆朗玛峰、`xj1` 乔戈里峰、`sd1` 泰山、`sn1` 太白山），每座含 8 景点（`LM_TPL` 模板：山门 / 石阶古道 / 半山亭 / 溪谷栈道 / 云海观景台 / 古刹遗址 / 登顶石阶 / 主峰）、3 补给站、`makeCableway` 缆车（下站 18–26%、上站 84–88%、备注每局 20% 概率开放）、2 处洗手间。导出 `M.SANYUE / M.PROVINCES / M.PROVINCE_MOUNTAINS / M.GROUPS`，`M.count = 323`（15 + 8 + 300）。
+- **首页统计**：`main.js bind()` 按 `M.LIST` 实时计算并写入 `#statMountains` 323 / `#statSpots` 2584 / `#statStations` 969。
+
+### 2. 规则改动（`js/data.js` / `js/state.js` / `js/engine.js`）
+- **索道随机开放 20%**：`CONFIG.cableOpenChance = 0.2`；`state.js createState` 增 `cableOpen: isGm ? true : (Math.random() < 0.2)`；`normalizeState` 旧存档缺省 `cableOpen = true`；`engine.rideCableway` 开头 `!state.gm && state.cableOpen === false` 拒绝；`main.takeCableway` 先判断并 toast（不扣金币）；`render.renderCable` 增「🎲 今日索道未开放（每局 20% 概率随机开放，本局暂停运营）」分支并禁用按钮。
+- **所有山长度 ×2 / 时间 ×2**：`CONFIG.lengthMul = 2`；`data.setMountain` 动态 `closeMinute = startHour*60 + Math.round(450 * lengthMul)`（08:00 → 23:00）；`engine.advance` 每步进度经 `applyEffects` `/lengthMul`，体力 / 水分单步消耗 `/lengthMul`（总预算不变），`timeCost` 不变（整体用时翻倍）；`engine.settle` 时间奖励 `28 - minutes / (12 * lengthMul)`；`applyEffects` 的 `e.progress` 同样 `/lengthMul`（注意：`advance` 中不可再次除，修复过一次重复缩放导致进度仅 2.3%/步的问题）；极高海拔钳位 `effTopAlt = min(topAlt, 2303)`、`gainAlt = min(1400, …)`（>2303 m 峰按北京最高峰同档计费）；**灾害与天气按等效步数**：`(steps % lengthMul === 0)` 才掷灾害、冷却 `disasterCooldown * lengthMul`、`weatherShiftEvery * lengthMul`（灾害持续步数仍为 `dis.persist`），保持里程节奏与难度。
+- **弹窗概率 50%**：`CONFIG.eventChance 0.54 → 0.5`、`guaranteedEventSteps: [2,5,8,11] → []`。
+- **GM 四交通工具直达山顶**：`engine.js` 新增 `GM_TRAVEL`（train 火车 / car 汽车 / plane 飞机 / rocket 火箭）与 `travelToSummit(state, kind)`（仅 GM；`state.progress = 100` → `checkEnd` → `settle` → 返回 `result`），导出 `travelToSummit / GM_TRAVEL`；`main.gmTravel(kind)` 处理 toast / 动画 / `handleResult`，绑定 `#gmTravelBar .gm-travel-btn`，`render.renderState` 按 `state.gm` 显隐该栏；`index.html` 行动卡新增 `#gmTravelBar`（🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭）。
+
+### 3. 界面（`index.html` / `styles.css` / `js/render.js` / `js/main.js`）
+- **分组选山**：选山区新增 `#mountainTabs`（🏙 北京 · 15 座 / ⛩ 三山五岳 · 8 座 / 🗺 全国 31 省 · 315 座）与 `#provinceRow`（`#provinceSelect` 31 项，仅省份分组显示）；`main.js` 增 `mountainGroup / mountainProvince`、`mountainsNav() / mountainsInView() / pickMountainGroup() / pickProvince()`，`selectMountain(id, keepGroup)` 支持保持省份视图（修复「切到全国 31 省后默认北京复用北京 15 座导致分组被山自身 `group:'beijing'` 覆盖、省份下拉被隐藏」的问题）；`resumeGame` 恢复山的分组；`render.buildMountains(selectedId, onPick, nav)` 重建标签与省份下拉并过滤列表。
+- **生肖折叠**：`render.buildZodiacs` 默认只渲染前 6 只 + 全宽虚线按钮 `.zodiac-more-btn`「展开其余 6 个 / 还有 6 个生肖」+ GM 卡片；选中后半区生肖自动展开；`styles.css` 新增 `.zodiac-more-btn` 等样式。
+- **GM 交通栏 / 配乐三选一 / 移动端**：`styles.css` 追加 `.mountain-groups / .m-group-btn / .province-row / .gm-travel-bar / .gm-travel-title / .gm-travel-btn / .sp-modes--three` 及 `@media (max-width:720px)` 规则；`#musicTrackBtns` 改 `sp-modes sp-modes--three` 增加「🌿 清新微风」；`main.bindSoundPanel` toast 区分三首配乐。
+- **文案**：`showHelp`、首页 `home-note`、`#homeEyebrow`、指导与帮助同步本轮规则（23:00 清场、长度×2、弹窗 50%、索道 20% 开放、GM 直达交通工具、三首配乐、31 省 + 三山五岳）。
+- **版本号**：`index.html` 全部 `?v=20261228e → ?v=20261228f`（并新增 `js/calibration.js`，共 17 个带版本脚本）。
+
+### 4. 第三首配乐「清新微风」（`js/music.js`）
+- 新增 `FRESH / FRESH_ROOTS / FRESH_CHORDS` 与 `playStepFresh(i, t)`（D 大调明亮底色；home/rest/station 为玻璃铃音 + 竹笛 + 轻拨弦 + 轻沙锤；climb 为「山间徐行」；summit 为铃音 + 竹笛 + 柔和号角；disaster 为薄雾微雨小调铃音）；新增空灵音色 `glass(freq, t, dur, vol)`；`beatDur()`、`schedule()`、`setTrack()`（白名单 `aotai / fresh / penta`）、`trackName()`（清新微风）、`preview()`（玻璃铃音动机）、localStorage `xs_music_track_v1` 读取与保存均支持 `fresh`。
+
+### 5. 三档难度重新校准（`js/calibration.js`）
+- 因新规则（长度×2、弹窗 50%、无保底事件、灾害等效步数、走满 5 步后选难度）改变各档实际消耗占比，旧 `levelMul / diffMul` 标定失效（摸底：北京 15 座简单 78–94%、中等 33–54%、地狱 4–13%；新建三山五岳与省份山偏难：如泰山简单 35%、中等 3%）。
+- 校准工具（临时脚本，不入库）：`xs_core.js` 模拟器同步新公式（`/lengthMul`、`effTopAlt`、`gainAlt` 钳位、时限 `450*lengthMul`、载入 `mountains_cn.js` 与 `calibration.js`）；`xs_cal_v8.js` 7 进程并行逐山标定（首轮 240 局 / 档，二分 `levelMul`→中等 30%、`diffMul.easy`→简单 70%、`diffMul.hell`→地狱 5%），共 323 座耗时约 21 分钟，全库平均 70.0 / 30.0 / 5.3；`xs_refine_v8.js` 对偏差较大的 92 座在 ±15% 邻域用 520 局 / 档精修，精修后全库平均 **70.1 / 30.1 / 5.2**，无一座偏差超过 10 / 10 / 6 个百分点。
+- `xs_gen_calibration.js` 生成 **`js/calibration.js`**（323 项 `id: [levelMul, easy, hell]`，在 `mountains_cn.js` 之后、`data.js` 之前加载，整表覆盖 `M.byId(id).levelMul / diffMul`），并同步回写 `js/mountains.js` 北京 15 座与 `js/mountains_cn.js` 三山五岳 8 座定义中的 `levelMul / diffMul`。
+- 生产校准表复核（每山每档 560 局）：北京 15 座 简单 67.9–77.9% / 中等 23.9–43.4% / 地狱 3.0–8.4%；三山五岳 8 座 简单 64.6–72.7% / 中等 22.9–37.5% / 地狱 3.4–7.7%；省份抽样 12 座平均 69.3 / 30.6 / 4.4%。精修后重点复核（每山每档 700 局）：香山 71.7/33.1/6.9、百花山 72.1/33.9/6.0、灵山 70.7/34.7/3.1、八达岭 75.4/35.4/7.0、阳台山 72.3/22.4/4.4、黄山 67.9/31.4/7.4、庐山 70.6/29.7/8.0、泰山 73.4/30.0/7.1、贡嘎山 71.6/36.0/6.6、珠穆朗玛峰 68.1/32.1/5.7。
+
+### 6. 验证
+- **语法**：`js/*.js`、`server.js` 全部 `node --check` 通过。
+- **单测（临时脚本）**：
+  - `xs_round19_test.js` **41/41**：323 座结构（8 景点 / 3 补给站 / 缆车 / 洗手间 / 地形 / 难度字段）、阳台山 1276 m、三山五岳 8 座、31 省 30×10、配置（`eventChance 0.5`、`guaranteedEventSteps []`、`lengthMul 2`、`cableOpenChance 0.2`、`closeMinute 1380`）、长度×2（单步进度 9→4.5、体力消耗 ×0.5、单步用时不变）、索道开放率 20.8%（n=600）、GM 恒开放、未开放拒绝 / 开放可乘、旧档缺省开放、弹窗率 50.8%（n=3000）、GM 四种交通工具在香山 / 黄山 / 珠穆朗玛峰 / 阳台山均直达山顶且普通玩家被拒、清新微风配乐切换 / 命名 / 持久化 / 未知回退。
+  - `xs_gm_coin_test.js` 更新为 323 座并新增「索道未开放被拒、GM 恒开放」后 **39/39**；`xs_difficulty_test.js` **22/22**。
+- **无头 Edge `cdp-wow-v8.js`**（1360×900 桌面 + 390×844 手机）：
+  - 标题「中国名山登顶记 3D · 奇幻版 · 全国 31 省名山 · 三山五岳 · 十二生肖卡通」，`hasWarcraft:false`，`?v=20261228f` 17 个脚本、0 旧版，统计 323 / 2584 / 969，分组标签 3 个，默认北京 15 座含阳台山。
+  - 三山五岳：8 座（黄山 / 庐山 / 雁荡山 / 泰山 / 华山 / 衡山 / 恒山 / 嵩山），选黄山详情 1864.8 m、`mountainPill` 更新；省份视图：省份下拉显示（`rowHidden:false`）31 项（北京→新疆），选四川 10 座（贡嘎山…西岭雪山）、选西藏 10 座（珠穆朗玛峰…冈仁波齐峰，8849 m）；回北京 15 座选阳台山：路线 8 站「大觉寺 / 古香道 / … / 阳台山主峰」。
+  - 生肖折叠：折叠 6 只 + 折叠条 + GM（共 8 张卡）；展开 12 只 + 折叠条 + GM（14 张）；再收起回到 8 张；展开后选「龙」保持展开并选中。
+  - 配乐面板 3 首，切「清新微风」后 `getTrack()='fresh'`、`trackName()='清新微风'`、`localStorage xs_music_track_v1='fresh'`、toast「🎵 已切换配乐：清新微风（空灵玻璃铃音 + 竹笛 + 轻拨弦的清晨山野）」。
+  - GM 登录 888 后 `gm:true`、`cableOpen:true`、`#gmTravelBar` 显示且 4 个按钮可见；依次点 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 均 `screen:result`、`outcome:summit`、进度 100、标题「登顶阳台山！🥇 第 1 名」、金币 +1、toast 对应「已乘「火车/汽车/飞机/火箭」直达山顶（GM 专属）」；结算页「再爬一次」可继续 GM 局。
+  - 普通玩家（虎）：`gm:false`、`#gmTravelBar` 隐藏；首次稳步推进 0%→4.5%（长度 ×2 生效）。索道未开放时调 `takeCableway()` toast「🎲 今日索道未开放（每局 20% 概率随机开放），本局请徒步登顶」、进度不变、金币不扣、`cableUsed:false`；改为开放后 toast「🚡 已乘「黄山观光索道」到达 85% 上站（已消耗 1 枚金币，剩余 4 枚）」、进度直达 `toP`、用时增加、`cableUsed:true`。
+  - `JS-ERRORS` 仅 favicon 404（`/favicon.ico` 经 curl 验证 404）与沙箱无外网导致的 jsdelivr 统计脚本 `ERR_CONNECTION_CLOSED`，无应用 JS 异常。截图 `wow-v8-sanyue.png / province.png / sound.png / gm-travel.png / gm-rocket-result.png / zodiac-section.png / zodiac-section-expanded.png / mobile.png / mobile-province.png` 人工检查排版正常（分组标签、省份下拉、三首配乐、生肖折叠条、GM 交通栏、手机端换行均正常）。
+- **文档**：`README.md` 全面改写为「中国名山登顶记 3D · 奇幻版」，`PROJECT_RECORD.md` 增加本第十九节；工作日志 `.workbuddy/memory/2026-12-28.md` 追加。

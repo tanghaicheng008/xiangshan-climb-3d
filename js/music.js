@@ -12,11 +12,11 @@
   var scene = 'home', weather = 'sunny', disaster = null;
   var timer = null, step = 0, nextTime = 0, nextBird = 0, nextFire = 0;
   var unavailable = false;
-  // 配乐风格二选一：penta = 原五声音阶山野配乐（默认）；aotai = 受参考页《鳌太线》启发的新曲「松林奇趣」（林间晨曲 + 奇趣游行）
+  // 配乐风格三选一：penta = 原五声音阶山野配乐（默认）；aotai = 受参考页《鳌太线》启发的新曲「松林奇趣」（林间晨曲 + 奇趣游行）；fresh = 新增「清新微风」（空灵玻璃铃音 + 竹笛 + 轻拨弦）
   var track = 'penta';
   try {
     var savedTrack = global.localStorage && global.localStorage.getItem('xs_music_track_v1');
-    if (savedTrack === 'aotai' || savedTrack === 'penta') track = savedTrack;
+    if (savedTrack === 'aotai' || savedTrack === 'penta' || savedTrack === 'fresh') track = savedTrack;
   } catch (e) { /* 隐私模式忽略 */ }
 
   var PENTA_MAJOR = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00, 987.77];
@@ -104,6 +104,12 @@
   }
 
   function beatDur() {
+    if (track === 'fresh') {
+      if (scene === 'disaster') return 0.36;
+      if (scene === 'climb') return 0.40;
+      if (scene === 'summit') return 0.42;
+      return 0.52;
+    }
     if (track === 'aotai') {
       if (scene === 'disaster') return 0.27;
       if (scene === 'climb') return 0.30;
@@ -277,6 +283,89 @@
     if (beat === 14 && bar % 2 === 1) flute(mf(chords[2] + 12), t, bd * 1.8, 0.045);
   }
 
+  // ===== 第三首配乐「清新微风」：空灵玻璃铃音 + 竹笛 + 轻拨弦，清晨山谷般的清爽感 =====
+  var FRESH = {
+    calm:   [74, -1, 78, -1, 81, 79, -1, 76, 74, -1, 71, 74, 76, -1, 78, -1],
+    climb:  [74, 78, 81, -1, 79, 76, 74, -1, 78, 81, 83, -1, 81, 79, 78, -1],
+    summit: [74, 78, 81, 86, 83, 81, 86, 88, 86, 83, 81, 78, 81, 86, 90, 93],
+    danger: [69, -1, 67, -1, 66, 64, 62, -1, 64, -1, 66, -1, 67, 66, 64, -1]
+  };
+  var FRESH_ROOTS = {
+    calm:   [50, 47, 43, 45],
+    climb:  [50, 50, 47, 45],
+    summit: [50, 55, 57, 52],
+    danger: [40, 40, 38, 40]
+  };
+  var FRESH_CHORDS = {
+    calm:   [[62, 66, 69], [59, 62, 66], [55, 59, 62], [57, 61, 64]],
+    climb:  [[62, 66, 69], [62, 66, 69], [59, 62, 66], [55, 59, 62]],
+    summit: [[62, 66, 69], [67, 71, 74], [69, 73, 76], [71, 75, 78]],
+    danger: [[52, 55, 59], [52, 55, 59], [50, 53, 57], [47, 50, 54]]
+  };
+
+  // 空灵玻璃铃音：缓慢起音 + 长尾音，像薄雾里的一阵清风
+  function glass(freq, t, dur, vol) {
+    if (!ac || !musicGain) return;
+    var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain();
+    var g2 = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq, t);
+    o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2.0, t);
+    g2.gain.value = 0.22; o2.connect(g2); g2.connect(g);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.18, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(musicGain); g.connect(reverb);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  }
+
+  function playStepFresh(i, t) {
+    var bar = Math.floor(i / 16), beat = i % 16, bd = beatDur();
+    var sc = scene === 'disaster' ? 'danger' : scene === 'summit' ? 'summit' : scene === 'climb' ? 'climb' : 'calm';
+    var pat = FRESH[sc], note = pat[beat];
+    var root = FRESH_ROOTS[sc][bar % 4], chords = FRESH_CHORDS[sc][bar % 4];
+
+    if (sc === 'danger') {
+      // 薄雾微雨：低沉柔和铺底 + 稀疏小调玻璃铃音，不喧宾夺主
+      if (beat === 0) pad([mf(root + 12), mf(chords[0]), mf(chords[2])], t, bd * 15.4, 0.03);
+      if (note > 0) glass(mf(note + 12), t, bd * 2.4, 0.05);
+      if (beat % 4 === 0) pluck(mf(root + 12), t, bd * 2.4, 0.045);
+      if (beat === 2 || beat === 10) shaker(t, 0.018);
+      if (beat === 8) drum(t, 0.05);
+      return;
+    }
+
+    if (sc === 'summit') {
+      // 云顶晴空：玻璃铃音与竹笛齐奏上行旋律
+      if (beat === 0) pad([mf(root), mf(chords[0]), mf(chords[2])], t, bd * 15.5, 0.042);
+      if (note > 0) { glass(mf(note + 12), t, bd * 2.2, 0.06); flute(mf(note), t, bd * 1.8, 0.05); }
+      if (beat % 4 === 0) horn(mf(root + 12), t, bd * 3.0, 0.04);
+      if (beat === 0 || beat === 8) chime(mf(86), t, 0.05);
+      if (beat % 4 === 2) shaker(t, 0.028);
+      return;
+    }
+
+    if (sc === 'calm') {
+      // 清晨微风：轻柔铺底 + 玻璃铃音主旋律 + 竹笛回响
+      if (beat === 0) pad([mf(root), mf(chords[1]), mf(chords[2])], t, bd * 15.8, 0.036);
+      if (note > 0) {
+        glass(mf(note + 12), t, bd * 2.8, 0.055);
+        if (beat % 4 === 0) flute(mf(note), t + bd * 0.08, bd * 2.2, 0.045);
+      }
+      if (beat % 4 === 2) shaker(t, 0.02);
+      if (beat === 0 && bar % 2 === 0) pluck(mf(root + 12), t, bd * 3.2, 0.05);
+      if (beat === 8) chords.forEach(function (m, k) { glass(mf(m + 24), t + k * bd * 0.22, bd * 2.0, 0.032); });
+      return;
+    }
+
+    // climb 山间徐行：空灵铃音 + 轻拨弦 + 竹笛点缀，清爽不急促
+    if (beat === 0) pad([mf(root), mf(chords[0]), mf(chords[2])], t, bd * 8.2, 0.03);
+    if (beat === 0 || beat === 8) pluck(mf(root + 12), t, bd * 1.9, 0.06);
+    if (beat === 4 || beat === 12) pluck(mf(root + 19), t, bd * 1.6, 0.045);
+    if (note > 0 && (beat % 2 === 0 || beat === 5 || beat === 11)) glass(mf(note + 12), t, bd * 2.0, 0.05);
+    if (beat % 4 === 1 || beat % 4 === 3) shaker(t, 0.022);
+    if (beat === 4 || beat === 12) flute(mf(chords[2] + 12), t, bd * 2.4, 0.04);
+  }
+
   // 古筝／木琴式拨弦：三角波基音 + 泛音 + 低通衰减
   function pluck(freq, t, dur, vol) {
     if (!ac || !musicGain) return;
@@ -432,6 +521,7 @@
     var horizon = ac.currentTime + 0.9;
     while (nextTime < horizon) {
       if (track === 'aotai') playStepParade(step, nextTime);
+      else if (track === 'fresh') playStepFresh(step, nextTime);
       else playStep(step, nextTime);
       step++;
       nextTime += beatDur();
@@ -544,7 +634,7 @@
   }
 
   function setTrack(id) {
-    var next = id === 'aotai' ? 'aotai' : 'penta';
+    var next = id === 'aotai' ? 'aotai' : id === 'fresh' ? 'fresh' : 'penta';
     if (next === track) return track;
     track = next;
     try { global.localStorage && global.localStorage.setItem('xs_music_track_v1', track); } catch (e) { /* 忽略 */ }
@@ -552,7 +642,7 @@
     applyScene();
     return track;
   }
-  function trackName() { return track === 'aotai' ? '松林奇趣' : '山野五声'; }
+  function trackName() { return track === 'aotai' ? '松林奇趣' : track === 'fresh' ? '清新微风' : '山野五声'; }
   function getTrack() { return track; }
 
   function preview() {
@@ -565,6 +655,16 @@
       [45, 52, 45, 52].forEach(function (m, i) { bassPizz(mf(m), t + i * 0.38, 0.3, 0.12); });
       glock(mf(88), t + 0.38, 0.055);
       glock(mf(93), t + 1.14, 0.05);
+      return true;
+    }
+    if (track === 'fresh') {
+      // 第三首「清新微风」试听：一串空灵玻璃铃音 + 竹笛轻扬
+      var fmList = [74, 78, 81, 86, 83, 81, 78, 74];
+      fmList.forEach(function (m, i) { glass(mf(m + 12), t + i * 0.24, 1.5, 0.09); });
+      flute(mf(81), t + 0.4, 1.6, 0.055);
+      flute(mf(86), t + 1.35, 1.6, 0.05);
+      shaker(t + 0.48, 0.03); shaker(t + 0.96, 0.03);
+      chime(mf(93), t + 1.9, 0.06);
       return true;
     }
     [0, 2, 4, 7, 9].forEach(function (idx, i) {

@@ -311,7 +311,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log('\n🏔 北京名山登顶记 3D · 联机服务器已启动');
+  console.log('\n🏔 中国名山登顶记 3D · 联机服务器已启动');
   console.log('   本机访问: http://' + HOST + ':' + PORT);
   console.log('   房间上限: ' + MAX_PLAYERS + ' 人；让局域网好友加入：node server.js --host 0.0.0.0 --port ' + PORT);
   console.log('   Ctrl+C 停止\n');

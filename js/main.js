@@ -1,4 +1,4 @@
-/* 北京名山登顶记 — 控制器：14 座山切换、景点手册、同款配音、生肖、灾害、补给站与 100 人联机 */
+/* 中国名山登顶记 — 控制器：全国名山切换（北京 / 三山五岳 / 31 省）、景点手册、同款配音、生肖、灾害、补给站与 100 人联机 */
 (function (global) {
   'use strict';
 
@@ -18,6 +18,8 @@
   var selectedKit = 'balanced';
   var selectedZodiac = 'tiger';
   var selectedMountain = 'xiangshan';
+  var mountainGroup = 'beijing';   // 选山分组：beijing | sanyue | province
+  var mountainProvince = '北京';    // 分组为 province 时当前选择的省份
   var onlineMode = false;
   var serverAvailable = false;
   var modalMode = null;
@@ -450,11 +452,46 @@
     }
   }
 
-  function selectMountain(id) {
-    if (!M.byId(id)) return;
-    selectedMountain = id;
-    var m = D.setMountain(id);
-    R.buildMountains(selectedMountain, selectMountain);
+  function mountainsNav() {
+    return { group: mountainGroup, province: mountainProvince, onGroup: pickMountainGroup, onProvince: pickProvince };
+  }
+  function mountainsInView() {
+    return M.LIST.filter(function (m) {
+      if (mountainGroup === 'province') return m.province === mountainProvince;
+      return m.group === mountainGroup;
+    });
+  }
+  function pickMountainGroup(g) {
+    mountainGroup = g;
+    if (g === 'province' && M.PROVINCES && M.PROVINCES.indexOf(mountainProvince) < 0) mountainProvince = '北京';
+    var list = mountainsInView();
+    if (!list.length) return;
+    if (!list.some(function (m) { return m.id === selectedMountain; })) selectMountain(list[0].id, true);
+    else R.buildMountains(selectedMountain, selectMountain, mountainsNav());
+  }
+  function pickProvince(name) {
+    mountainProvince = name;
+    mountainGroup = 'province';
+    var list = mountainsInView();
+    if (!list.length) return;
+    selectMountain(list[0].id, true);
+  }
+  // keepGroup=true：从分组导航进入时（如切到「全国 31 省 · 北京」复用北京 15 座）保持当前分组视图不被山自身的 group 覆盖
+  function selectMountain(id, keepGroup) {
+    var m = M.byId(id);
+    if (!m) return;
+    selectedMountain = m.id;
+    var stayProvince = mountainGroup === 'province' && m.province === mountainProvince;
+    if (keepGroup) {
+      if (m.group === 'province' && m.province) mountainProvince = m.province;
+    } else if (stayProvince) {
+      // 在「全国 31 省」当前省份视图内换山：保持省份分组与下拉不变
+    } else {
+      if (m.group) mountainGroup = m.group;
+      if (m.group === 'province' && m.province) mountainProvince = m.province;
+    }
+    m = D.setMountain(m.id);
+    R.buildMountains(selectedMountain, selectMountain, mountainsNav());
     R.buildProfile();
     $('homeSub').textContent = m.summary + ' ' + m.introVoice;
     if (W) {
@@ -536,7 +573,7 @@
     S.addLog(state, '以「' + Z.byId(selectedZodiac).name + '」从' + first.name + '出发，目标：' +
       last.name + '（海拔 ' + m.altTop + ' m）。', 'landmark');
     if (isGm) {
-      S.addLog(state, '👑 GM 账号特权已启用：全参数满值 · 体力 / 水分 / 时间锁定 · 无视所有灾害 · 免费直接上缆车 · 可一直加快脚步。', 'good');
+      S.addLog(state, '👑 GM 账号特权已启用：全参数满值 · 体力 / 水分 / 时间锁定 · 无视所有灾害 · 免费直接上缆车 · 可一直加快脚步 · 可乘 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 直达山顶。', 'good');
     } else {
       S.addLog(state, '💾 已开启自动存档；走满 5 步并完成走路动作后弹出难度选择（简单 / 中等 / 地狱）。', 'normal');
     }
@@ -590,6 +627,8 @@
     onlineMode = false;
     notifiedDown = {};
     selectedMountain = m.id;
+    if (m.group) mountainGroup = m.group;
+    if (m.group === 'province' && m.province) mountainProvince = m.province;
     selectedZodiac = st.zodiacId || selectedZodiac;
     selectedKit = st.kitId || selectedKit;
     D.setMountain(m.id);
@@ -611,7 +650,7 @@
     if ($('lobbyName')) $('lobbyName').value = state.playerName || '香山旅人';
     paintZodiacs();
     paintKits();
-    R.buildMountains(selectedMountain, selectMountain);
+    R.buildMountains(selectedMountain, selectMountain, mountainsNav());
     R.buildProfile();
     var restoredOffline = false;
     if (save.offline && N.importOfflineState) restoredOffline = N.importOfflineState(save.offline);
@@ -856,6 +895,7 @@
     if (!cw) { R.toast('本山暂无缆车'); return; }
     var gm = !!state.gm;
     if (!gm) {
+      if (state.cableOpen === false) { R.toast('🎲 今日索道未开放（每局 20% 概率随机开放），本局请徒步登顶'); return; }
       if (state.cableUsed) { R.toast('🚡 本局已乘坐过缆车'); return; }
       if (state.progress < cw.fromP - 6 || state.progress >= cw.toP) {
         R.toast('🚡 需走到「' + cw.name + '」下站附近（约 ' + cw.fromP + '% 处）才能乘缆车');
@@ -879,6 +919,22 @@
     syncAll();
     updateCoinUI();
     R.toast(res.msg + (gm ? '' : '（已消耗 1 枚金币，剩余 ' + S.loadCoins() + ' 枚）'));
+    if (res.result) handleResult(res.result);
+  }
+
+  // ===== GM 专属交通工具：火车 / 汽车 / 飞机 / 火箭直接上山顶 =====
+  function gmTravel(kind) {
+    if (!state || state.ended) return;
+    if (!state.gm) { R.toast('👑 仅 GM 账号可使用直达交通工具'); return; }
+    if (R.isModalOpen() || R.isSpotOpen()) return;
+    cancelPendingPrompt();
+    if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
+    var res = E.travelToSummit(state, kind);
+    if (!res.ok) { R.toast(res.msg); return; }
+    if (W && W.playLocomotion) W.playLocomotion();
+    if (A) A.play('landmark');
+    syncAll();
+    R.toast(res.msg);
     if (res.result) handleResult(res.result);
   }
 
@@ -1199,13 +1255,15 @@
     modalMode = 'help';
     modalChoices = [];
     var m = D.current();
+    var closeC = D.CONFIG.closeMinute || (15 * 60 + 30);
+    var closeTxt = (closeC < 600 ? '0' : '') + Math.floor(closeC / 60) + ':' + ((closeC % 60) < 10 ? '0' : '') + (closeC % 60);
     R.renderModal({
       tag: '📖 玩法说明',
-      title: '如何带着十二生肖登顶' + (m ? m.name : '北京名山'),
-      desc: '先从 14 座北京名山与长城中选一条路线，再挑一只可爱的卡通生肖和出发装备。每次「推进」都会沿三维山道向上，消耗体力、水分与时间，伴随自适应山野配乐与风景变化。',
+      title: '如何带着十二生肖登顶' + (m ? m.name : '中国名山'),
+      desc: '先从全国 31 省 300+ 座名山、⛩ 三山五岳专区与北京 15 座名山中选一条路线，再挑一只可爱的卡通生肖（默认展示前 6 只，其余可折叠展开）和出发装备。每次「推进」都会沿三维山道向上，消耗体力、水分与时间，伴随自适应山野配乐与风景变化。',
       extra:
         '<ul class="help-list">' +
-        '<li><b>目标</b>：在 15:30 清场前抵达 100% 的' + (m ? m.landmarks[m.landmarks.length - 1].name : '山顶') + '（海拔 ' + (m ? m.altTop : 575) + ' m），与同行登山者竞速排名。</li>' +
+        '<li><b>目标</b>：在 ' + closeTxt + ' 清场前抵达 100% 的' + (m ? m.landmarks[m.landmarks.length - 1].name : '山顶') + '（海拔 ' + (m ? m.altTop : 575) + ' m），与同行登山者竞速排名。所有山的路线长度与用时均为加长版（×2）。</li>' +
         '<li><b>新手指导与三档难度</b>：第一次开始游戏会显示新手指导，逐一用箭头说明全部按键；<b>走满 5 步并完成走路动作后</b>才弹出 <b>简单 / 中等 / 地狱</b> 三档难度选择（模拟通过率约 70% / 30% / 5%），也可点顶部难度标签随时切换。离线 12 生肖 NPC 与你<b>同一起跑线</b>，全部从 0% 出发。</li>' +
         '<li><b>自动存档</b>：每一步都会把当前局（进度、难度、离线同伴位置）自动保存到本机；刷新或关闭页面后，首页点「📂 继续上次攀登」即可接着爬；结算后存档自动清除。</li>' +
         '<li><b>正确操作才安全</b>：灾害持续、险陡坡或扭伤时<b>严禁「加快脚步」</b>，否则直接失足失败；灾害弹窗里标有 ⚠ 的错误处置（山脊抗雷、顶风硬闯、冲碎石坡、冒雨赶路）也会立刻判负。</li>' +
@@ -1216,11 +1274,13 @@
         '<li><b>五类灾害</b>：雷电、暴风雪、山体震动、暴雨与<b>暴风</b>会突然袭来并持续数步，消耗加剧，可就近躲进补给站解除；灾害弹窗里标 ⚠ 的错误处置会直接判负。</li>' +
         '<li><b>补给站与关门</b>：路过 🏠 标记的驿站时按 <b>F</b> 进站补给休整、解除灾害并领取物资，但<b>每处补给站首次上门有 50% 概率不开门</b>（铁门上锁、白跑一趟耗时 +3 分钟），只能继续向前到下一处；与队友同站可获结伴减耗。</li>' +
         '<li><b>美食嘉年华</b>：每局有 <b>3% 概率</b> 在山腰出现 🎪 美食嘉年华（路线与提示条会有标记），走到附近按 <b>F</b> 进入即可让体力、水分、兴致全满，解除扭伤与灾害，四种补给各 +1。</li>' +
-        '<li><b>缆车与洗手间</b>：<b>14 座山全部设有缆车</b>（香山、云蒙山、八达岭、慕田峪为真实索道，其余为游戏内观光缆车；3D 吊椅 / 吊箱循环运行）。走到缆车下站附近（约 12%–25% 处），路线面板会出现缆车条，按 <b>C</b> 或点按钮花 <b>1 枚金币</b>即可凌空直达上站；GM 账号任意进度都能免费直接上缆车。14 座山的入口与半山补给点旁都设有生态洗手间，路线详情里可查看。</li>' +
+        '<li><b>缆车与洗手间</b>：<b>每座名山都设有缆车 / 索道</b>（3D 吊椅 / 吊箱循环运行），但<b>每局只有 20% 概率随机开放</b>：开局未开放时本局暂停运营，不能乘坐（GM 不受限）。索道开放时走到缆车下站附近（约 12%–25% 处），路线面板会出现缆车条，按 <b>C</b> 或点按钮花 <b>1 枚金币</b>即可凌空直达上站；GM 账号任意进度都能免费直接上缆车。每座名山的入口与半山补给点旁都设有生态洗手间，路线详情里可查看。</li>' +
         '<li><b>金币与免死</b>：<b>每通关（登顶）一次奖励 1 枚金币</b>（本机永久保存）。金币有两种用途：① 本局即将失败时弹出询问，可花 1 枚<b>免死一次</b>（体力 / 水分 / 兴致恢复到 70 并解除灾害与扭伤，每局限 1 次）；② 在缆车下站花 1 枚<b>乘缆车</b>直达上站（每局限 1 次）。</li>' +
-        '<li><b>GM 账号</b>：生肖选择区末尾有「👑 GM 账号」卡片，点击后<b>单独输入密码 888</b> 登录。GM 账号所有参数全满（体力 / 水分 / 兴致 100、补给 99）、无视所有灾害、体力 / 水分 / 时间全部锁定，可以一直前进与加快脚步且<b>前进无提示</b>，可按 <b>←</b> 或点「⬅ 往后倒退」自由后退（无提示），并可免费直接上缆车（离线体验，不参与联机房间）。</li>' +
+        '<li><b>GM 账号</b>：生肖选择区末尾有「👑 GM 账号」卡片，点击后<b>单独输入密码 888</b> 登录。GM 账号所有参数全满（体力 / 水分 / 兴致 100、补给 99）、无视所有灾害、体力 / 水分 / 时间全部锁定，可以一直前进与加快脚步且<b>前进无提示</b>，可按 <b>←</b> 或点「⬅ 往后倒退」自由后退（无提示），并可免费直接上缆车（离线体验，不参与联机房间）。<b>本轮新增 GM 专属交通工具</b>：操作区「👑 GM 直达山顶」里的 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭，点一下直接登顶结算。</li>' +
+        '<li><b>✨ 本轮新玩法</b>：① 游戏更名为<b>「中国名山登顶记」</b>，新增<b>阳台山</b>，全国 <b>31 省</b>各收录 10 座名山（共 300+ 座），并把<b>三山五岳</b>单独做成专区；② 所有山的<b>长度与用时 ×2</b>；③ 每次推进<b>弹窗概率 50%</b>；④ 索道<b>每局 20% 概率随机开放</b>；⑤ 内置<b>三套配乐</b>，新增「🌿 清新微风」。</li>' +
+        '<li><b>体验风景</b>：按 <b>G</b> 或点 🌄 观景；F 进站补给 · C 乘缆车 · M 景点 · P 声音设置 · V 视角 · H 帮助。</li>' +
         '<li><b>走 5 步后等 1 秒出提示 · 随机往后退 20% · 下山离开</b>：12 生肖玩家点击「稳步攀登」或「加快脚步」时，人物先播完走路动作（走 5 步 ↔ 蹦 3 步交替），<b>再等待 1 秒</b>才弹出提示。每次提示都会多一个「<b>⛰ 下山离开</b>」选项（直接返回选山界面，<b>下山没有二次提示</b>，不计通关金币）；提示中还<b>随机出现</b>「<b>⬅ 往后退（回退 20%）</b>」，不判失败、不再弹提示。</li>' +
-        '<li><b>配音与配乐</b>：<b>默认不自动朗读介绍</b>；点 🔊 按钮可手动朗读景点／事件／结语，或在上角 🎧 面板切换「自动旁白」。内置两套配乐可二选一：<b>山野五声（默认）</b>与<b>松林奇趣</b>，以及风、雨、溪流、鸟鸣、炉火、暴风环境音，可开关与调音量。</li>' +
+        '<li><b>配音与配乐</b>：<b>默认不自动朗读介绍</b>；点 🔊 按钮可手动朗读景点／事件／结语，或在上角 🎧 面板切换「自动旁白」。内置三套配乐可三选一：<b>山野五声（默认）</b>、<b>松林奇趣</b>与<b>清新微风</b>，以及风、雨、溪流、鸟鸣、炉火、暴风环境音，可开关与调音量。</li>' +
         '<li><b>观景与歇脚</b>：按 <b>G</b> 或点 🌄 进入实景观景；「原地休整」「进站补给」会自动切到石阶歇脚／木屋炉火的近景镜头，天光随时间推移变化。</li>' +
         '<li><b>联机与离线同行</b>：启动 <code>node server.js</code> 后同一房间最多 100 人在线同屏（3D 同屏渲染离你最近的 24 位）；挑战失败的玩家会<b>倒在路旁</b>被同房间的人看到并弹出提示。离线或直接打开页面则由 12 生肖同行（11 位 AI 伙伴）。</li>' +
         '<li><b>操作</b>：空格稳步前进 · ↑ 加快脚步 · ↓ 慢行 · R 休整 · F 进站 / 进入嘉年华 · C 乘缆车 · ←（GM 往后倒退）· 1–4 补给 / 弹窗选项 · M 景点 · G 观景 · P 声音设置 · V 视角 · H 帮助 · 顶部难度标签可切换简单 / 中等 / 地狱。</li>' +
@@ -1332,7 +1392,9 @@
         MU.unlock();
         MU.setTrack(this.dataset.track);
         paintSoundPanel();
-        R.toast('🎵 已切换配乐：' + MU.trackName() + (MU.getTrack() === 'aotai' ? '（松林晨曲 + 奇趣游行）' : '（原五声音阶山野配乐）'));
+        var tn = MU.getTrack();
+        var tdesc = tn === 'fresh' ? '（空灵玻璃铃音 + 竹笛 + 轻拨弦的清晨山野）' : (tn === 'aotai' ? '（松林晨曲 + 奇趣游行）' : '（原五声音阶山野配乐）');
+        R.toast('🎵 已切换配乐：' + MU.trackName() + tdesc);
       });
     }
     if ($('musicToggle')) $('musicToggle').addEventListener('change', function () {
@@ -1422,12 +1484,23 @@
   }
 
   function bind() {
-    R.buildMountains(selectedMountain, selectMountain);
+    R.buildMountains(selectedMountain, selectMountain, mountainsNav());
     paintZodiacs();
     paintKits();
     R.buildProfile();
     var m = D.current();
     $('homeSub').textContent = m.summary + ' ' + m.introVoice;
+    // 首页统计按实际数据动态计算
+    if (M && M.LIST) {
+      var nSpots = 0, nStations = 0;
+      for (var si = 0; si < M.LIST.length; si++) {
+        nSpots += (M.LIST[si].landmarks || []).length;
+        nStations += (M.LIST[si].stations || []).length;
+      }
+      if ($('statMountains')) $('statMountains').textContent = M.LIST.length;
+      if ($('statSpots')) $('statSpots').textContent = nSpots;
+      if ($('statStations')) $('statStations').textContent = nStations;
+    }
     bindSoundPanel();
 
     if (!W || !W.init($('world'))) {
@@ -1493,6 +1566,12 @@
     $('restartBtn').addEventListener('click', startGame);
     if ($('resumeBtn')) $('resumeBtn').addEventListener('click', resumeGame);
     if ($('cableBtn')) $('cableBtn').addEventListener('click', takeCableway);
+    if ($('gmTravelBar')) {
+      var travelBtns = document.querySelectorAll('#gmTravelBar .gm-travel-btn');
+      for (var ti = 0; ti < travelBtns.length; ti++) {
+        travelBtns[ti].addEventListener('click', function () { gmTravel(this.dataset.travel); });
+      }
+    }
     if ($('backBtn')) $('backBtn').addEventListener('click', goBackward);
     if ($('gmLoginBtn')) $('gmLoginBtn').addEventListener('click', submitGmLogin);
     if ($('gmCancelBtn')) $('gmCancelBtn').addEventListener('click', closeGmLogin);
@@ -1643,6 +1722,7 @@
     showDifficultyModal: showDifficultyModal,
     chooseDifficulty: chooseDifficulty,
     takeCableway: takeCableway,
+    gmTravel: gmTravel,
     goBackward: goBackward,
     retreatStep: retreatStep,
     descendMountain: descendMountain,

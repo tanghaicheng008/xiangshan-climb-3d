@@ -1,4 +1,4 @@
-/* 北京名山系列 — 全局配置、装备、天气、通用随机事件与灾害；路线/景点/补给站由当前山峰提供 */
+/* 中国名山登顶记系列 — 全局配置、装备、天气、通用随机事件与灾害；路线/景点/补给站由当前山峰提供 */
 (function (global) {
   'use strict';
 
@@ -9,8 +9,10 @@
     startHour: 8,
     closeMinute: 15 * 60 + 30, // 15:30 景区清场（高难度收紧，原 16:30）
     maxStat: 100,
-    eventChance: 0.54,        // 每次推进触发事件的概率
-    guaranteedEventSteps: [2, 5, 8, 11], // 保底事件步数，保证体验起伏
+    eventChance: 0.5,        // 每次推进触发事件/弹窗的概率（50%）
+    guaranteedEventSteps: [], // 不再保底触发，完全按 50% 概率随机弹窗
+    lengthMul: 2,            // 所有山的路线长度与时间 ×2（同步缩放单步消耗与时限，保持三档通过率）
+    cableOpenChance: 0.2,    // 索道 / 缆车每局随机开放的概率（20%；GM 不受限制）
     weatherShiftEvery: 3,     // 每 3 次推进重新掷天气
     disasterChance: 0.40,     // 基础灾害触发概率（随海拔上升）
     disasterCooldown: 3,      // 两次灾害之间的最小推进步数
@@ -342,6 +344,9 @@
 
   function setMountain(id) {
     current = M ? M.byId(id) : current;
+    // 所有山长度与时间 ×2：时限随山长度按 CONFIG.lengthMul 同步放大（08:00 出发，原 15:30 清场 → 23:00）
+    var lenMul = CONFIG.lengthMul || 1;
+    CONFIG.closeMinute = CONFIG.startHour * 60 + Math.round(450 * lenMul);
     ROUTE = current.landmarks.map(function (n) {
       return { progress: n.p, name: n.name, alt: n.alt, altitude: n.alt, grade: n.grade, scene: n.scene,
         intro: n.intro, voice: n.voice, icon: n.icon, type: n.type };

@@ -23,11 +23,53 @@
     return '★'.repeat(Math.max(1, Math.min(5, n || 1))) + '☆'.repeat(Math.max(0, 5 - (n || 1)));
   }
 
-  function buildMountains(selectedId, onPick) {
+  var MOUNTAIN_GROUPS = [
+    { id: 'beijing', label: '🏙 北京 · 15 座' },
+    { id: 'sanyue', label: '⛩ 三山五岳 · 8 座' },
+    { id: 'province', label: '🗺 全国 31 省 · 315 座' }
+  ];
+
+  function buildMountains(selectedId, onPick, nav) {
     var grid = $('mountainGrid');
     if (!grid || !M) return;
+    nav = nav || {};
+    var cur = M.byId(selectedId) || {};
+    var group = nav.group || cur.group || 'beijing';
+    var province = nav.province || cur.province || '北京';
+
+    // 分组标签：北京 / 三山五岳 / 全国 31 省
+    var tabs = $('mountainTabs');
+    if (tabs) {
+      tabs.innerHTML = '';
+      MOUNTAIN_GROUPS.forEach(function (g) {
+        var b = el('button', 'm-group-btn' + (g.id === group ? ' selected' : ''), g.label);
+        b.type = 'button';
+        b.dataset.group = g.id;
+        b.addEventListener('click', function () { if (nav.onGroup) nav.onGroup(g.id); });
+        tabs.appendChild(b);
+      });
+    }
+    // 省份下拉（选中「全国 31 省」时显示）
+    var row = $('provinceRow'), sel = $('provinceSelect');
+    if (row) row.hidden = group !== 'province';
+    if (sel && M.PROVINCES) {
+      if (!sel.options.length) {
+        M.PROVINCES.forEach(function (pn) {
+          var o = document.createElement('option');
+          o.value = pn; o.textContent = pn;
+          sel.appendChild(o);
+        });
+      }
+      if (sel.value !== province) sel.value = province;
+      sel.onchange = function () { if (nav.onProvince) nav.onProvince(sel.value); };
+    }
+
+    var list = M.LIST.filter(function (m) {
+      if (group === 'province') return m.province === province;
+      return m.group === group;
+    });
     grid.innerHTML = '';
-    M.LIST.forEach(function (m) {
+    list.forEach(function (m) {
       var btn = el('button', 'mountain-card' + (m.id === selectedId ? ' selected' : ''));
       btn.type = 'button';
       btn.dataset.mountain = m.id;
@@ -79,10 +121,16 @@
     return n;
   }
 
+  var zodiacExpanded = false; // 生肖卡片默认只显示前 6 个，其余折叠
+
   function buildZodiacs(selectedId, onPick) {
     var grid = $('zodiacGrid');
     grid.innerHTML = '';
-    Z.ZODIACS.forEach(function (z) {
+    var selIdx = -1;
+    Z.ZODIACS.forEach(function (z, i) { if (z.id === selectedId) selIdx = i; });
+    if (selIdx >= 6) zodiacExpanded = true; // 选中的生肖在被折叠的后半区时自动展开
+    var shown = zodiacExpanded ? Z.ZODIACS : Z.ZODIACS.slice(0, 6);
+    shown.forEach(function (z) {
       var btn = el('button', 'zodiac-card' + (z.id === selectedId ? ' selected' : ''));
       btn.type = 'button';
       btn.dataset.zodiac = z.id;
@@ -96,6 +144,14 @@
       btn.addEventListener('click', function () { onPick(z.id); });
       grid.appendChild(btn);
     });
+    // 折叠 / 展开其余 6 个生肖
+    var more = el('button', 'zodiac-card zodiac-more-btn');
+    more.type = 'button';
+    more.title = zodiacExpanded ? '收起后半区生肖' : '展开其余 6 个生肖';
+    more.appendChild(el('b', '', zodiacExpanded ? '收起 ▴' : '展开其余 6 个'));
+    more.appendChild(el('small', '', zodiacExpanded ? '只显示前 6 个' : '还有 6 个生肖'));
+    more.addEventListener('click', function () { zodiacExpanded = !zodiacExpanded; buildZodiacs(selectedId, onPick); });
+    grid.appendChild(more);
     // 生肖之后追加 GM 账号入口（单独输入密码 888 登录）
     var gm = Z.GM_ACCOUNT || { id: 'gm', name: 'GM 管理员', tag: '全满 · 无视灾害' };
     var gmBtn = el('button', 'zodiac-card zodiac-card-gm' + (selectedId === 'gm' ? ' selected' : ''));
@@ -339,6 +395,10 @@
     if (gm) {
       $('cableTip').textContent = '👑 GM 直接上缆车 · 免费直达 ' + cw.toP + '% 上站（时间已锁定）';
       if (btn) { btn.disabled = false; btn.innerHTML = '直接上缆车 <kbd>C</kbd>'; }
+    } else if (!state.cableOpen) {
+      // 索道每局随机开放 20%：未开放时提示停运（GM 不受限）
+      $('cableTip').textContent = '🎲 今日索道未开放（每局 20% 概率随机开放，本局暂停运营）';
+      if (btn) { btn.disabled = true; btn.innerHTML = '索道未开放 <kbd>C</kbd>'; }
     } else if (coins >= 1) {
       $('cableTip').textContent = '🪙 1 金币乘缆车直达 ' + cw.toP + '% 上站（现有 ' + coins + ' 枚）';
       if (btn) { btn.disabled = false; btn.innerHTML = '乘缆车 🪙1 <kbd>C</kbd>'; }
@@ -434,6 +494,7 @@
     renderCarnival(state);
     renderCable(state);
     renderDifficulty(state);
+    if ($('gmTravelBar')) $('gmTravelBar').hidden = !(state && state.gm);
     var mountain = D.current ? D.current() : null;
     if ($('mountainPill') && mountain) $('mountainPill').textContent = mountain.icon + ' ' + mountain.name;
     $('placePill').textContent = (node.leaf || node.icon || '📍') + ' ' + node.name;

@@ -62,6 +62,7 @@
       difficultyChosen: isGm,   // 是否已经在弹窗里选择了难度（GM 无需选择难度）
       restUsed: 0,              // 本局已用「原地休整」次数（上限由每座山的 restLimit 决定）
       cableUsed: false,         // 本局是否已乘坐过缆车（普通玩家每局 1 次，GM 不限）
+      cableOpen: isGm ? true : (global.Math.random() < (C.cableOpenChance !== undefined ? C.cableOpenChance : 0.2)), // 本局索道是否随机开放（20%）
       reviveUsed: false,        // 本局是否已用金币免死（每局限 1 次）
       supplies: isGm ? { water: 99, snack: 99, tea: 99, bandage: 99 } : Object.assign({}, kit.supplies),
       status: { injured: false },
@@ -254,6 +255,7 @@
     if (s.difficultyChosen === undefined) s.difficultyChosen = false;
     if (s.walkSteps === undefined) s.walkSteps = 0;
     if (s.cableUsed === undefined) s.cableUsed = false;
+    if (s.cableOpen === undefined) s.cableOpen = true;
     if (s.reviveUsed === undefined) s.reviveUsed = false;
     if (s.gm === undefined) s.gm = s.zodiacId === 'gm';
     if (!s.closedHouses) s.closedHouses = {};
