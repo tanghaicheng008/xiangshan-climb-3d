@@ -379,4 +379,6 @@ js/
 - **截图目检**：`r20_home_locked / r20_play_normal / r20_gm_rocket / r20_result / r20_home_unlocked / r20_cable_ride / r20_v_train2 / r20_v_rocket / r20_v_orbit2 / r20_m_home_locked / r20_m_play` 均正常；手机端 390×844 无横向溢出，下山按钮单列整宽。
 
 ### 7. 保存（2026-12-29）
-- 本地 `xiangshan-climb-wow/` 为完整开发版；同步到 GitHub 绑定目录 `xiangshan-climb-3d/` 并 commit / push；使用 `xiangshan-climb-3d` 重新发布线上 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`。
+- 本地 `xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 确认一致，排除 `.git` / `.workbuddy`）。
+- **GitHub**：功能提交 `4c2d4b3`（`feat: 真实雪山营地、高海拔协作提示与吸氧、雪崩/暴风、GM 交通特效分段推进、缆车乘坐特效、360° 环绕结算、金币与进山费、生肖与省份逐级解锁、记录名字与时间`，11 个文件，+1451 / −233）已推送 `origin/main`（推送输出 `2f84f0a..4c2d4b3  main -> main`）。
+- **线上**：用 `xiangshan-climb-3d/`（已是新版，发布后未还原）重新部署成功，链接不变 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`（`verified: true`）；`curl` 核对线上 `index.html` 含 `?v=20261229a`、`js/world.js` 含 `playSummitOrbit`。可在「设置—数据管理—应用」中管理该应用。
