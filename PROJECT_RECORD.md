@@ -277,4 +277,4 @@ js/
 - **验证**：
   - `node --check js/*.js` 全过；旧单测 `xs_gm_coin_test.js` 37/37、`xs_difficulty_test.js` 22/22 全过（引擎与数据未改动，三档难度不受影响）。
   - 无头 Edge `cdp-wow-v7.js`：版本 `20261228e`（15 个脚本、0 旧版）；14/14 山有缆车；关闭随机事件与灾害后连续 10 次稳步推进，提示中「⬅ 往后退（回退 20%）」出现 3 次、未出现 7 次（随机性确认），每次均含「下山离开」；点击后退时进度 27%→7%（−20%）、耗时 +3 分钟、无额外弹窗（另两次 16%→0%、9%→0% 为触及 0% 下限钳位）；GM 快速前进无弹窗，点「往后倒退」14%→8%，数值保持 100/100/100/0；0 JS 异常（仅 favicon 404）。截图 `wow-v7-retreat20.png` 人工检查排版正常。
-- **保存**：本地 `xiangshan-climb-wow/` 与 `xiangshan-climb-3d/` 同步为 `?v=20261228e` 完整版；`xiangshan-climb-3d` 提交并推送 `origin/main`（GitHub 仓库 `tanghaicheng008/xiangshan-climb-3d`）。线上分享链接本次未重新部署。
+- **保存**：本地 `xiangshan-climb-wow/` 与 `xiangshan-climb-3d/` 同步为 `?v=20261228e` 完整版；`xiangshan-climb-3d` 提交（`a7877ba`）并推送 `origin/main`（GitHub 仓库 `tanghaicheng008/xiangshan-climb-3d`）。线上分享链接本次未重新部署。
