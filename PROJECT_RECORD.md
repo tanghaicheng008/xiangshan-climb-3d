@@ -427,4 +427,4 @@ js/
 ### 6. 保存（2026-12-29）
 - 本地 `xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 确认一致，排除 `.git` / `.workbuddy`）。
 - **GitHub**：功能提交 `b397a96`（`feat: 提示框去下山离开与随机后退10%、开局装备三选一、难度不写通过率、飞机救援（6000m+首免/7000m+1币）、超级徒步大佬账号、默认登山小白与dust2、2币改房名、离线24生肖、500人房间、首页介绍折叠`，13 个文件）已推送 `origin/main`（`git ls-remote origin HEAD` 核对为 `b397a96`；推送过程中代理多次 502，重试第 5 次成功）。
-- **线上**：本轮用户消息未明确要求更新线上，部署工具提示需确认，故暂未重新部署；线上仍为上一版（`?v=20261229a`）。待用户确认后用 `xiangshan-climb-3d/` 部署并核对 `?v=20261229b`。
+- **线上**：用户确认后已用 `workbuddy_sites_deploy` 重新部署 `xiangshan-climb-3d/` 成功（`verified:true`，`sandboxId: itsu7r6mxynowvtuvasjwf7q5zypzst3a3iytxx7`）；分享链接不变：`https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`。curl 核对线上 `index.html` 含 19 处 `?v=20261229b`，带 `sharecode` 拉取线上 `js/main.js`（111484 字节）确认含 `callPlaneRescue / activateHiker / RETREAT_CHANCE / 超级徒步大佬`，线上已更新为第二十一轮版本。
