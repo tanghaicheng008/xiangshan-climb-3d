@@ -1840,3 +1840,243 @@ body:not([data-ui="tech"]) #backBtn kbd,
 body:not([data-ui="tech"]) #gmDescendBtn kbd {
   color: #000;
 }
+
+/* ========== 第二十七轮：全屏无遮挡实景（下山 / 结算 / 赛车 / 拳击 / GM） · 提示缩小 · 底部控件 · 亮底黑字 ========== */
+/* 1. 提示与字幕全部缩小并贴边，绝不遮挡画面中央 */
+.toast {
+  left: auto !important; right: 10px !important; bottom: 8px !important;
+  transform: none !important; max-width: min(260px, 58vw) !important;
+  padding: 4px 9px !important; font-size: 10px !important; line-height: 1.4 !important;
+  border-radius: 8px !important; background: rgba(34, 51, 42, .84) !important;
+  color: #fff !important; z-index: 30 !important;
+}
+.subtitle-bar {
+  left: 10px !important; right: auto !important; bottom: 8px !important; transform: none !important;
+  max-width: min(300px, 52vw) !important; padding: 5px 9px !important; font-size: 10.5px !important;
+  border-radius: 8px !important;
+}
+.disaster-banner {
+  left: 10px !important; top: 62px !important; transform: none !important;
+  max-width: min(260px, 60vw) !important; padding: 4px 8px !important; border-radius: 8px !important;
+  font-size: 10px !important; color: #000 !important;
+  background: linear-gradient(120deg, #ffd9b3, #f6b27a) !important; border: 1px solid rgba(120, 60, 30, .3) !important;
+}
+.disaster-banner b, .disaster-banner small { font-size: 10px !important; }
+.hud-tip { font-size: 10px !important; }
+
+/* 2. 冠军下山：全屏 3D 实景 + 底部一条紧凑控制栏（无遮罩 / 无居中卡片 / 无假座舱） */
+.descent-overlay {
+  position: fixed !important; inset: auto 0 0 0 !important; z-index: 52 !important;
+  display: block !important; align-items: flex-end !important; justify-content: center !important;
+  background: transparent !important; backdrop-filter: none !important;
+  padding: 0 10px 8px !important; pointer-events: none !important;
+}
+.descent-overlay[hidden] { display: none !important; }
+.descent-card {
+  width: min(820px, 100%) !important; max-height: none !important; overflow: visible !important;
+  margin: 0 auto !important; padding: 6px 10px !important;
+  background: rgba(251, 247, 238, .88) !important; border: 1px solid rgba(34, 51, 42, .14) !important;
+  border-radius: 12px !important; box-shadow: 0 6px 18px rgba(10, 20, 34, .18) !important;
+  pointer-events: auto !important;
+}
+.descent-head { display: none !important; }
+.descent-choices { display: flex !important; gap: 6px !important; }
+.descent-vehicle {
+  flex: 1 1 0 !important; flex-direction: row !important; align-items: center !important;
+  justify-content: center !important; gap: 5px !important; padding: 5px 8px !important; border-radius: 8px !important;
+}
+.descent-vehicle b { font-size: 12px !important; }
+.descent-vehicle small { display: none !important; }
+.descent-controls { margin-top: 5px !important; gap: 4px !important; }
+.descent-btn-row { flex-wrap: nowrap !important; }
+.descent-btn-row button, .race-btn-row button { padding: 4px 6px !important; font-size: 10.5px !important; }
+.descent-pedals, .race-pedals { flex-wrap: nowrap !important; }
+.descent-pedals button, .race-pedals button { flex: 1 1 0 !important; min-width: 0 !important; white-space: nowrap !important; }
+.pedal-brake { border-color: #d46a4a !important; background: rgba(212, 106, 74, .16) !important; font-weight: 900 !important; }
+.descent-meter { margin-top: 5px !important; font-size: 10.5px !important; }
+.descent-progress { height: 4px !important; margin: 4px 0 !important; }
+.descent-actions { gap: 6px !important; }
+.descent-actions .btn { padding: 4px 10px !important; font-size: 11px !important; }
+body[data-descent="ride"] .descent-card { width: min(680px, 100%) !important; }
+
+/* 3. 结算画面：再缩小并贴左下角，3D 领奖台与山景完整可见 */
+.screen-result {
+  position: fixed !important; inset: auto 0 0 0 !important; height: auto !important;
+  padding: 0 10px 8px !important; display: block !important; overflow: visible !important;
+  pointer-events: none !important;
+}
+.screen-result .result-card {
+  width: min(390px, calc(100vw - 20px)) !important; max-height: 42vh !important; overflow: auto !important;
+  display: block !important; margin: 0 !important; padding: 8px 11px !important;
+  background: rgba(251, 247, 238, .92) !important; border: 1px solid rgba(34, 51, 42, .14) !important;
+  border-radius: 12px !important; box-shadow: 0 8px 22px rgba(10, 20, 34, .2) !important;
+  pointer-events: auto !important;
+}
+.result-stage { display: none !important; }
+.result-main {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  backdrop-filter: none !important; padding: 0 !important; text-align: left !important;
+}
+.result-badge { font-size: 10px !important; padding: 2px 8px !important; }
+.result-main .grade {
+  display: inline-block !important; width: 26px !important; height: 26px !important;
+  margin: 5px 6px 2px 0 !important; font-size: 15px !important; vertical-align: middle !important;
+}
+.result-main h1 { display: inline-block !important; margin: 0 0 3px !important; font-size: 15px !important; }
+.result-main .result-desc { margin: 0 0 5px !important; font-size: 10.5px !important; line-height: 1.45 !important; }
+.result-mini-row { display: flex !important; gap: 6px !important; margin: 4px 0 !important; }
+.result-mini { padding: 4px 8px !important; border-radius: 8px !important; }
+.result-mini .rm-label { font-size: 9.5px !important; }
+.result-mini .rm-value { font-size: 12px !important; }
+.result-mini .rank-medal { padding: 2px 8px !important; font-size: 11px !important; margin: 0 !important; }
+.result-mini .rm-sub { font-size: 9.5px !important; }
+.result-fold { margin-top: 3px !important; }
+.result-fold > summary { padding: 3px 6px !important; font-size: 10px !important; }
+.result-fold > summary::after { font-size: 9.5px !important; }
+.result-fold .result-grid, .result-fold .result-ranking, .result-fold .result-history, .result-fold .result-quote {
+  font-size: 10px !important; padding: 6px 8px !important;
+}
+.result-actions { gap: 5px !important; margin-top: 6px !important; }
+.result-actions .btn, .result-actions .btn-lg { padding: 4px 9px !important; font-size: 10.5px !important; }
+
+/* 4. 赛车场：比赛时全屏 3D，HUD 贴顶、左右前后与右面刹车贴底，中间零遮挡 */
+body[data-racing="1"] .screen-race {
+  position: fixed !important; inset: 0 !important; padding: 0 !important;
+  display: block !important; overflow: hidden !important; pointer-events: none !important;
+}
+body[data-racing="1"] .race-card {
+  position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
+  margin: 0 !important; padding: 0 !important; background: transparent !important;
+  border: 0 !important; box-shadow: none !important; border-radius: 0 !important;
+  display: flex !important; flex-direction: column !important; justify-content: space-between !important;
+  pointer-events: none !important;
+}
+body[data-racing="1"] .race-head { display: none !important; }
+body[data-racing="1"] .race-setup { display: none !important; }
+body[data-racing="1"] .race-live {
+  position: static !important; display: flex !important; flex-direction: column !important;
+  justify-content: space-between !important; flex: 1 !important; padding: 62px 10px 8px !important;
+}
+body[data-racing="1"] .race-hud {
+  margin: 0 !important; justify-content: center !important; gap: 5px !important;
+  pointer-events: none !important; flex-wrap: wrap !important;
+}
+body[data-racing="1"] .race-pill {
+  background: rgba(251, 247, 238, .86) !important; color: #000 !important;
+  padding: 3px 7px !important; font-size: 10px !important;
+}
+body[data-racing="1"] .race-progress {
+  position: absolute !important; top: 92px !important; left: 10px !important; right: 10px !important;
+  height: 4px !important; margin: 0 !important;
+}
+body[data-racing="1"] .race-controls {
+  pointer-events: auto !important; margin: 0 auto !important; width: min(760px, 100%) !important;
+  background: rgba(251, 247, 238, .88) !important; border: 1px solid rgba(34, 51, 42, .14) !important;
+  border-radius: 12px !important; padding: 6px 8px !important; gap: 5px !important;
+  box-shadow: 0 6px 18px rgba(10, 20, 34, .18) !important;
+}
+body[data-racing="1"] .race-btn-row { justify-content: center !important; flex-wrap: nowrap !important; }
+body[data-racing="1"] .race-quit {
+  position: absolute !important; top: 62px !important; right: 10px !important;
+  margin: 0 !important; padding: 3px 7px !important; font-size: 10px !important;
+  background: rgba(251, 247, 238, .88) !important;
+}
+body[data-racing="done"] .screen-race {
+  position: fixed !important; inset: auto 0 0 0 !important; padding: 0 10px 8px !important;
+  display: block !important; pointer-events: none !important;
+}
+body[data-racing="done"] .race-card {
+  width: min(390px, calc(100vw - 20px)) !important; margin: 0 !important; padding: 8px 12px !important;
+  background: rgba(251, 247, 238, .92) !important; pointer-events: auto !important;
+  border-radius: 12px !important;
+}
+body[data-racing="done"] .race-result { padding: 2px !important; text-align: left !important; }
+body[data-racing="done"] .race-result h2 { font-size: 15px !important; margin: 2px 0 !important; }
+body[data-racing="done"] .race-result p { font-size: 10.5px !important; }
+body[data-racing="done"] .race-result-actions { gap: 5px !important; margin-top: 6px !important; }
+body[data-racing="done"] .race-result-actions .btn { padding: 4px 9px !important; font-size: 10.5px !important; }
+
+/* 5. 山脚拳击馆：3D 擂台全屏可见，血量 / 出招 / 计时贴底 */
+.screen-boxing {
+  position: fixed !important; inset: auto 0 0 0 !important; padding: 0 10px 8px !important;
+  display: block !important; pointer-events: none !important;
+}
+.screen-boxing .boxing-card {
+  width: min(720px, 100%) !important; margin: 0 auto !important; padding: 6px 10px !important;
+  background: rgba(251, 247, 238, .9) !important; pointer-events: auto !important; border-radius: 12px !important;
+}
+.boxing-head { margin-bottom: 3px !important; }
+.boxing-head b { font-size: 12px !important; }
+.boxing-timer { font-size: 14px !important; }
+.boxing-head .btn { padding: 3px 7px !important; font-size: 10px !important; }
+.boxing-fighters { margin: 3px 0 !important; }
+.box-avatar { width: 34px !important; height: 34px !important; }
+.box-avatar svg { width: 28px !important; height: 28px !important; }
+.boxing-vs { font-size: 14px !important; }
+.boxing-fighter b { font-size: 11px !important; }
+.boxing-fighter small { font-size: 9.5px !important; }
+.hp-bar { height: 7px !important; }
+.boxing-actions { gap: 6px !important; }
+.boxing-actions .btn { padding: 5px 6px !important; font-size: 11px !important; }
+.boxing-actions .btn small { display: none !important; }
+.boxing-tip { margin-top: 4px !important; font-size: 10px !important; }
+.boxing-result { padding: 3px !important; }
+.boxing-result h2 { font-size: 16px !important; margin: 2px 0 !important; }
+.boxing-result p { font-size: 10.5px !important; }
+
+/* 6. 主页：整装出发 / 山脚赛车场 / 山脚拳击馆 三个等大入口，未解锁保持置灰显示 */
+.home-actions {
+  width: min(430px, 100%) !important; margin: 10px auto !important;
+  display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 8px !important;
+}
+.sport-entries {
+  display: flex !important; flex-direction: column !important; gap: 8px !important; margin: 0 !important;
+}
+.home-actions > .btn-lg, .sport-entries .btn {
+  width: 100% !important; min-height: 50px !important; padding: 12px 16px !important;
+  font-size: 15px !important; font-weight: 800 !important; line-height: 1.3 !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; gap: 6px !important;
+}
+.sport-entries .btn small { margin-left: 0 !important; font-size: 11px !important; opacity: .78 !important; }
+.sport-entries .btn:disabled { opacity: .52 !important; cursor: not-allowed !important; }
+
+/* 7. GM 直达工具栏更紧凑，不给画面添堵 */
+.gm-travel-bar { margin-top: 5px !important; padding: 5px !important; gap: 4px !important; }
+.gm-travel-title { font-size: 10px !important; }
+.gm-travel-btn { padding: 4px 2px !important; font-size: 10.5px !important; }
+
+/* 8. 亮色背景上的白色字体一律改黑色（深色底 toast / 字幕 / 科技大数据皮肤保持原配色） */
+body:not([data-ui="tech"]):not(.night-mode) .btn-primary,
+body:not([data-ui="tech"]):not(.night-mode) .btn-safe,
+body:not([data-ui="tech"]):not(.night-mode) .btn-carnival,
+body:not([data-ui="tech"]):not(.night-mode) .btn-cable,
+body:not([data-ui="tech"]):not(.night-mode) .brand em,
+body:not([data-ui="tech"]):not(.night-mode) .net-pill,
+body:not([data-ui="tech"]):not(.night-mode) .mountain-pill,
+body:not([data-ui="tech"]):not(.night-mode) .m-group-btn.selected,
+body:not([data-ui="tech"]):not(.night-mode) .mobile-detail-btn[aria-expanded="true"],
+body:not([data-ui="tech"]):not(.night-mode) .tut-step,
+body:not([data-ui="tech"]):not(.night-mode) .descent-btn-row button.selected,
+body:not([data-ui="tech"]):not(.night-mode) .race-btn-row button.selected,
+body:not([data-ui="tech"]):not(.night-mode) .descent-pedals button:active,
+body:not([data-ui="tech"]):not(.night-mode) .race-pedals button:active,
+body:not([data-ui="tech"]):not(.night-mode) .pedal-brake,
+body:not([data-ui="tech"]):not(.night-mode) .race-result-badge,
+body:not([data-ui="tech"]):not(.night-mode) .boxing-result-badge {
+  color: #000 !important;
+}
+@media (max-width: 720px) {
+  .result-stage { display: none !important; }
+  .screen-result .result-card, body[data-racing="done"] .race-card { max-height: 46vh !important; }
+  body[data-racing="1"] .race-pill { font-size: 9px !important; padding: 2px 5px !important; }
+  .descent-btn-row button, .race-btn-row button { font-size: 9.5px !important; padding: 4px 3px !important; }
+}
+
+/* 第二十七轮修正：底部布局的 display 不得覆盖 [hidden]，避免残留浮层遮挡其他画面 */
+.screen-result[hidden], .screen-race[hidden], .screen-boxing[hidden],
+.descent-overlay[hidden], .descent-controls[hidden], .race-live[hidden],
+.race-controls[hidden], .race-pedals[hidden], .descent-pedals[hidden],
+.boxing-result[hidden], .race-result[hidden] {
+  display: none !important;
+}
+.home-actions > .btn[hidden], .sport-entries .btn[hidden] { display: none !important; }

@@ -244,7 +244,7 @@
       camera: camera, racers: racers, player: racers[0],
       cameraMode: CAMERA_MODES.indexOf(opts.cameraMode) >= 0 ? opts.cameraMode : 'chase',
       driveMode: opts.driveMode === 'manual' ? 'manual' : 'cruise',
-      input: { throttle: false, brake: false, left: false, right: false },
+      input: { throttle: false, brake: false, reverse: false, left: false, right: false },
       elapsed: 0, collisions: 0, collisionCooldown: 0, shake: 0,
       done: typeof opts.done === 'function' ? opts.done : null,
       onTick: typeof opts.onTick === 'function' ? opts.onTick : null
@@ -339,7 +339,8 @@
     r.collisionCooldown = Math.max(0, r.collisionCooldown - dt);
     var pl = r.player;
     // 玩家速度：定速巡航 / 手动油门刹车
-    var target = r.driveMode === 'cruise' ? 50 : (r.input.throttle ? 62 : (r.input.brake ? 10 : 34));
+    var target = r.driveMode === 'cruise' ? 50 :
+      (r.input.throttle ? 62 : (r.input.reverse ? -14 : (r.input.brake ? 8 : 34)));
     pl.speed += (target - pl.speed) * Math.min(1, dt * 2.8);
     var steer = (r.input.right ? 1 : 0) - (r.input.left ? 1 : 0);
     if (r.driveMode === 'cruise') {
@@ -351,8 +352,8 @@
       pl.lateral = clamp(pl.lateral + steer * dt * 6.0, -3.6, 3.6);
     }
     if (!pl.finished) {
-      pl.u += (pl.speed * dt) / r.length;
-      if (pl.u >= 1) { pl.u = 1; pl.finished = true; pl.finishTime = r.elapsed; }
+      pl.u = clamp(pl.u + (pl.speed * dt) / r.length, 0, 1);
+      if (pl.u >= 1) { pl.finished = true; pl.finishTime = r.elapsed; }
     }
     // 23 生肖 AI 沿正式赛道跑一圈
     for (var i = 1; i < r.racers.length; i++) {

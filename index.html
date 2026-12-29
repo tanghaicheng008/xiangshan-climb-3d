@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#243328">
   <title>中国名山登顶记 3D · 奇幻版 · 全国 31 省名山 · 三山五岳 · 十二生肖卡通</title>
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261230e">
+  <link rel="stylesheet" href="styles.css?v=20261230f">
 </head>
 <body data-screen="home" data-weather="sunny" data-disaster="">
   <!-- 全屏 3D 山景 -->
@@ -111,7 +111,7 @@
           </div>
           <div class="home-credit">
             <a class="credit-qr" id="creditQr" href="https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S" target="_blank" rel="noopener" title="扫码或点击打开分享链接">
-              <img src="qr-share.svg?v=20261230e" alt="扫码打开中国名山登顶记 3D 分享页" width="92" height="92">
+              <img src="qr-share.svg?v=20261230f" alt="扫码打开中国名山登顶记 3D 分享页" width="92" height="92">
             </a>
             <div class="credit-text">
               <span class="credit-name">Kevin Tang 制作</span>
@@ -177,8 +177,8 @@
           <button class="btn btn-primary btn-lg" id="startBtn" type="button">整装出发　→</button>
           <button class="btn btn-ghost btn-lg" id="resumeBtn" type="button" hidden>📂 继续上次攀登</button>
           <div class="sport-entries">
-            <button class="btn btn-ghost" id="raceEntryBtn" type="button" title="登顶两座山后解锁，山脚省级赛车场">🏁 山脚赛车场 <small id="raceEntryHint">登顶 2 座山解锁</small></button>
-            <button class="btn btn-ghost" id="boxingEntryBtn" type="button" hidden title="赛车比赛拿第一后解锁">🥊 拳击馆 <small id="boxingEntryHint">赛车第一名解锁</small></button>
+            <button class="btn btn-ghost btn-lg" id="raceEntryBtn" type="button" title="登顶两座山后解锁，山脚省级赛车场">🏁 山脚赛车场 <small id="raceEntryHint">登顶 2 座山解锁</small></button>
+            <button class="btn btn-ghost btn-lg" id="boxingEntryBtn" type="button" title="赛车比赛拿第一后解锁">🥊 山脚拳击馆 <small id="boxingEntryHint">赛车第一名解锁</small></button>
           </div>
           <div class="best-line" id="bestLine">还没有登顶记录，去留下第一份吧</div>
         </div>
@@ -203,8 +203,9 @@
             🐯 山中会遇到可爱的野猪、兔子、羚羊、鹿、老虎、熊猫、猴子，天空有飞鸟；有的山有瀑布、吊桥与山洞。5% 概率遇见老虎必须无条件下山。<br>
             ☀ 默认白天模式（进入游戏环境明亮通透，天空有太阳、云朵与七色彩虹）；主页右上角「☀ 白天模式 / 🌙 夜间模式」可点击切换但默认不开启；仅游戏时钟 16:00 以后自动开启夜间模式，环境变黑变暗；暴雨伴随打雷闪电，暴风雪会下雪。<br>
             🏆 登顶第一名奖励：坐飞机下山或开越野车下山，越野车可选定速巡航 / 手动开下去，并支持普通视角、第一人称车内视角与远处视角。<br>
-            🏁 山脚赛车场：登顶 2 座山后解锁，全国 31 省各有一条著名赛道（北京按金港汽车公园实际地图轮廓制作）；花 2 金币与 23 位生肖同场跑一圈（体验赛与正式赛道完全一样、可碰撞），拿到第一解锁 🥊 拳击馆：擂台 1V1 随机对打，重拳 / 组合拳 / 闪躲，20 秒内掉血多者失败。<br>
-            👑 生肖末尾有 GM 账号（密码 888）与「徒步大佬」账号（5 金币更换，权利等同 GM）；🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 带特效沿山道一步步冲向山顶。<br>
+            🏁 山脚赛车场：登顶 2 座山后解锁，全国 31 省各有一条著名赛道（北京按金港汽车公园实际地图轮廓制作）；花 2 金币与 23 位生肖同场跑一圈（体验赛与正式赛道完全一样、可碰撞），拿到第一解锁 🥊 山脚拳击馆：擂台 1V1 随机对打，重拳 / 组合拳 / 闪躲，20 秒内掉血多者失败。主页「整装出发 / 山脚赛车场 / 山脚拳击馆」三个入口等大，未解锁置灰显示。<br>
+            👑 生肖末尾有 GM 账号（密码 888）与「徒步大佬」账号（5 金币更换，权利等同 GM）；🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 带特效沿山道一步步冲向山顶。GM 账号隐藏随身补给与「往后倒退 · GM 无提示」，减少遮挡。<br>
+            🖥 下山、结算、赛车、拳击与 GM 交通均为<b>全屏真实 3D 实景</b>：控件与缩小后的提示全部贴在底部 / 角落，画面中央无任何遮挡；赛车手动驾驶支持 ◀ 左转 / ⬆ 前进 / ⬇ 后退 / ▶ 右转 / 最右侧 🛑 刹车；亮色背景上的白色文字全部改为黑色。<br>
             🌐 昵称默认「登山小白」，房间默认 dust2，每房间最多 500 人；花 2 金币可更改房间号；离线由 23 位随机昵称生肖队友同行（连同你共 24 人）。<br>
             🎵 13 首配乐（山野五声 / 松林奇趣 / 清新微风 + 卡农 / 菊次郎的夏天 / 月光奏鸣曲 / 夜曲 / 搁浅 / 蒲公英的约定 / 晴天 / 七里香 / 爱在西元前 / 夜间巡航）每局随机播放一首。<br>
             🎨 右上角可切换「原版 / 质感版 / 科技大数据」三套界面，选择自动保存。<br>
@@ -451,15 +452,11 @@
             </div>
             <div class="race-btn-row race-pedals" id="racePedals" hidden>
               <button type="button" data-input="left">◀ 左转</button>
-              <button type="button" data-input="brake">刹车</button>
-              <button type="button" data-input="throttle">油门</button>
+              <button type="button" data-input="throttle">⬆ 前进</button>
+              <button type="button" data-input="reverse">⬇ 后退</button>
               <button type="button" data-input="right">右转 ▶</button>
+              <button type="button" data-input="brake" class="pedal-brake">🛑 刹车</button>
             </div>
-          </div>
-          <div class="race-cockpit" id="raceCockpit" hidden aria-hidden="true">
-            <div class="cockpit-frame"></div>
-            <svg class="cockpit-wheel" viewBox="0 0 120 120"><circle cx="60" cy="60" r="44" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="60" cy="60" r="11" fill="currentColor"/><path d="M16 60 H44 M76 60 H104 M60 71 V104" stroke="currentColor" stroke-width="8" stroke-linecap="round"/></svg>
-            <div class="cockpit-dash">车内视角 · 仪表盘</div>
           </div>
           <button class="btn btn-ghost btn-sm race-quit" id="raceQuitBtn" type="button">退出比赛</button>
         </div>
@@ -600,15 +597,11 @@
         </div>
         <div class="descent-btn-row descent-pedals" id="descentPedals" hidden>
           <button type="button" data-input="left">◀ 左转</button>
-          <button type="button" data-input="brake">刹车</button>
-          <button type="button" data-input="throttle">油门</button>
+          <button type="button" data-input="throttle">⬆ 前进</button>
+          <button type="button" data-input="reverse">⬇ 后退</button>
           <button type="button" data-input="right">右转 ▶</button>
+          <button type="button" data-input="brake" class="pedal-brake">🛑 刹车</button>
         </div>
-      </div>
-      <div class="descent-cockpit" id="descentCockpit" hidden aria-hidden="true">
-        <div class="cockpit-frame"></div>
-        <svg class="cockpit-wheel" viewBox="0 0 120 120"><circle cx="60" cy="60" r="44" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="60" cy="60" r="11" fill="currentColor"/><path d="M16 60 H44 M76 60 H104 M60 71 V104" stroke="currentColor" stroke-width="8" stroke-linecap="round"/></svg>
-        <div class="cockpit-dash">第一人称车内视角 · 速度仪表</div>
       </div>
       <div class="descent-meter">
         <span id="descentStatus">选择下山方式后点「出发下山」</span>
@@ -662,24 +655,24 @@
     </div>
   </div>
 
-  <script src="vendor/three.min.js?v=20261230e"></script>
-  <script src="js/zodiac.js?v=20261230e"></script>
-  <script src="js/toon.js?v=20261230e"></script>
-  <script src="js/characters.js?v=20261230e"></script>
-  <script src="js/mountains.js?v=20261230e"></script>
-  <script src="js/mountains_cn.js?v=20261230e"></script>
-  <script src="js/calibration.js?v=20261230e"></script>
-  <script src="js/data.js?v=20261230e"></script>
-  <script src="js/state.js?v=20261230e"></script>
-  <script src="js/rank.js?v=20261230e"></script>
-  <script src="js/engine.js?v=20261230e"></script>
-  <script src="js/music.js?v=20261230e"></script>
-  <script src="js/audio.js?v=20261230e"></script>
-  <script src="js/world.js?v=20261230e"></script>
-  <script src="js/tracks.js?v=20261230e"></script>
-  <script src="js/sports.js?v=20261230e"></script>
-  <script src="js/net.js?v=20261230e"></script>
-  <script src="js/render.js?v=20261230e"></script>
-  <script src="js/main.js?v=20261230e"></script>
+  <script src="vendor/three.min.js?v=20261230f"></script>
+  <script src="js/zodiac.js?v=20261230f"></script>
+  <script src="js/toon.js?v=20261230f"></script>
+  <script src="js/characters.js?v=20261230f"></script>
+  <script src="js/mountains.js?v=20261230f"></script>
+  <script src="js/mountains_cn.js?v=20261230f"></script>
+  <script src="js/calibration.js?v=20261230f"></script>
+  <script src="js/data.js?v=20261230f"></script>
+  <script src="js/state.js?v=20261230f"></script>
+  <script src="js/rank.js?v=20261230f"></script>
+  <script src="js/engine.js?v=20261230f"></script>
+  <script src="js/music.js?v=20261230f"></script>
+  <script src="js/audio.js?v=20261230f"></script>
+  <script src="js/world.js?v=20261230f"></script>
+  <script src="js/tracks.js?v=20261230f"></script>
+  <script src="js/sports.js?v=20261230f"></script>
+  <script src="js/net.js?v=20261230f"></script>
+  <script src="js/render.js?v=20261230f"></script>
+  <script src="js/main.js?v=20261230f"></script>
 </body>
 </html>

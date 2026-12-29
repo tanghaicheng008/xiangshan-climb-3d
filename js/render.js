@@ -695,10 +695,13 @@
       }
     }
 
+    // 第二十七轮：GM 账号不再显示「往后倒退 · GM 无提示」与四个随身补给，避免遮挡 3D 画面
     var backBtn = $('backBtn');
-    if (backBtn) backBtn.hidden = !state.gm;
-
+    if (backBtn) backBtn.hidden = true;
+    var supplyTitle = document.querySelector('.supply-title');
+    if (supplyTitle) supplyTitle.hidden = !!state.gm;
     var supplyGrid = $('supplyGrid');
+    if (supplyGrid) supplyGrid.hidden = !!state.gm;
     supplyGrid.innerHTML = '';
     D.SUPPLIES.forEach(function (s) {
       var count = state.supplies[s.id];

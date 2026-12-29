@@ -1458,7 +1458,7 @@
       progress: 100,
       driveMode: opts.driveMode === 'manual' ? 'manual' : 'cruise',
       cameraMode: ['chase', 'fpv', 'far'].indexOf(opts.cameraMode) >= 0 ? opts.cameraMode : 'chase',
-      input: { throttle: false, brake: false, left: false, right: false },
+      input: { throttle: false, brake: false, reverse: false, left: false, right: false },
       speed: k === 'plane' ? 24 : (opts.driveMode === 'manual' ? 12 : 20),
       offset: 0,
       seconds: 0,
@@ -1513,9 +1513,9 @@
       c.speed = 20;
       c.progress -= c.speed * dt;
     } else {
-      var target = c.input.throttle ? 34 : (c.input.brake ? 5 : 15);
+      var target = c.input.throttle ? 34 : (c.input.reverse ? -8 : (c.input.brake ? 5 : 15));
       c.speed += (target - c.speed) * Math.min(1, dt * 3.2);
-      c.progress -= c.speed * dt;
+      c.progress = clamp(c.progress - c.speed * dt, 0, 100);
       var steer = (c.input.left ? -1 : 0) + (c.input.right ? 1 : 0);
       c.offset = clamp(c.offset + steer * dt * 2.8, -3.2, 3.2);
     }
