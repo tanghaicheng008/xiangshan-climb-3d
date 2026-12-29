@@ -1,4 +1,4 @@
-/* 12 人登顶排名：离线生肖对手成绩模型 + 联机成绩排序 */
+/* 登顶排名（离线 24 只生肖对手 + 玩家 / 联机成绩排序） */
 (function (global) {
   'use strict';
 
@@ -23,33 +23,36 @@
     return 325 + diff * 10 + Math.max(0, alt - 575) * 0.04;
   }
 
-  // 为 11 位离线生肖同伴生成可复现的预计完赛时间/分数
+  // 为 24 只离线生肖同伴（12 生肖各 2 只）生成可复现的预计完赛时间/分数
   function companionPlans(mountain, myZodiacId, seed) {
     var Z = global.XS_ZODIAC;
     var list = Z ? (Z.LIST || Z.ZODIACS || []) : [];
     var base = baseMinutes(mountain);
     var seedNum = hash((mountain && mountain.id ? mountain.id : 'xiangshan') + ':' + (seed || ''));
     var plans = [];
-    for (var i = 0; i < list.length && plans.length < 11; i++) {
+    var seq = 0;
+    for (var i = 0; i < list.length; i++) {
       var z = list[i];
-      if (z.id === myZodiacId) continue;
-      var jitter = ((hash(z.id + ':' + seedNum) % 29) - 14) / 100; // ±14%
-      var factor = (SPEED[z.id] || 1.0) + jitter;
-      var minutes = Math.max(45, Math.round(base * factor));
-      var score = Math.max(55, Math.min(96, Math.round(96 - (minutes - base * 0.82) * 0.19)));
-      plans.push({
-        id: 'ai_' + z.id,
-        name: z.name,
-        zodiacId: z.id,
-        isAI: true,
-        finishMin: minutes,
-        score: score
-      });
+      for (var copy = 0; copy < 2; copy++) {
+        seq += 1;
+        var jitter = ((hash(z.id + ':' + copy + ':' + seedNum) % 29) - 14) / 100; // ±14%
+        var factor = (SPEED[z.id] || 1.0) + jitter + copy * 0.02;
+        var minutes = Math.max(45, Math.round(base * factor));
+        var score = Math.max(55, Math.min(96, Math.round(96 - (minutes - base * 0.82) * 0.19)));
+        plans.push({
+          id: 'ai_' + z.id + '_' + (copy + 1),
+          name: '登山小白' + seq,
+          zodiacId: z.id,
+          isAI: true,
+          finishMin: minutes,
+          score: score
+        });
+      }
     }
     return plans;
   }
 
-  // 生成最终 12 人榜单；玩家登顶按用时优先，未登顶按进度排后
+  // 生成最终榜单；玩家登顶按用时优先，未登顶按进度排后
   function buildRanking(result, state, roster) {
     var Z = global.XS_ZODIAC;
     var mountain = global.XS_DATA && global.XS_DATA.current ? global.XS_DATA.current() : null;

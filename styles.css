@@ -1157,3 +1157,61 @@ body.mobile-detail-open .log-card { max-height: 140px; }
 @media (max-width: 720px) {
   .action-extra .btn { flex: 1 1 100%; padding: 7px 8px; font-size: 11.5px; }
 }
+
+/* ===== 第二十一轮：折叠介绍 · 房间改名 · 大号整装出发 · 超级徒步大佬 ===== */
+.setup-row { grid-template-columns: 1fr; }
+.room-edit-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.room-edit-row .btn { flex: 1 1 auto; }
+.room-edit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+.room-edit input {
+  flex: 1 1 120px; min-width: 0; padding: 7px 9px; border-radius: 9px;
+  border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 12px;
+}
+#roomInput[readonly] { background: rgba(244, 240, 232, .85); color: var(--ink-soft); }
+
+/* 整装出发按钮放大一倍（桌面 16px/14px 28px → 32px/28px 56px） */
+#startBtn {
+  font-size: 32px; padding: 28px 56px; border-radius: 20px; line-height: 1.1;
+  letter-spacing: .08em; box-shadow: 0 10px 26px rgba(201, 77, 48, .32);
+}
+
+/* 首页折叠：玩法与操作介绍 */
+.home-more {
+  margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px;
+}
+.home-more > summary {
+  cursor: pointer; list-style: none; font-size: 12px; font-weight: 800; color: var(--pine);
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border: 1px dashed rgba(52, 88, 69, .35); border-radius: 999px; background: rgba(255, 255, 255, .7);
+  user-select: none;
+}
+.home-more > summary::-webkit-details-marker { display: none; }
+.home-more > summary::after { content: '▾'; font-size: 11px; }
+.home-more[open] > summary::after { content: '▴'; }
+.home-more .home-note { margin-top: 10px; border-top: none; padding-top: 0; }
+
+/* 山峰详情折叠（介绍 / 缆车 / 开场旁白默认隐藏） */
+.mountain-detail .md-short { margin: 6px 0 4px; font-size: 12.5px; color: var(--ink); line-height: 1.65; }
+.mountain-detail details.md-more { margin-top: 6px; }
+.mountain-detail details.md-more > summary {
+  cursor: pointer; list-style: none; font-size: 11.5px; font-weight: 800; color: var(--pine);
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+  border: 1px dashed rgba(52, 88, 69, .32); border-radius: 999px; background: rgba(255, 255, 255, .72);
+  user-select: none;
+}
+.mountain-detail details.md-more > summary::-webkit-details-marker { display: none; }
+.mountain-detail details.md-more > summary::after { content: '▾'; font-size: 10px; }
+.mountain-detail details.md-more[open] > summary::after { content: '▴'; }
+.mountain-detail details.md-more .md-body { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+.mountain-detail details.md-more .md-body p { margin: 0; }
+
+/* 超级徒步大佬账号卡片 */
+.zodiac-card-hiker { background: linear-gradient(180deg, #eef7ff, #d6ebff); border-color: #4a90d9; }
+.zodiac-card-hiker:hover { border-color: #2f6fb0; background: #e6f2ff; }
+.zodiac-card-hiker.selected { border-color: #2f6fb0; box-shadow: 0 0 0 2px rgba(47, 111, 176, .28); }
+.zodiac-card-hiker small { color: #1f5c96; font-weight: 700; }
+
+@media (max-width: 720px) {
+  #startBtn { font-size: 22px; padding: 18px 26px; width: 100%; }
+  .home-actions { gap: 10px; }
+}

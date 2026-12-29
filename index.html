@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#243328">
   <title>中国名山登顶记 3D · 奇幻版 · 全国 31 省名山 · 三山五岳 · 十二生肖卡通</title>
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261229a">
+  <link rel="stylesheet" href="styles.css?v=20261229b">
 </head>
 <body data-screen="home" data-weather="sunny" data-disaster="">
   <!-- 全屏 3D 山景 -->
@@ -26,7 +26,7 @@
         <span class="alt-pill" id="altPill">海拔 150 m</span>
         <span class="mountain-pill" id="mountainPill" title="当前攀登的山峰">🍁 香山</span>
         <button class="diff-pill" id="diffPill" type="button" title="本局难度 · 点击切换">⚪ 难度待选</button>
-        <span class="net-pill" id="netPill" title="同行模式">👥 12 生肖同行</span>
+        <span class="net-pill" id="netPill" title="同行模式">👥 24 生肖同行</span>
       </div>
       <div class="topbar-right">
         <span class="weather-pill" id="weatherPill">☀ 晴朗</span>
@@ -90,12 +90,12 @@
       <div class="home-card home-card-wide">
         <div class="home-title-row">
           <div class="home-title-main">
-            <div class="eyebrow" id="homeEyebrow">全国 31 省 300+ 座名山 · 北京 15 座 · 三山五岳专区 · 休闲画风 · 十二生肖卡通 · 最多 100 人在线同行</div>
+            <div class="eyebrow" id="homeEyebrow">全国 31 省 300+ 座名山 · 北京 15 座 · 三山五岳专区 · 休闲画风 · 十二生肖卡通 · 最多 500 人在线同行</div>
             <h1>中国名山登顶记 <small>3D · 奇幻版</small></h1>
           </div>
           <div class="home-credit">
             <a class="credit-qr" id="creditQr" href="https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S" target="_blank" rel="noopener" title="扫码或点击打开分享链接">
-              <img src="qr-share.svg?v=20261229a" alt="扫码打开中国名山登顶记 3D 分享页" width="92" height="92">
+              <img src="qr-share.svg?v=20261229b" alt="扫码打开中国名山登顶记 3D 分享页" width="92" height="92">
             </a>
             <div class="credit-text">
               <span class="credit-name">Kevin Tang 制作</span>
@@ -103,13 +103,11 @@
             </div>
           </div>
         </div>
-        <p class="home-sub" id="homeSub">从北京 15 座名山、三山五岳与全国 31 省名山中挑一座，选一只可爱的卡通生肖，随旁白一起穿行于山道景点之间。路上有雷电、暴风雪、地震、暴雨与暴风，补给站也可能关门——运气好还会撞见 3% 概率的美食嘉年华。三档难度（简单 / 中等 / 地狱）任你挑战，每一步都会自动存档。</p>
-
         <div class="home-stats">
           <div><b id="statMountains">323</b><span>名山 / 长城</span></div>
           <div><b id="statSpots">2584</b><span>著名景点</span></div>
           <div><b id="statStations">969</b><span>途中补给站</span></div>
-          <div><b>100</b><span>人在线同行</span></div>
+          <div><b>500</b><span>人在线同行</span></div>
         </div>
 
         <div class="mountain-section">
@@ -127,7 +125,7 @@
         </div>
 
         <div class="zodiac-section">
-          <h2>选择你的卡通生肖 <small>开局只有 1 只 · 每成功登顶一座山解锁一只新生肖 · 末尾可登录 GM 账号</small></h2>
+          <h2>选择你的卡通生肖 <small>开局只有 1 只 · 每成功登顶一座山解锁一只新生肖 · 末尾可登录 GM 账号 / 花 5 金币更换超级徒步大佬</small></h2>
           <div class="zodiac-grid" id="zodiacGrid"></div>
           <div class="zodiac-detail" id="zodiacDetail"></div>
           <div class="gm-login" id="gmLogin" hidden>
@@ -140,16 +138,20 @@
         </div>
 
         <div class="setup-row">
-          <div class="kit-section">
-            <h2>选择出发装备 <small>负重越高越稳，但更耗体力</small></h2>
-            <div class="kit-grid" id="kitGrid"></div>
-          </div>
           <div class="online-section">
-            <h2>同行方式 <small>可通过服务器与好友联机</small></h2>
+            <h2>同行方式 <small>可通过服务器与好友联机 · 每房间最多 500 人 · 离线 24 只生肖同行</small></h2>
             <div class="online-box">
-              <label>昵称<input id="nameInput" type="text" maxlength="12" placeholder="香山旅人" value="香山旅人"></label>
-              <label>房间号<input id="roomInput" type="text" maxlength="12" placeholder="XIANGSHAN" value="XIANGSHAN"></label>
-              <button class="btn btn-ghost btn-sm" id="lobbyBtn" type="button">🌐 切换联机 / 离线同行</button>
+              <label>昵称<input id="nameInput" type="text" maxlength="12" placeholder="登山小白" value="登山小白"></label>
+              <label>房间号<input id="roomInput" type="text" maxlength="12" placeholder="dust2" value="dust2" readonly></label>
+              <div class="room-edit-row">
+                <button class="btn btn-ghost btn-sm" id="roomChangeBtn" type="button">✏ 更改房间号（🪙2）</button>
+                <button class="btn btn-ghost btn-sm" id="lobbyBtn" type="button">🌐 切换联机 / 离线同行</button>
+              </div>
+              <div class="room-edit" id="roomEditRow" hidden>
+                <input id="roomNewInput" type="text" maxlength="12" placeholder="输入新房间号（如 dust2）" autocomplete="off" aria-label="新房间号">
+                <button class="btn btn-primary btn-sm" id="roomConfirmBtn" type="button">确认更改 🪙2</button>
+                <button class="btn btn-ghost btn-sm" id="roomCancelBtn" type="button">取消</button>
+              </div>
               <div class="net-mode-line" id="netModeLine">正在检测联机服务…</div>
             </div>
           </div>
@@ -160,22 +162,28 @@
           <button class="btn btn-ghost btn-lg" id="resumeBtn" type="button" hidden>📂 继续上次攀登</button>
           <div class="best-line" id="bestLine">还没有登顶记录，去留下第一份吧</div>
         </div>
-        <div class="coin-line" id="coinLine">🪙 金币 × 0 · 每通关一次 +1，可免死一次或乘缆车</div>
+        <div class="coin-line" id="coinLine">🪙 金币 × 0 · 每通关一次 +1；可免死、乘缆车、飞机救援、改房间号（2 枚）或更换超级徒步大佬（5 枚）</div>
         <div class="save-line" id="resumeLine" hidden></div>
-        <div class="home-note">
-          🖱 拖动画面环顾 · 滚轮缩放 · `V` 切换视角 · `G` 观景歇脚 · `M` 景点手册 · `P` 声音设置<br>
-          ⌨ 空格前进 · ↑ 快走 · ↓ 慢行 · R 休整 · F 进补给站 / 进入美食嘉年华 · C 乘缆车 · O 吸氧（6000m+）· 1–4 补给 · H 帮助 · 旁白默认关闭，按需点 🔊 朗读<br>
-          🚡 每座山都有缆车 / 索道（每局 20% 概率随机开放）：走到下站附近按 C 花 1 金币乘缆车，吊箱滑行带特效直达上站；每通关一次奖励 1 枚金币。<br>
-          🏔 海拔 5000 m 以上全部为白雪茫茫的雪山，沿途设有真实高山营地节点（大本营 / 前进营地 / 一至四号营地 / 突击营地）；红叶只属于香山等秋色名山。雪线以上新增雪崩与暴风灾害。<br>
-          ⛺ 海拔 5000 m 起提示搭帐篷（免费）；6000 m 起开始吸氧并提示找向导（1 金币）；7000 m 起找夏尔巴人（2 金币）；8000 m 起雇佣专业登山团队（5 金币）。<br>
-          💰 进山费：5000 m 以上 5 金币、6000 m 以上 6 枚、7000 m 以上 7 枚、8000 m 以上 8 枚（GM 免收）；5000 m 以上只有中等 / 困难难度，6000 m 以上只有困难难度。<br>
-          🐯 开局只有一只生肖（山林虎），每成功登顶一座山解锁一只新生肖并提示；全国 31 省雪山初始隐藏——登顶 1 座解锁 10 省、2 座解锁 20 省、3 座解锁 30 省、5 座解锁最后的西藏。<br>
-          ⛰ 普通玩家行动卡下方有独立的「下山离开」按钮（无二次提示）；稳步攀登不再弹出中途提示。登顶成功会记录完成时间与登山者名字，先来一段 360° 环绕山顶镜头再进入结算。<br>
-          👑 生肖末尾有 GM 账号（密码 888）：全参数满值、无视灾害、数值锁定、前进无提示，可按 ← 或点「往后倒退」，旁边有「离开 · 下山」按钮；🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 会带特效沿山道一步步冲向山顶。<br>
-          🎵 三首配乐（山野五声 / 松林奇趣 / 清新微风）每局开始随机播放一首。<br>
-          💾 每步自动存档：刷新或关闭页面后回到首页，点「📂 继续上次攀登」即可接着爬；结算后存档自动清除。<br>
-          虚构玩法体验；灵山、百花山等存在开放限制，登山请以景区官方公告与自身条件为准。
-        </div>
+        <details class="home-more" id="homeMore">
+          <summary>📖 玩法与操作介绍（点击展开 / 收起）</summary>
+          <div class="home-note">
+            🖱 拖动画面环顾 · 滚轮缩放 · `V` 切换视角 · `G` 观景歇脚 · `M` 景点手册 · `P` 声音设置<br>
+            ⌨ 空格前进 · ↑ 快走 · ↓ 慢行 · R 休整 · F 进补给站 / 进入美食嘉年华 · C 乘缆车 · O 吸氧（6000m+）· 1–4 补给 · H 帮助 · 旁白默认关闭，按需点 🔊 朗读<br>
+            🚡 每座山都有缆车 / 索道（每局 20% 概率随机开放）：走到下站附近按 C 花 1 金币乘缆车，吊箱滑行带特效直达上站；每通关一次奖励 1 枚金币。<br>
+            🎒 开局先选出发方案：轻装速登 / 稳妥登山 / 重装周全（不在主界面显示）；走满 5 步后选简单 / 中等 / 困难（不显示通过率）。<br>
+            🏔 海拔 5000 m 以上全部为白雪茫茫的雪山，沿途设有真实高山营地节点；红叶只属于香山等秋色名山。雪线以上有雪崩与暴风。<br>
+            ⛺ 5000 m 起提示搭帐篷（免费）；6000 m 起开始吸氧并提示找向导（1 金币）；7000 m 起找夏尔巴人（2 金币）；8000 m 起雇佣专业登山团队（5 金币）。<br>
+            💰 进山费：5000 m 以上 5 金币、6000 m 以上 6 枚、7000 m 以上 7 枚、8000 m 以上 8 枚（GM / 超级徒步大佬免收）；5000 m 以上只有中等 / 困难，6000 m 以上只有困难。<br>
+            🐯 开局只有一只生肖（山林虎），每成功登顶一座山解锁一只新生肖；全国 31 省雪山初始隐藏——登顶 1 座解锁 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏。<br>
+            🛩 上山失败可呼叫飞机救援：直接飞抵山顶（带飞行动画）——一般山峰 1 金币，6000 m 以上雪山每局首次免费，7000 m 以上每次 1 金币。<br>
+            ⛰ 普通玩家行动卡下方有独立的「下山离开」按钮；爬山提示框里不再出现「下山离开」，并有 10% 概率随机被往回退 20%。<br>
+            👑 生肖末尾有 GM 账号（密码 888）与「超级徒步大佬」账号（5 金币更换，权利等同 GM）；🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 带特效沿山道一步步冲向山顶。<br>
+            🌐 昵称默认「登山小白」，房间默认 dust2，每房间最多 500 人；花 2 金币可更改房间号；离线由 24 只生肖（12 生肖各 2 只）同行。<br>
+            🎵 三首配乐（山野五声 / 松林奇趣 / 清新微风）每局开始随机播放一首。<br>
+            💾 每步自动存档：刷新或关闭页面后回到首页，点「📂 继续上次攀登」即可接着爬；结算后存档自动清除。<br>
+            虚构玩法体验；灵山、百花山等存在开放限制，登山请以景区官方公告与自身条件为准。
+          </div>
+        </details>
       </div>
     </main>
 
@@ -268,7 +276,7 @@
         </section>
 
         <section class="card team-card">
-          <div class="card-title">同行队伍 <span class="muted" id="teamCount">12 生肖同行</span></div>
+          <div class="card-title">同行队伍 <span class="muted" id="teamCount">24 生肖同行</span></div>
           <div class="team-tools" id="teamTools">
             <button class="mini-btn" id="cheerBtn" type="button">💪 给大家加油</button>
             <button class="mini-btn" id="waterBtn" type="button">💧 分享补给</button>
@@ -344,21 +352,21 @@
     <!-- 联机大厅弹窗 -->
     <div class="overlay" id="lobbyOverlay" hidden>
       <div class="modal lobby-modal" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
-        <div class="modal-tag">🌐 100 人在线同行</div>
+        <div class="modal-tag">🌐 500 人在线同行</div>
         <h2 id="lobbyTitle">加入登山队</h2>
-        <p>检测到本机联机服务。输入昵称和房间号，每个房间最多可 100 人同时在线攀登同一座山、共同经历灾害并在补给站集合。也可以选择离线模式，与 11 位卡通生肖 AI 伙伴同行。</p>
+        <p>检测到本机联机服务。输入昵称和房间号，每个房间最多可 500 人同时在线攀登同一座山、共同经历灾害并在补给站集合。也可以选择离线模式，与 24 只卡通生肖 AI 伙伴（12 生肖各 2 只）同行。</p>
         <div class="lobby-form">
-          <label>昵称<input id="lobbyName" type="text" maxlength="12" value="香山旅人"></label>
-          <label>房间号<input id="lobbyRoom" type="text" maxlength="12" value="XIANGSHAN"></label>
+          <label>昵称<input id="lobbyName" type="text" maxlength="12" value="登山小白"></label>
+          <label>房间号<input id="lobbyRoom" type="text" maxlength="12" value="dust2"></label>
         </div>
         <div class="choices" id="lobbyChoices">
           <button class="choice-btn" id="lobbyJoinBtn" type="button">
             <div class="choice-head"><span class="choice-num">1</span><b>加入在线房间</b></div>
-            <small>同一房间、同一座山，最多 100 人实时同步</small>
+            <small>同一房间、同一座山，最多 500 人实时同步</small>
           </button>
           <button class="choice-btn" id="lobbyOfflineBtn" type="button">
-            <div class="choice-head"><span class="choice-num">2</span><b>离线 12 生肖同行</b></div>
-            <small>无需服务器，11 位卡通生肖 AI 伙伴陪你爬完全程</small>
+            <div class="choice-head"><span class="choice-num">2</span><b>离线 24 生肖同行</b></div>
+            <small>无需服务器，24 只卡通生肖 AI 伙伴（12 生肖各 2 只）陪你爬完全程</small>
           </button>
         </div>
         <div class="lobby-error" id="lobbyError" hidden></div>
@@ -387,7 +395,7 @@
         </div>
         <div class="result-stage" id="resultStage">
           <div class="stage-caption" id="stageCaption">🏆 登顶领奖台</div>
-          <div class="stage-note" id="stageNote">登顶成功即可站上 3D 领奖台，与 12 位登山者同台合影</div>
+          <div class="stage-note" id="stageNote">登顶成功即可站上 3D 领奖台，与生肖伙伴同台合影</div>
         </div>
       </div>
     </main>
@@ -405,22 +413,22 @@
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script src="vendor/three.min.js?v=20261229a"></script>
-  <script src="js/zodiac.js?v=20261229a"></script>
-  <script src="js/toon.js?v=20261229a"></script>
-  <script src="js/characters.js?v=20261229a"></script>
-  <script src="js/mountains.js?v=20261229a"></script>
-  <script src="js/mountains_cn.js?v=20261229a"></script>
-  <script src="js/calibration.js?v=20261229a"></script>
-  <script src="js/data.js?v=20261229a"></script>
-  <script src="js/state.js?v=20261229a"></script>
-  <script src="js/rank.js?v=20261229a"></script>
-  <script src="js/engine.js?v=20261229a"></script>
-  <script src="js/music.js?v=20261229a"></script>
-  <script src="js/audio.js?v=20261229a"></script>
-  <script src="js/world.js?v=20261229a"></script>
-  <script src="js/net.js?v=20261229a"></script>
-  <script src="js/render.js?v=20261229a"></script>
-  <script src="js/main.js?v=20261229a"></script>
+  <script src="vendor/three.min.js?v=20261229b"></script>
+  <script src="js/zodiac.js?v=20261229b"></script>
+  <script src="js/toon.js?v=20261229b"></script>
+  <script src="js/characters.js?v=20261229b"></script>
+  <script src="js/mountains.js?v=20261229b"></script>
+  <script src="js/mountains_cn.js?v=20261229b"></script>
+  <script src="js/calibration.js?v=20261229b"></script>
+  <script src="js/data.js?v=20261229b"></script>
+  <script src="js/state.js?v=20261229b"></script>
+  <script src="js/rank.js?v=20261229b"></script>
+  <script src="js/engine.js?v=20261229b"></script>
+  <script src="js/music.js?v=20261229b"></script>
+  <script src="js/audio.js?v=20261229b"></script>
+  <script src="js/world.js?v=20261229b"></script>
+  <script src="js/net.js?v=20261229b"></script>
+  <script src="js/render.js?v=20261229b"></script>
+  <script src="js/main.js?v=20261229b"></script>
 </body>
 </html>

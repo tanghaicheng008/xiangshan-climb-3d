@@ -136,8 +136,10 @@
       tags.push('⛺ 沿途高山营地：' + m.landmarks.map(function (l) { return l.name; }).join(' → '));
     }
     if (tags.length) box.appendChild(el('div', 'md-tags', tags.join(' ｜ ')));
-    box.appendChild(el('p', '', m.summary));
-    box.appendChild(el('div', 'md-safety', '⚠ ' + m.safety));
+    // 山峰介绍更短：只显示一句话摘要，详细山峰介绍 / 缆车 / 开场旁白默认隐藏，点击展开
+    var shortText = m.summary || '';
+    if (shortText.length > 34) shortText = shortText.slice(0, 34) + '…';
+    box.appendChild(el('p', 'md-short', shortText));
     var cwText = m.cableways && m.cableways.length
       ? '🚡 缆车：' + m.cableways.map(function (c) {
         return c.name + '（下站 ' + c.fromP + '% → 上站 ' + c.toP + '% · ' + c.note + '）';
@@ -146,8 +148,19 @@
     var rrText = m.restrooms && m.restrooms.length
       ? '🚻 洗手间 ' + m.restrooms.length + ' 处：' + m.restrooms.map(function (r) { return r.name; }).join('、')
       : '';
-    box.appendChild(el('div', 'md-facility', cwText + (rrText ? ' ｜ ' + rrText : '')));
-    box.appendChild(el('div', 'md-voice', '🎧 开场旁白：' + m.introVoice));
+    var details = document.createElement('details');
+    details.className = 'md-more';
+    details.open = false;
+    var sum = document.createElement('summary');
+    sum.textContent = '展开山峰介绍 · 缆车 · 开场旁白';
+    details.appendChild(sum);
+    var body = el('div', 'md-body');
+    body.appendChild(el('p', '', m.summary));
+    body.appendChild(el('div', 'md-safety', '⚠ ' + m.safety));
+    body.appendChild(el('div', 'md-facility', cwText + (rrText ? ' ｜ ' + rrText : '')));
+    body.appendChild(el('div', 'md-voice', '🎧 开场旁白：' + m.introVoice));
+    details.appendChild(body);
+    box.appendChild(details);
   }
 
   function el(tag, cls, text) {
@@ -213,6 +226,22 @@
     gmBtn.appendChild(el('small', '', '👑 管理员'));
     gmBtn.addEventListener('click', function () { onPick('gm'); });
     grid.appendChild(gmBtn);
+    // 超级徒步大佬账号：花 5 金币更换，权利等同 GM 账号
+    var hk = Z.HIKER_ACCOUNT;
+    if (hk) {
+      var hkBtn = el('button', 'zodiac-card zodiac-card-hiker' + (selectedId === 'hiker' ? ' selected' : ''));
+      hkBtn.type = 'button';
+      hkBtn.dataset.zodiac = 'hiker';
+      hkBtn.title = hk.name + ' · ' + hk.tag + '：' + hk.desc;
+      if (selectedId === 'hiker') hkBtn.appendChild(el('span', 'zodiac-check', '✓'));
+      var hkWrap = document.createElement('span');
+      hkWrap.innerHTML = Z.avatarSVG('hiker', 52);
+      hkBtn.appendChild(hkWrap.firstChild);
+      hkBtn.appendChild(el('b', '', hk.name));
+      hkBtn.appendChild(el('small', '', '🪙' + (hk.cost || 5) + ' · GM 同等权利'));
+      hkBtn.addEventListener('click', function () { onPick('hiker'); });
+      grid.appendChild(hkBtn);
+    }
     paintZodiacDetail(selectedId);
   }
 
@@ -225,7 +254,7 @@
     span.innerHTML = Z.avatarSVG(z.id, 30);
     box.appendChild(span.firstChild);
     if (z.gm) {
-      box.appendChild(el('b', '', '👑 ' + z.name + ' · ' + z.tag));
+      box.appendChild(el('b', '', (z.id === 'hiker' ? '🥾 ' : '👑 ') + z.name + ' · ' + z.tag));
       box.appendChild(el('span', '', z.desc));
       return;
     }
@@ -248,6 +277,7 @@
 
   function buildKits(selectedId, onPick) {
     var grid = $('kitGrid');
+    if (!grid) return;
     grid.innerHTML = '';
     D.KITS.forEach(function (kit) {
       var btn = el('button', 'kit-card' + (kit.id === selectedId ? ' selected' : ''));
@@ -412,7 +442,7 @@
       pill.textContent = def.icon + ' ' + def.name;
       pill.dataset.diff = def.id;
       pill.disabled = false;
-      pill.title = '本局难度：' + def.name + '（通过率约 ' + def.rate + '%）· 点击切换难度';
+      pill.title = '本局难度：' + def.name + ' · 点击切换难度';
     } else {
       var walks = state.walkSteps || 0;
       pill.textContent = walks >= 5 ? '⚪ 选择难度' : '⚪ 待选 ' + walks + '/5';
@@ -460,10 +490,10 @@
     list.innerHTML = '';
     var Zd = global.XS_ZODIAC;
     var total = players.length;
-    var shown = players.slice(0, 12);
+    var shown = online ? players.slice(0, 12) : players.slice();
     function downOf(p) { return !!(p && (p.downed || (p.ended && p.outcome && p.outcome !== 'summit'))); }
     if (online && total > 12) {
-      // 在线房间最多 100 人：展示前 12 位，同时保证自己与倒地/失败的队友都在列表里
+      // 在线房间最多 500 人：展示前 12 位，同时保证自己与倒地/失败的队友都在列表里
       var picked = [], seen = {};
       function addP(p) {
         if (!p || seen[p.id] || picked.length >= 12) return;
@@ -496,15 +526,16 @@
       var downCount = 0;
       for (var dc = 0; dc < players.length; dc++) if (downOf(players[dc])) downCount++;
       $('teamCount').textContent = total + ' 人在线' + (downCount ? ' · ' + downCount + ' 人倒地' : '') +
-        (total > 12 ? ' · 展示前 12 位 / 最多 100 人' : ' · 最多 100 人');
+        (total > 12 ? ' · 展示前 12 位 / 最多 500 人' : ' · 最多 500 人');
     } else {
       var offDown = 0, hasGm = false;
       for (var od = 0; od < shown.length; od++) {
         if (downOf(shown[od])) offDown++;
-        if (shown[od].zodiacId === 'gm') hasGm = true;
+        if (shown[od].zodiacId === 'gm' || shown[od].zodiacId === 'hiker') hasGm = true;
       }
-      var zodiacCount = hasGm ? Math.max(0, total - 1) : total;
-      $('teamCount').textContent = zodiacCount + ' 生肖同行' + (hasGm ? ' · 👑 GM 加入' : '') +
+      var zodiacCount = 0;
+      for (var zc = 0; zc < shown.length; zc++) if (shown[zc].id !== 'me') zodiacCount++;
+      $('teamCount').textContent = zodiacCount + ' 生肖同行' + (hasGm ? ' · 👑 特权账号加入' : '') +
         (offDown ? ' · ' + offDown + ' 生肖倒地' : '');
     }
     $('teamTools').hidden = !online;
@@ -668,7 +699,7 @@
       li.appendChild(el('span', 'log-text', item.text));
       logList.appendChild(li);
     });
-    if (!state.log.length) logList.appendChild(el('li', 'log-item log-empty', '从东宫门出发，红叶、灾害与 11 位生肖伙伴都在前面等你。'));
+    if (!state.log.length) logList.appendChild(el('li', 'log-item log-empty', '从山脚出发，红叶、灾害与 24 只生肖伙伴都在前面等你。'));
   }
 
   function renderModal(cfg) {
@@ -761,7 +792,7 @@
       ['登顶名次', summit ? ('第 ' + rank + ' 名 / ' + total + ' 人') : '未登顶'],
       ['时间 / 名次加分', '+' + (result.timeBonus || 0) + ' / +' + (result.rankBonus || 0)],
       ['攀登山峰', (result.mountainName || '香山') + ' · ' + result.altitude + ' m'],
-      ['本局难度', result.gm ? '👑 GM 模式（全满 · 无视灾害）' : ((result.difficultyIcon || '🟡') + ' ' + (result.difficultyName || '中等') + '（通过率约 ' + (result.difficultyRate || 30) + '%）')],
+      ['本局难度', result.gm ? ((result.zodiacId === 'hiker' ? '🥾 超级徒步大佬' : '👑 GM 模式') + '（全满 · 无视灾害）') : ((result.difficultyIcon || '🟡') + ' ' + (result.difficultyName || '中等'))],
       ['金币', result.coinsEarned ? ('🪙 +' + result.coinsEarned + '（现有 ' + (result.coinsTotal || 0) + ' 枚）') : ('🪙 现有 ' + (result.coinsTotal || 0) + ' 枚')],
       ['卡通生肖', result.zodiacName || '山林虎'],
       ['完成进度', result.progress + '%'],
@@ -773,6 +804,7 @@
     ];
     // 登山者名字与完成时间（登顶成功时写入最佳成绩与历史记录）
     if (result.playerName) items.splice(2, 0, ['登山者', result.playerName]);
+    if (result.rescued) items.push(['🛩 飞机救援', '已乘救援飞机直达山顶']);
     if (result.totalSummits !== undefined) items.push(['🏔 累计登顶', result.totalSummits + ' 座']);
     if (result.unlockedZodiac) items.push(['🎉 解锁新生肖', result.unlockedZodiac.emoji + ' ' + result.unlockedZodiac.name + '（下局可选用）']);
     if (result.unlockedProvinces && result.unlockedProvinces.length) {

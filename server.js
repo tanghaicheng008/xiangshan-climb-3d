@@ -1,4 +1,4 @@
-/* 香山登顶记 3D — 零依赖多人联机服务器（房间制，每房间最多 100 人同时在线，SSE 实时同步） */
+/* 香山登顶记 3D — 零依赖多人联机服务器（房间制，每房间最多 500 人同时在线，SSE 实时同步） */
 'use strict';
 
 const http = require('http');
@@ -7,7 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = __dirname;
-const MAX_PLAYERS = 100;
+const MAX_PLAYERS = 500;
 const TIMEOUT_MS = 45000;
 const DISASTER_STEP_MS = 42000;
 const MIME = {
@@ -34,7 +34,7 @@ function now() { return Date.now(); }
 function uid() { return crypto.randomBytes(6).toString('hex'); }
 
 function getRoom(id, create, mountainId) {
-  const raw = String(id || 'XIANGSHAN').toUpperCase().replace(/[^A-Z0-9:_-]/g, '').slice(0, 32) || 'XIANGSHAN';
+  const raw = String(id || 'DUST2').toUpperCase().replace(/[^A-Z0-9:_-]/g, '').slice(0, 32) || 'DUST2';
   const m = String(mountainId || 'xiangshan').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'XIANGSHAN';
   const key = raw.includes(':') ? raw : raw + ':' + m;
   let room = rooms.get(key);
@@ -135,7 +135,7 @@ function broadcast(room, event, data) {
   for (const p of room.players.values()) sendEvent(p.stream, event, data);
 }
 
-// 100 人房间下限制广播频率：250ms 内多次状态变化合并为一次快照，避免广播风暴
+// 500 人房间下限制广播频率：250ms 内多次状态变化合并为一次快照，避免广播风暴
 function broadcastPlayers(room) {
   if (room.broadcastTimer) return;
   room.broadcastTimer = setTimeout(() => {
@@ -177,7 +177,7 @@ const server = http.createServer(async (req, res) => {
     const id = uid();
     const player = {
       id,
-      name: String(body.name || '香山旅人').slice(0, 14),
+      name: String(body.name || '登山小白').slice(0, 14),
       zodiacId: String(body.zodiacId || 'tiger').slice(0, 16),
       kitId: String(body.kitId || 'balanced').slice(0, 16),
       mountainId: String(body.mountainId || 'xiangshan').slice(0, 16),

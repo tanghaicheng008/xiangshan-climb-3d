@@ -382,3 +382,46 @@ js/
 - 本地 `xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 确认一致，排除 `.git` / `.workbuddy`）。
 - **GitHub**：功能提交 `4c2d4b3`（`feat: 真实雪山营地、高海拔协作提示与吸氧、雪崩/暴风、GM 交通特效分段推进、缆车乘坐特效、360° 环绕结算、金币与进山费、生肖与省份逐级解锁、记录名字与时间`，11 个文件，+1451 / −233）已推送 `origin/main`（推送输出 `2f84f0a..4c2d4b3  main -> main`）。
 - **线上**：用 `xiangshan-climb-3d/`（已是新版，发布后未还原）重新部署成功，链接不变 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`（`verified: true`）；`curl` 核对线上 `index.html` 含 `?v=20261229a`、`js/world.js` 含 `playSummitOrbit`。可在「设置—数据管理—应用」中管理该应用。
+
+## 二十一、提示框去下山离开 · 随机后退 10% · 开局装备 · 难度不写通过率 · 飞机救援 · 超级徒步大佬 · 默认昵称房间与 24 生肖 · 介绍折叠（2026-12-29）
+
+### 1. 需求
+- 爬山提示框里不要出现「下山离开」；提示词出现几率 70%。
+- 31 省的山为隐藏：登顶 1 座解锁 10 省并提示，2 座解锁 20 省，3 座解锁 30 省，西藏最后，登顶 5 座解锁西藏。
+- 新增「超级徒步大佬」账号：可用 5 金币更换一次，权利等同 GM。
+- 爬山时山峰介绍更短并默认隐藏可展开；下方操作介绍也隐藏可展开；二维码下面的山介绍不写；缆车介绍和开场旁白介绍隐藏可展开。
+- 开局选择「轻装速登 / 稳妥登山 / 重装周全」，不要在主界面显示。
+- 加入房间最多 500 人；离线 12 生肖增加到 24 只（每个生肖 2 只）；昵称默认「登山小白」；房间默认 `dust2`；拥有 2 金币可更改房间号名称。
+- 「整装出发」按钮再大一倍；第一次登山登顶后选择简单 / 中等 / 困难，通过率不要写上。
+- 提示的「往后退」回退 20% 不要作为选项，改成 10% 几率随机出现。
+- 增加上山失败可选择飞机救援：设定 1 金币可直接到达山顶；6000 m 以上飞机救援免费一次；飞机救援下山有动画；救援后不消耗金币；登录 7000 m 以上一次消耗 1 金币。
+
+### 2. 数据与状态（`js/data.js` / `js/state.js` / `js/zodiac.js`）
+- `data.js`：`CONFIG.eventChance = 0.7`；`KITS` 三套开局装备（`light 轻装速登` 体力消耗 −12% / `balanced 稳妥登山` / `heavy 重装周全` 体力消耗 +10%、耗时 +8%，各带 `supplies / startStats / desc / tag / icon`）。
+- `zodiac.js`：新增 `HIKER_ACCOUNT`（`id:'hiker'`、名称「超级徒步大佬」、`cost:5`、`gm:true`、`tag:'5 金币 · GM 同等权利'`、desc）与 `byId('hiker')`、`avatarSVG('hiker')` 支持；`ZODIACS` 仍为 12 生肖（hiker 作为独立账号卡片渲染在生肖末尾）。
+- `state.js`：`createState` 增 `kitChosen:false`、`kitId/kitName`、`rescueUsed:false`、`freeRescueUsed:false`、`rescued:false`；`zodiacId === 'hiker'` 与 `gm` 同样置 `s.gm = true`、GM 名称「超级徒步大佬」；`normalizeState` 补齐旧存档缺省字段。
+
+### 3. 引擎（`js/engine.js`）
+- `chooseKit(state, kitId)`：校验 kit，写 `kitId/kitName/kitChosen`，非 GM 按 kit 重置 `supplies / stamina / water / morale`（叠加生肖加成），非法 id 返回 `{ok:false}`。
+- `rescueFee(state)`：`altTop >= 7000 → 1`；`>= 6000 → 本局首次 0（freeRescueUsed 后 1）`；其余 1。`rescueInfo(state)`：GM 不可用、`rescueUsed` 后不可用，返回 `{available, fee, free}`。`planeRescue(state, feePaid)`：校验 →（未预扣时按 fee 扣币 / 免费时置 `freeRescueUsed`）→ 置 `rescueUsed/rescued`、状态恢复至 70、`progress = 100`、`settle(state,'summit')`；**`feePaid=true` 时不再二次扣费**（界面在飞行动画开始前已扣费，修复低海拔 1 金币救援二次扣费导致余额不足失败的缺陷）。
+- `advance` 中弹窗率 `C.eventChance`（0.7）；「稳定攀登」提示保持移除。
+
+### 4. 界面与控制器（`index.html` / `styles.css` / `js/render.js` / `js/main.js` / `js/net.js`）
+- **提示框去「下山离开 / 往后退」**：`withCommonChoices` 改为直接返回 choices 副本；`openChoiceModal` 在非嘉年华提示时调用 `maybeRandomRetreat()`（`RETREAT_CHANCE = 0.10`，`RETREAT_PCT = 20`，非 GM 且非救援中；进度 −20、耗时 +3 分钟、日志与 toast「⬅ 随机后退 20%：62% → 42%」）。
+- **开局装备**：`startGame` 后普通玩家调用 `showLoadoutModal()`（`modalMode='loadout'`、tag「🎒 开局装备」、三选项），选择后 `chooseLoadout` → `E.chooseKit` → 关闭并提示；GM / hiker 跳过。`paintKits / #kitGrid` 不再渲染到首页（首页无装备选择区）。
+- **难度不写通过率**：`showDifficultyModal` 文案仅列难度名与消耗说明；`allowedDifficulties` 规则不变。
+- **超级徒步大佬**：`activateHiker()` 检查 `HIKER_COST = 5` 金币 → `S.spendCoins(5)` → `selectedZodiac='hiker'` → 重绘生肖卡片（选中态 + `zodiacDetail` 显示「🥾 超级徒步大佬 · 5 金币 · GM 同等权利」）、`W.setZodiac('hiker')`、离线同伴以 hiker 开局；`isGmLike` 含 `gm | hiker`，开局跳过装备/难度、日志与 toast 用「🥾 超级徒步大佬」文案；`render.buildZodiacs` 在 GM 卡片后追加 `zodiac-card-hiker`（默认折叠在展开区之后可见）。
+- **默认昵称 / 房间 / 改房名**：`#nameInput` 默认「登山小白」；`loadRoomName()` 返回小写（默认 `dust2`，修复显示为 `DUST2` 的问题），`#roomInput` 只读；`#roomChangeBtn` 展开 `#roomEditRow`，`confirmRoomChange` 校验 `ROOM_COST = 2` 金币 → 扣费 → 写入 `#roomInput / #lobbyRoom / localStorage['xs_room_name_v1']` → toast；`joinOnline` 统一小写。
+- **24 只离线生肖 / 500 人**：`net.js` `startOfflineCompanions` 对每个生肖生成 2 只（共 24 只，名字 `登山小白1..24`，全部 0% 起跑）；`MAX_PLAYERS = 500`（服务器同步 500）；`render` 队伍面板显示「24 生肖同行」。
+- **首页折叠与文案**：删除 `#homeSub`（二维码下方不再写山介绍）与 `#kitGrid`；山峰介绍改为可展开按钮「展开山峰介绍 · 缆车 · 开场旁白」（`md-more` details）；`#homeMore` 为 `<details>` 折叠「📖 玩法与操作介绍」，内含缆车 / 旁白 / 装备 / 难度 / 雪山营地 / 金币 / 救援 / 解锁 / GM 与超级徒步大佬 / 房间规则；`#startBtn` 字号 32px（`styles.css #startBtn`，约 91px 高）；`renderResult` 增加「🛩 飞机救援 · 已乘救援飞机直达山顶」行。
+- **飞机救援 UI**：`handleResult` 在非登顶时读取 `E.rescueInfo`，弹窗 tag「🛩 登山失败 · 飞机救援」，选项「🛩 呼叫飞机救援（🪙 N 金币 / 本山免费 1 次）· 直接登顶」+ 免死（有币时）+ 结束本局；`callPlaneRescue` 校验并预扣金币（或免费）→ `W.playTravel('plane', progress, 2400)` 飞行动画 + toast → 2.52 s 后 `E.planeRescue(state, fee>0)` → `syncAll / updateCoinUI` → `handleResult(res.result)` → 登顶 360° 环绕后结算。
+- **资源版本**：`index.html` 全部资源 `?v=20261229b`。
+
+### 5. 验证
+- **语法**：全部 JS `node --check` 通过。
+- **单测（临时脚本）**：`xs_round21_test.js` **43/43**（eventChance 0.7、KITS 三套与 chooseKit 非法拒绝、hiker 账号与 GM 同权 / 免救援、默认昵称与房间字段、救援字段初始化、飞机救援低山 1 币 / 无币失败 / 二次拒绝 / **feePaid 不二次扣费**、6000–6999 首次免费且用完后 1 币、7000+ 每次 1 币、500 人、dust2 / 登山小白、24 只离线同伴且每生肖 2 只、31 省解锁与西藏最后、生肖解锁、金币回归）；回归 `xs_round20_test.js` 46/46、`xs_gm_coin_test.js` 39/39、`xs_difficulty_test.js` 22/22、`xs_round19_test.js` 41/41（阈值更新为 0.64–0.76）。
+- **无头 Edge `cdp-wow-v8-r21.js`（1360×900 + 390×844）** **36/36**，`CONSOLE_ERRORS []`：首页 `?v=20261229b`、无 `#homeSub / #kitGrid`、`#homeMore` 折叠可展开（含缆车 / 旁白文案）、`#startBtn` 32px / 91px 高、默认「登山小白 / dust2 只读」；生肖 6 张 + 折叠按钮 + GM + hiker，折叠展开 12 张；hiker 0 币拒绝、5 币成功扣费并选中、可切回虎；改房名 0 币拒绝、2 币成功写入 `summit88` 并持久化；31 省 0 座锁定（`grid-locked` + 下拉 1 项占位）、1 座标签「已解锁 10/31」+ 10 省选项、2/3/5 座 20/30/31 省且西藏最后、5 座后选西藏显示 10 座雪山含珠峰；开局 24 只离线生肖「24 生肖同行」、装备弹窗 3 选项无「通过率」、选择后 `kitChosen`；难度弹窗 3 选项无「通过率」；提示框（分岔）无「下山离开 / 往后退」且 10% 随机后退生效（62% → 42%）；香山失败弹窗含「呼叫飞机救援（🪙 1 金币）」、点击后 `isRescueActive()` 真 / 金币 1→0 / toast 起飞、2.5 s 后进结算页含「🛩 飞机救援」且金币 0→1（仅登顶 +1，无二次扣费）；6000 m 山（四姑娘山 6250 m）进山费扣 6 币、失败弹窗「本山免费 1 次」、救援不扣币、结算金币 4→5；手机端 390×844 首页与装备弹窗在视口内。
+- **截图目检**：`r21_home_desktop / r21_home_expanded / r21_home_hiker / r21_home_room / r21_home_province / r21_loadout / r21_difficulty / r21_prompt_retreat / r21_rescue_modal / r21_rescue_flying / r21_result_rescued / r21_rescue_free / r21_result_free / r21_mobile_home / r21_mobile_loadout` 排版正常。
+- **修复的缺陷**：① `loadRoomName()` 返回 `DUST2` 大写导致首页默认房间号显示不符「dust2」；② `E.planeRescue` 与 `callPlaneRescue` 双重扣费，低海拔 1 金币救援在扣费后余额为 0 被 engine 拒绝、玩家卡在飞行后无结算——engine 新增 `feePaid` 参数跳过二次扣费，并补单测断言。
+
+### 6. 保存（2026-12-29）

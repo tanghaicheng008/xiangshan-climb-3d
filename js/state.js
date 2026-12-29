@@ -43,6 +43,7 @@
       };
     }
     var isGm = !!(zodiac && zodiac.gm);
+    var gmName = (zodiac && zodiac.id === 'hiker') ? '超级徒步大佬' : 'GM 管理员';
     // 海拔难度限制：≥6000 m 只有困难（hell）一档，初始即按困难计费；≥5000 m 只有中等 / 困难
     var allowedDiffs = (D.allowedDifficulties ? D.allowedDifficulties(mountain) : D.DIFFICULTIES) || [];
     var initDiff = 'normal';
@@ -52,10 +53,11 @@
       mountainName: mountain ? mountain.name : '香山',
       kitId: kit.id,
       kitName: kit.name,
+      kitChosen: isGm,          // 开局是否已在弹窗里选择装备方案（轻装速登 / 稳妥登山 / 重装周全）
       zodiacId: zodiac ? zodiac.id : 'tiger',
       zodiacName: zodiac ? zodiac.name : '山林虎',
-      gm: isGm,                  // GM 账号：全参数全满、无视灾害、体力 / 水分 / 时间锁定、免费直接上缆车
-      playerName: isGm ? 'GM 管理员' : (playerName || '登山者'),
+      gm: isGm,                  // GM / 超级徒步大佬账号：全参数全满、无视灾害、体力 / 水分 / 时间锁定、免费直接上缆车
+      playerName: isGm ? gmName : (playerName || '登山小白'),
       online: !!isOnline,
       progress: 0,
       stamina: isGm ? C.maxStat : kit.startStats.stamina,
@@ -74,6 +76,9 @@
       cableUsed: false,         // 本局是否已乘坐过缆车（普通玩家每局 1 次，GM 不限）
       cableOpen: isGm ? true : (global.Math.random() < (C.cableOpenChance !== undefined ? C.cableOpenChance : 0.2)), // 本局索道是否随机开放（20%）
       reviveUsed: false,        // 本局是否已用金币免死（每局限 1 次）
+      rescueUsed: false,        // 本局是否已使用飞机救援（每局限 1 次）
+      freeRescueUsed: false,    // 6000 m 以上雪山每局 1 次免费飞机救援是否已用
+      rescued: false,           // 本局是否通过飞机救援登顶
       supplies: isGm ? { water: 99, snack: 99, tea: 99, bandage: 99 } : Object.assign({}, kit.supplies),
       status: { injured: false },
       disaster: null,           // { id, stepsLeft }
@@ -350,7 +355,11 @@
     if (s.cableUsed === undefined) s.cableUsed = false;
     if (s.cableOpen === undefined) s.cableOpen = true;
     if (s.reviveUsed === undefined) s.reviveUsed = false;
-    if (s.gm === undefined) s.gm = s.zodiacId === 'gm';
+    if (s.rescueUsed === undefined) s.rescueUsed = false;
+    if (s.freeRescueUsed === undefined) s.freeRescueUsed = false;
+    if (s.rescued === undefined) s.rescued = false;
+    if (s.kitChosen === undefined) s.kitChosen = true;
+    if (s.gm === undefined) s.gm = s.zodiacId === 'gm' || s.zodiacId === 'hiker';
     if (!s.closedHouses) s.closedHouses = {};
     if (!s.visitedHouses) s.visitedHouses = {};
     if (!s.seenForks) s.seenForks = {};

@@ -39,8 +39,17 @@
     bonus: {}
   };
 
+  // 超级徒步大佬账号：花费 5 金币更换，权利等同 GM 账号；同样不进入 12 生肖 NPC 列表
+  var HIKER_ACCOUNT = {
+    id: 'hiker', name: '超级徒步大佬', emoji: '🥾', color: '#3f7fbf', accent: '#e3f2ff',
+    tag: '5 金币 · GM 同等权利', gm: true, cost: 5,
+    desc: '花费 5 枚金币更换的「超级徒步大佬」账号：权利等同 GM 账号——所有参数全满、无视所有灾害，体力 / 水分 / 时间全部锁定，可一直前进与加快脚步，免费直接上缆车，并可用火车 / 汽车 / 飞机 / 火箭直达山顶。',
+    bonus: {}
+  };
+
   function byId(id) {
     if (id === 'gm') return GM_ACCOUNT;
+    if (id === 'hiker') return HIKER_ACCOUNT;
     for (var i = 0; i < ZODIACS.length; i++) if (ZODIACS[i].id === id) return ZODIACS[i];
     return ZODIACS[1];
   }
@@ -59,6 +68,19 @@
         '<rect x="34" y="31" width="12" height="5" rx="2.4" fill="#7fd0ff" opacity=".85"/>' +
         '<path d="M25 47 Q32 53 39 47" fill="none" stroke="#6b4a12" stroke-width="2.6" stroke-linecap="round"/>' +
         '<circle cx="22" cy="45" r="3.4" fill="#f38e9b" opacity=".7"/><circle cx="42" cy="45" r="3.4" fill="#f38e9b" opacity=".7"/>' +
+        '</svg>';
+    }
+    if (id === 'hiker') {
+      return '<svg viewBox="0 0 64 64" width="' + s + '" height="' + s + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<path d="M14 25 Q32 6 50 25 Z" fill="#2f6fb0" stroke="#1d3f66" stroke-width="2.2" stroke-linejoin="round"/>' +
+        '<path d="M10 25 H54" stroke="#1d3f66" stroke-width="3" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="37" r="21" fill="#f6c89a" stroke="#4a433e" stroke-width="2.4"/>' +
+        '<rect x="15" y="30" width="14" height="9" rx="4" fill="#2c2f3a" stroke="#4a433e" stroke-width="1.8"/>' +
+        '<rect x="35" y="30" width="14" height="9" rx="4" fill="#2c2f3a" stroke="#4a433e" stroke-width="1.8"/>' +
+        '<path d="M29 33 H35" stroke="#4a433e" stroke-width="2"/>' +
+        '<path d="M24 46 Q32 53 40 46" fill="none" stroke="#7a3d2a" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<path d="M8 48 L18 40 L22 46 L12 54 Z" fill="#e2644a" stroke="#4a433e" stroke-width="1.6"/>' +
+        '<circle cx="45" cy="47" r="3.2" fill="#f38e9b" opacity=".65"/>' +
         '</svg>';
     }
     var ears = '';
@@ -131,6 +153,7 @@
   global.XS_ZODIAC = {
     ZODIACS: ZODIACS,
     GM_ACCOUNT: GM_ACCOUNT,
+    HIKER_ACCOUNT: HIKER_ACCOUNT,
     byId: byId,
     avatarSVG: avatarSVG
   };

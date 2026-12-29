@@ -1,6 +1,10 @@
-/* 香山登顶记 3D — 联机客户端（SSE，每房间最多 100 人同时在线）与离线 12 生肖同伴模拟 */
+/* 香山登顶记 3D — 联机客户端（SSE，每房间最多 500 人同时在线）与离线 24 只生肖同伴（12 生肖各 2 只）模拟 */
 (function (global) {
   'use strict';
+
+  var MAX_PLAYERS = 500;
+  var DEFAULT_ROOM = 'DUST2';
+  var DEFAULT_NAME = '登山小白';
 
   var room = '', selfId = '', online = false, es = null;
   var listeners = {};
@@ -53,8 +57,8 @@
   function join(cfg) {
     cfg = cfg || {};
     return post('/api/join', {
-      room: cfg.room || 'XIANGSHAN',
-      name: cfg.name || '香山旅人',
+      room: cfg.room || DEFAULT_ROOM,
+      name: cfg.name || DEFAULT_NAME,
       zodiacId: cfg.zodiacId || 'tiger',
       kitId: cfg.kitId || 'balanced',
       mountainId: cfg.mountainId || 'xiangshan'
@@ -78,7 +82,7 @@
         es.addEventListener('notice', function (e) { emit('notice', JSON.parse(e.data)); });
       }
       emit('status', { online: true, room: room, id: selfId });
-      return { ok: true, id: selfId, room: room, players: players, maxPlayers: res.data.maxPlayers || 100, disaster: res.data.disaster };
+      return { ok: true, id: selfId, room: room, players: players, maxPlayers: res.data.maxPlayers || MAX_PLAYERS, disaster: res.data.disaster };
     }).catch(function () {
       return { ok: false, error: '无法连接联机服务器' };
     });
@@ -123,34 +127,37 @@
     emit('status', { online: false });
   }
 
-  // 离线模式：12 生肖全员同行，自动补足 11 位卡通 AI 队友
+  // 离线模式：12 生肖各 2 只，共 24 只卡通生肖 AI 伙伴同行（昵称默认「登山小白」+ 编号）
   // 规则：每局必抽 1 位生肖在中途倒地（歇几回合再爬起），并在终点前随机抽 2 位生肖倒地（一直躺在冲顶路旁）
   var companions = [];
   var offlinePlan = null;
   function startOfflineCompanions(myZodiacId, mountainId) {
     var Z = global.XS_ZODIAC;
     companions = [];
+    var seq = 0;
     Z.ZODIACS.forEach(function (z, idx) {
-      if (z.id === myZodiacId) return;
-      var pace = 0.72 + (idx % 5) * 0.14;
-      companions.push({
-        id: 'ai_' + z.id,
-        name: AI_NAMES[z.id] || z.name,
-        zodiacId: z.id,
-        mountainId: mountainId || (global.XS_DATA && global.XS_DATA.current && global.XS_DATA.current().id) || 'xiangshan',
-        progress: 0, // 与玩家统一起跑线：所有生肖都从山脚 0% 出发
-        stamina: 100,
-        water: 100,
-        morale: 100,
-        pace: pace,
-        inSafeHouse: null,
-        ended: false,
-        downed: false,
-        downTicks: 0,
-        downHold: false,
-        downReason: '',
-        online: true
-      });
+      for (var copy = 0; copy < 2; copy++) {
+        seq += 1;
+        var pace = 0.62 + ((idx + copy) % 5) * 0.14;
+        companions.push({
+          id: 'ai_' + z.id + '_' + (copy + 1),
+          name: DEFAULT_NAME + seq,
+          zodiacId: z.id,
+          mountainId: mountainId || (global.XS_DATA && global.XS_DATA.current && global.XS_DATA.current().id) || 'xiangshan',
+          progress: 0, // 与玩家统一起跑线：所有生肖都从山脚 0% 出发
+          stamina: 100,
+          water: 100,
+          morale: 100,
+          pace: pace,
+          inSafeHouse: null,
+          ended: false,
+          downed: false,
+          downTicks: 0,
+          downHold: false,
+          downReason: '',
+          online: true
+        });
+      }
     });
     // 预先随机抽取：第 1 位「中途必倒」，第 2、3 位「终点前随机倒地」
     var ids = companions.map(function (c) { return c.id; });
@@ -299,6 +306,9 @@
   }
 
   global.XS_NET = {
+    MAX_PLAYERS: MAX_PLAYERS,
+    DEFAULT_ROOM: DEFAULT_ROOM,
+    DEFAULT_NAME: DEFAULT_NAME,
     probe: probe,
     join: join,
     on: on,

@@ -9,8 +9,8 @@
     startHour: 8,
     closeMinute: 15 * 60 + 30, // 15:30 景区清场（高难度收紧，原 16:30）
     maxStat: 100,
-    eventChance: 0.5,        // 每次推进触发事件/弹窗的概率（50%）
-    guaranteedEventSteps: [], // 不再保底触发，完全按 50% 概率随机弹窗
+    eventChance: 0.7,        // 每次推进触发事件/弹窗的概率（70%）
+    guaranteedEventSteps: [], // 不再保底触发，完全按 70% 概率随机弹窗
     lengthMul: 2,            // 所有山的路线长度与时间 ×2（同步缩放单步消耗与时限，保持三档通过率）
     cableOpenChance: 0.2,    // 索道 / 缆车每局随机开放的概率（20%；GM 不受限制）
     weatherShiftEvery: 3,     // 每 3 次推进重新掷天气
@@ -103,7 +103,7 @@
       startStats: { stamina: 100, water: 88, morale: 100 }
     },
     {
-      id: 'balanced', name: '稳妥秋游', icon: '🥾', tag: '均衡 · 推荐',
+      id: 'balanced', name: '稳妥登山', icon: '🥾', tag: '均衡 · 推荐',
       desc: '登山杖 + 防风外套 + 足量水与干粮，攻守兼备。',
       staminaMul: 1.0, timeMul: 1.0,
       supplies: { water: 3, snack: 2, tea: 1, bandage: 1 },

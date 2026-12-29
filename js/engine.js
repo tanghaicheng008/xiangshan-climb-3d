@@ -221,6 +221,80 @@
     return { ok: true, msg: '🫁 吸氧休息片刻：体力 +10、兴致 +3（耗时 +6 分钟）', result: outcome ? settle(state, outcome) : null };
   }
 
+  // 开局装备方案（轻装速登 / 稳妥登山 / 重装周全）：只在开局弹窗选择，不显示在主界面
+  function chooseKit(state, kitId) {
+    if (!state || state.ended) return { ok: false, msg: '本局已结束' };
+    var kit = D.KITS.filter(function (k) { return k.id === kitId; })[0];
+    if (!kit) return { ok: false, msg: '未知装备方案' };
+    state.kitId = kit.id;
+    state.kitName = kit.name;
+    state.kitChosen = true;
+    if (!state.gm) {
+      var b = S.getZodiacBonus(state);
+      state.supplies = Object.assign({}, kit.supplies);
+      state.stamina = S.clamp(kit.startStats.stamina, 0, C.maxStat);
+      state.water = S.clamp(kit.startStats.water, 0, C.maxStat);
+      state.morale = S.clamp(kit.startStats.morale + (b.startMorale || 0) + (b.moraleBonus || 0), 0, C.maxStat);
+    }
+    S.addLog(state, '🎒 开局选择「' + kit.icon + ' ' + kit.name + '」：' + kit.desc, 'normal');
+    return { ok: true, kit: kit, msg: '已选择「' + kit.icon + ' ' + kit.name + '」：' + kit.tag };
+  }
+
+  // ===== 飞机救援：上山失败时可呼叫救援飞机直达山顶 =====
+  // 规则：海拔 6000 m 以上雪山每局首次免费，7000 m 以上每次消耗 1 金币，其余山峰每次 1 金币；每局限 1 次
+  function rescueFee(state) {
+    if (!state) return 1;
+    var m = D.current ? D.current() : null;
+    var alt = m ? (m.altTop || 0) : 0;
+    if (alt >= 7000) return 1;
+    if (alt >= 6000) return state.freeRescueUsed ? 1 : 0;
+    return 1;
+  }
+  function rescueInfo(state) {
+    if (!state || state.gm) return { available: false, fee: 0, free: false, reason: 'GM 无需救援' };
+    if (state.rescueUsed) return { available: false, fee: 0, free: false, reason: '本局已使用过飞机救援' };
+    var fee = rescueFee(state);
+    return { available: true, fee: fee, free: fee === 0 };
+  }
+  // feePaid=true：界面已在呼叫时扣过金币（飞行动画前扣费），这里不再重复扣费
+  function planeRescue(state, feePaid) {
+    if (!state) return { ok: false, msg: '没有进行中的登山' };
+    if (state.gm) return { ok: false, msg: '👑 GM 账号无需飞机救援' };
+    if (state.rescueUsed) return { ok: false, msg: '本局已使用过飞机救援' };
+    var fee = rescueFee(state);
+    if (fee > 0) {
+      if (!feePaid) {
+        var c = S.loadCoins ? S.loadCoins() : 0;
+        if (c < fee) return { ok: false, msg: '🪙 金币不足：飞机救援需要 ' + fee + ' 枚金币（现有 ' + c + ' 枚，每登顶一座山 +1 枚）' };
+        if (S.spendCoins && !S.spendCoins(fee)) return { ok: false, msg: '🪙 金币不足' };
+      }
+    } else {
+      state.freeRescueUsed = true;
+    }
+    state.rescueUsed = true;
+    state.rescued = true;
+    state.ended = false;
+    state.outcome = null;
+    state.fatalOutcome = null;
+    state.fatalReason = '';
+    state.downed = false;
+    state.disaster = null;
+    state.status.injured = false;
+    state.stamina = Math.max(state.stamina, 70);
+    state.water = Math.max(state.water, 70);
+    state.morale = Math.max(state.morale, 70);
+    state.progress = 100;
+    S.addLog(state, '🛩 呼叫飞机救援：救援飞机沿山道飞来，直接送达山顶（' +
+      (fee > 0 ? '消耗 ' + fee + ' 枚金币，剩余 ' + (S.loadCoins ? S.loadCoins() : 0) + ' 枚' : '6000 m 以上雪山免费救援 1 次') + '）。', 'good');
+    var result = settle(state, 'summit');
+    return {
+      ok: true,
+      fee: fee,
+      msg: '🛩 飞机救援成功！已直接抵达山顶（' + (fee > 0 ? '消耗 ' + fee + ' 枚金币' : '本山免费救援 1 次') + '）',
+      result: result
+    };
+  }
+
   // 联机房间统一灾害应用到本地状态
   function setSharedDisaster(state, disasterId, stepsLeft) {
     if (!state) return null;
@@ -722,9 +796,11 @@
       merit: state.merit,
       steps: state.steps,
       kitName: state.kitName,
+      zodiacId: state.zodiacId,
       zodiacName: state.zodiacName,
       playerName: state.playerName,
       gm: !!state.gm,
+      rescued: !!state.rescued,
       safeHouses: Object.keys(state.visitedHouses || {}).length,
       remainingToClose: Math.max(0, minima),
       injured: state.status.injured
@@ -747,6 +823,10 @@
     altitudePromptFor: altitudePromptFor,
     altitudeService: altitudeService,
     oxygenBreak: oxygenBreak,
+    chooseKit: chooseKit,
+    rescueFee: rescueFee,
+    rescueInfo: rescueInfo,
+    planeRescue: planeRescue,
     ALT_THRESHOLDS: ALT_THRESHOLDS,
     ALT_SERVICES: ALT_SERVICES
   };
