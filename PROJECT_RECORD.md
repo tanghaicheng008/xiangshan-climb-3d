@@ -538,5 +538,43 @@ js/
 - **GitHub**：功能提交 `2eea572`（`feat: 结算名次与登山失败小窗+其余折叠、朗读按钮移右上角去知道了、徒步大佬改名、高峰每档首次免金币、爬山距离缩短为50%`，9 个文件，+262 / −76）已推送 `origin/main`（`1945a0f..2eea572  main -> main`，`git ls-remote origin HEAD` 核对为 `2eea572`）。
 - **线上**：等待用户确认后重新部署 `xiangshan-climb-3d/`（`workbuddy_sites_deploy`），分享链接不变：`https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`（线上此前为第二十一轮 `?v=20261229b`，本次部署将一并包含第二十二、二十三轮改动）。
 
+---
+
+## 二十三、第二十四轮：结算再缩小 50% + 右上角三套界面（2026-12-29）
+
+### 1. 需求
+- 登顶结算和下山失败结算「再做的小 50%」。
+- 右上角设三个 UI：原版、仿苹果界面版本、科技大数据风格版本，并且可以选择。
+- 同步到线上分享链接 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`，并保存到本地和 GitHub。
+
+### 2. 界面切换控制器（`js/main.js` / `index.html`）
+- `#uiSwitch` 新增第三个按钮 `<button class="ui-switch-btn" data-ui="tech" title="科技大数据风格界面">科技大数据</button>`，与「原版 | 仿苹果」并列在 `.topbar-right`。
+- `loadUiSkin()` 合法值由 `apple | classic` 扩为 `apple | tech | classic`；`setUiSkin()` 同步映射三套皮肤、按钮 `.selected` 与 `aria-pressed` 状态、写入 `xs_ui_v1`，toast 文案用 `UI_SKIN_NAMES` 区分「原版 / 仿苹果毛玻璃 / 科技大数据风格」。
+- `bind()` 中按钮事件遍历 `#uiSwitch .ui-switch-btn` 自动覆盖三套；技能说明、帮助「✨ 第 24 轮新玩法」、首页 `#homeMore` 与 `README.md` 同步更新为三套界面。
+
+### 3. 结算再缩小 50%（`styles.css`）
+- 登顶与下山失败共用同一 `#resultScreen .result-card`，以 `#resultScreen` 高优先级覆盖第二十三轮尺寸，整体约为上一版的 50%：
+  - 卡片宽度 `1080px → 540px`、两栏间距 `16px → 8px`；领奖台区 `.result-stage` `min-height 430px → 215px`（手机 210 → 110px）。
+  - `.result-main` 内边距 `clamp(14,2.2vw,22) → clamp(7,1.1vw,11)`，等级圆环 `68×68 / 38px → 34×34 / 19px`，标题 `clamp(22,3vw,28) → clamp(13,1.6vw,16)`，描述 `12px → 9px`。
+  - 名次 / 登山失败小窗 `min-width 138 → 84px`、`max-width 230 → 140px`、内边距与字号同比例缩小（标签 8px、数值 11px、副文案 8px）；4 个折叠区 summary 10px、单元格 8/10px、按钮 11px、领奖台标牌 9px。
+  - 手机端 `max-width:720px` 卡片进一步限制 `min(360px, 100%)`；顶部栏改为两行（品牌首行、右侧控件次行），避免三套界面按钮把品牌挤成竖排，屏幕 inset 同步调为 70px。
+
+### 4. 科技大数据风格（`body[data-ui="tech"]`）
+- 主题变量：`--ink #dff6ff`、`--ink-soft #86b6d4`、`--paper rgba(7,22,42,.9)`、`--line rgba(0,229,255,.3)`、`--maple #00e5ff`、`--pine #00f5a0`、`--radius 6px`；全局 `tabular-nums`，标题/数字等宽科技感。
+- 面板采用「24px 青色栅格线 + 深蓝渐变 + 发光边框 + 内阴影」HUD 质感，覆盖 `.topbar / .card / .home-card / .result-main / .modal / .sound-panel / .scenery-card`；青蓝渐变主按钮、青色选中态山卡 / 生肖卡 / 分组 / 配乐按钮 / 弹窗选项、青绿时间胶囊与 toast、科技风等级圆环与名次徽章、青色描边的结算小窗与折叠区。
+- 放在夜间模式样式之后，保证 16:00 后 `body.night-mode` 与 `data-ui="tech"` 共存时以科技皮肤为准；手机端切换按钮 9px 字号适配。
+
+### 5. 验证
+- **语法**：全部 JS `node --check` 通过。
+- **单测（临时脚本）**：新增 `xs_round24_test.js` **25/25**（卡片 540 / 舞台 215 / 等级 34 / 小窗 84–140 / 手机 360、三按钮 `classic|原版,apple|仿苹果,tech|科技大数据`、皮肤读取与映射、toast、科技青色变量 / 栅格 / 覆盖组件、19 处 `?v=20261230c`、帮助 / 教程 / 首页 / README 文案）；回归 `xs_round23_test.js` 46/46、`xs_round22_test.js` 57/57、`xs_round21_test.js` 43/43、`xs_round20_test.js` 46/46、`xs_round19_test.js` 41/41、`xs_difficulty_test.js` 22/22、`xs_gm_coin_test.js` 39/39（旧版本断言升级为 `20261230c`）。
+- **无头 Edge `cdp-wow-v8-r24.js`（1360×900 + 390×844）**：**22/22 通过，`CONSOLE_ERRORS []`**；含三套按钮切换 / 持久化 / 刷新后保持 / 青色 HUD 与栅格；登顶结算 540px、舞台 215px、等级 34px、小窗 ≤140px、名次小窗与 4 折叠、折叠展开；下山失败结算同尺寸与科技皮肤同步；手机端三按钮可见、结算 360px 无横向溢出。
+- **截图目检**：`r24_home_classic / r24_home_apple / r24_home_tech / r24_result_summit_classic / r24_result_summit_tech / r24_result_descend_classic / r24_result_descend_tech / r24_mobile_home_tech / r24_mobile_result_tech`。
+- **E2E 断言适配**：无头 Edge 中文最小字号为 12px，故小窗字号断言改为 CSS 声明与计算值 ≤12px；`background` 渐变简写使 `backgroundColor` 为透明，改断言 `backgroundImage` 与 `borderBottomColor`；皮肤切换后等待两帧 `requestAnimationFrame` 再读计算样式，避免 WebGL 高负载下的样式读取滞后。
+
+### 6. 保存（2026-12-29）
+- 本地 `xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 一致，排除 `.git` / `.workbuddy`）。
+- **GitHub**：功能提交 `ee934be`（`feat: 登顶与下山失败结算再缩小50%、右上角新增科技大数据风格组成三套可切换界面`，4 个文件，+241 / −33）已推送 `origin/main`（`9f2c6ad..ee934be`，`git ls-remote origin HEAD` 核对为 `ee934becbf0f9c539b6d3fd328a57d7dcf727787`）。
+- **线上**：本轮用户明确要求同步到 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`，已通过 `workbuddy_sites_deploy` 重新部署 `xiangshan-climb-3d/` 并核对线上 `?v=20261230c`、三套界面按钮与科技皮肤样式生效（同时包含第二十二、二十三、二十四轮全部改动）。
+
 
 
