@@ -1230,11 +1230,18 @@ body.mobile-detail-open .log-card { max-height: 140px; }
 }
 .ui-switch-btn:hover { color: var(--ink); }
 .ui-switch-btn.selected { background: #fff; color: var(--maple-dark); box-shadow: 0 2px 6px rgba(20, 30, 24, .16); }
+/* 主页夜间模式开关：可点击、默认白天 */
 .night-pill {
   font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
-  color: #dfe9ff; background: linear-gradient(135deg, #1b2a52, #2c3f73);
-  border: 1px solid rgba(160, 190, 255, .35);
+  color: #2a3a2e; background: linear-gradient(135deg, #fff8e2, #ffe8b6);
+  border: 1px solid rgba(201, 139, 54, .45);
 }
+.night-pill:hover { background: linear-gradient(135deg, #fff1c4, #ffdc8d); transform: translateY(-1px); }
+.night-pill.on {
+  color: #dfe9ff; background: linear-gradient(135deg, #1b2a52, #2c3f73);
+  border-color: rgba(160, 190, 255, .35);
+}
+.night-pill.on:hover { background: linear-gradient(135deg, #243968, #36508f); }
 
 /* 每天 16:00 以后自动进入夜间模式：环境变黑变暗 */
 body.night-mode #world { filter: brightness(.78) saturate(.9); }
@@ -1778,4 +1785,58 @@ body.night-mode .race-select select option, body[data-ui="tech"] .race-select se
   .race-card, .boxing-card, .descent-card { padding: 14px; }
   .sport-entries .btn { font-size: 11.5px; padding: 7px 10px; }
   .descent-btn-row button, .race-btn-row button { font-size: 10.5px; padding: 6px 5px; }
+}
+
+/* ========== 第二十六轮：默认白天可点击夜间开关 · 质感版 · 指定按钮黑色字体 ========== */
+/* 夜间开关在质感版 / 科技大数据皮肤下的可读性 */
+body[data-ui="apple"] .night-pill {
+  color: #1c1c1e; background: rgba(255, 255, 255, .8);
+  border-color: rgba(60, 60, 67, .16); backdrop-filter: saturate(180%) blur(20px);
+}
+body[data-ui="apple"] .night-pill.on {
+  color: #f2f6ff; background: rgba(28, 42, 76, .9); border-color: rgba(160, 190, 255, .35);
+}
+body[data-ui="tech"] .night-pill {
+  color: #dffcff; background: rgba(4, 18, 36, .9); border-color: rgba(0, 229, 255, .42); border-radius: 5px;
+}
+body[data-ui="tech"] .night-pill.on {
+  color: #dffcff; background: linear-gradient(120deg, rgba(0, 229, 255, .28), rgba(0, 145, 255, .24));
+}
+
+/* 原版 / 质感版：下列指定按钮统一黑色字体（科技大数据风格保持原有青色 HUD 配色） */
+body:not([data-ui="tech"]) #previewVoiceBtn,
+body:not([data-ui="tech"]) #roomChangeBtn,
+body:not([data-ui="tech"]) #lobbyBtn,
+body:not([data-ui="tech"]) #roomCancelBtn,
+body:not([data-ui="tech"]) #gmLoginBtn,
+body:not([data-ui="tech"]) #gmCancelBtn,
+body:not([data-ui="tech"]) #descendBtn,
+body:not([data-ui="tech"]) #backHomeBtn,
+body:not([data-ui="tech"]) #resultNextBtn,
+body:not([data-ui="tech"]) #resultVoiceBtn,
+body:not([data-ui="tech"]) #backBtn,
+body:not([data-ui="tech"]) #gmDescendBtn,
+body:not([data-ui="tech"]) .gm-back-btn,
+body:not([data-ui="tech"]) .gm-travel-btn {
+  color: #000;
+}
+body:not([data-ui="tech"]) #previewVoiceBtn:hover,
+body:not([data-ui="tech"]) #roomChangeBtn:hover,
+body:not([data-ui="tech"]) #lobbyBtn:hover,
+body:not([data-ui="tech"]) #roomCancelBtn:hover,
+body:not([data-ui="tech"]) #gmLoginBtn:hover,
+body:not([data-ui="tech"]) #gmCancelBtn:hover,
+body:not([data-ui="tech"]) #descendBtn:hover,
+body:not([data-ui="tech"]) #backHomeBtn:hover,
+body:not([data-ui="tech"]) #resultNextBtn:hover,
+body:not([data-ui="tech"]) #resultVoiceBtn:hover,
+body:not([data-ui="tech"]) #backBtn:hover,
+body:not([data-ui="tech"]) #gmDescendBtn:hover,
+body:not([data-ui="tech"]) .gm-back-btn:hover,
+body:not([data-ui="tech"]) .gm-travel-btn:hover {
+  color: #000;
+}
+body:not([data-ui="tech"]) #backBtn kbd,
+body:not([data-ui="tech"]) #gmDescendBtn kbd {
+  color: #000;
 }

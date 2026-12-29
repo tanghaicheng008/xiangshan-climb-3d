@@ -615,3 +615,22 @@ js/
 
 
 
+
+## 二十六、不默认夜间模式（主页可点击切换 · 仅 16:00 后夜间）· 仿苹果改名质感版 · 指定按钮黑色字体（2026-12-29）
+
+### 1. 用户需求
+- 不要默认夜间模式：主页的夜间模式可以点击但不是默认；进入游戏以后环境必须是白天；只有 16:00 以后为夜间模式。
+- 主页「原版」与「仿苹果版」下，试听山峰解说、更改房间号、切换联机 / 离线同行、登录 GM、取消、进入游戏界面的下山离开、结算画面的返回选山界面 / 挑战下一座山 / 朗读结语、登录 GM 后的往后倒退 GM 无提示 / 离开下山 / 火车汽车飞机火箭，都换成黑色字体。
+- 「仿苹果」改名为「质感版」。
+
+### 2. 实现（`xiangshan-climb-wow/`，版本 `?v=20261230e` 共 21 处）
+- `index.html`：`#nightPill` 从 `<span hidden>` 改为常驻可点击 `<button class="night-pill" id="nightPill" aria-pressed="false">☀ 白天模式</button>`；`#uiSwitch` 第二项按钮文案「仿苹果」→「质感版」（保留 `data-ui="apple"` 兼容旧存档）；首页说明与帮助文案同步。
+- `js/world.js`：`isNightNow()` 自动判定从本机时钟 `new Date().getHours() >= 16` 改为**游戏时钟 `timeMinutes >= 480`**（08:00 出发 + 480 分钟 = 16:00，未到 16:00 绝不自动变暗），`nightOverride` 支持 `true/false/null` 手动切换与恢复自动；`applyTime()` 每帧同步 `#nightPill` 的 `hidden=false`、`on` 类、文案（☀ 白天模式 / 🌙 夜间模式）与 `aria-pressed`，避免渲染覆写主页开关。
+- `js/main.js`：`UI_SKIN_NAMES.apple` 改「质感版」；`syncNightUI()` 常驻显示夜间开关并同步文案 / 状态；新增 `toggleNightUI()` 并绑定 `#nightPill` 点击（toast 提示、可随时切回白天）；`showHome()` / `startGame()` / `resumeGame()` 进入时统一 `W.setNightMode(false)` 保证环境白天；教程与帮助新增第 26 轮说明，`XS_MAIN` 导出 `toggleNightUI`。
+- `styles.css`：`.night-pill` 改为可点击白天样式 + `.night-pill.on` 夜间样式，补质感版 / 科技大数据皮肤适配；追加第二十六轮黑色字体规则（作用域 `body:not([data-ui="tech"])`，覆盖上述全部指定 ID 与 `.gm-back-btn` / `.gm-travel-btn`，含 hover 与 kbd，科技大数据风格保留原青色 HUD 配色）。
+- `README.md`：新增第二十六轮章节并同步三套界面、夜间模式与操作栏描述；`index.html` 19 个 script + CSS + 二维码共 21 处版本升 `?v=20261230e`。
+
+### 3. 验证
+- 静态契约单测 `xs_round26_test.js` **28/28**；往轮回归按新契约更新版本号 / 皮肤名 / 夜间断言后：round25 42/42、round24 25/25、round23 46/46、round22 57/57、round21 43/43、round20 46/46、round19 41/41。
+- 无头 Edge `cdp-wow-v8-r26.js`（1360×900 + 390×844）**17/17、`CONSOLE_ERRORS []`**：本机 19 点打开仍默认白天（太阳 / 15 云 / 7 色彩虹）、主页夜间按钮点击开 / 关、游戏时钟 15:59 白天 & 16:00 自动夜间、质感版持久化、原版与质感版全部指定按钮 `rgb(0, 0, 0)`、进入游戏强制白天、结算三按钮黑色字体、手机端无溢出；截图 `r26_*` 6 张目检正常。
+- 修复缺陷：① `world.js applyTime()` 每帧把 `#nightPill.hidden = !night` 导致主页按钮被隐藏、文案不随自动夜间更新 → 改为每帧同步常驻按钮文案与状态；② 进入游戏后开关文案未立即同步 → `showHome/startGame/resumeGame` 统一重置白天并由 `applyTime` 同步。

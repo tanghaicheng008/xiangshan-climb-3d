@@ -107,7 +107,7 @@
   var ready = false;
   // 本轮新增：夜间模式 / 野生动物 / 瀑布 / 吊桥与山洞
   var baseSun = 1.46, baseHemi = 0.55, baseFog = 0.0058, baseBg = 0x68a4dc, baseGlow = 0.72;
-  var nightOverride = null; // null=按本机时间自动（16:00 后夜间），true/false 供测试强制
+  var nightOverride = null; // null=按游戏时钟自动（08:00 出发，16:00 以后夜间），true/false=手动切换
   var wildlifeGroup = null, wildlifeList = [];
   var waterfallGroup = null, waterfallTex = null, waterfallMist = null;
   var trailBridgeGroup = null, trailCaveGroup = null, trailFeatures = { bridge: false, cave: false };
@@ -1702,10 +1702,11 @@
     scene.add(scenicGroup);
   }
 
-  // ===== 夜间模式：每天 16:00 以后环境变黑变暗（月亮、冷色天光、暗蓝雾） =====
+  // ===== 夜间模式：默认白天；仅游戏时钟 16:00 以后自动环境变黑变暗（月亮、冷色天光、暗蓝雾） =====
   function isNightNow() {
     if (nightOverride !== null) return !!nightOverride;
-    try { return new Date().getHours() >= 16; } catch (e) { return false; }
+    // 游戏从 08:00（timeMinutes=0）出发，16:00 对应已走 480 分钟；未到 16:00 绝不自动夜间
+    return timeMinutes >= 480;
   }
   function setNightMode(v) {
     nightOverride = (v === null || v === undefined) ? null : !!v;
@@ -2101,7 +2102,7 @@
     }
     var sunDir = sunDisc.position.clone().sub(hp).normalize();
     var warmAmt = smoothstep(0.62, 1.0, t);
-    // ===== 每天 16:00 后夜间模式：环境变黑变暗 =====
+    // ===== 仅 16:00 后夜间模式（默认白天）：环境变黑变暗 =====
     var night = isNightNow();
     daySunVisible = !night;
     if (!night) {
@@ -2154,7 +2155,16 @@
       }
     }
     try { if (document.body) document.body.classList.toggle('night-mode', night); } catch (e) { /* 忽略 */ }
-    try { var np = document.getElementById('nightPill'); if (np) np.hidden = !night; } catch (e) { /* 忽略 */ }
+    // 夜间开关常驻可点击：默认白天，每帧同步文案与按下状态，避免被天空渲染覆写
+    try {
+      var np = document.getElementById('nightPill');
+      if (np) {
+        np.hidden = false;
+        np.classList.toggle('on', night);
+        np.textContent = night ? '🌙 夜间模式' : '☀ 白天模式';
+        np.setAttribute('aria-pressed', night ? 'true' : 'false');
+      }
+    } catch (e) { /* 忽略 */ }
     if (TOON) TOON.setSun(sunDir, warmAmt);
     if (toonCloudMat && toonCloudMat.uniforms && toonCloudMat.uniforms.uWarm) {
       toonCloudMat.uniforms.uWarm.value = warmAmt;
