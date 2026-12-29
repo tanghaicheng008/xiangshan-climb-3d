@@ -252,9 +252,20 @@
 
   var SAVE_KEY = 'bj_climb_save_v1';
   var COINS_KEY = 'bj_climb_coins_v1';
+  var GM_COINS = 999;
+  var GM_ACTIVE_KEY = 'xs_gm_active_v1';
 
+  // GM 账号登录状态：金币锁定 999，任何消费 / 奖励都不改变数值
+  function isGmActive() {
+    try { return global.localStorage.getItem(GM_ACTIVE_KEY) === '1'; } catch (e) { return false; }
+  }
+  function setGmActive(on) {
+    try { global.localStorage.setItem(GM_ACTIVE_KEY, on ? '1' : '0'); } catch (e) { /* 忽略 */ }
+    return !!on;
+  }
   // 金币（全局持久化，不随单局结束清空）：每通关一次 +1，可用于免死一次或乘缆车
   function loadCoins() {
+    if (isGmActive()) return GM_COINS;
     try {
       var v = parseInt(global.localStorage.getItem(COINS_KEY), 10);
       return (isNaN(v) || v < 0) ? 0 : v;
@@ -262,14 +273,16 @@
   }
   function saveCoins(n) {
     n = Math.max(0, Math.floor(Number(n) || 0));
-    try { global.localStorage.setItem(COINS_KEY, String(n)); } catch (e) { /* 隐私模式忽略 */ }
-    return n;
+    if (!isGmActive()) {
+      try { global.localStorage.setItem(COINS_KEY, String(n)); } catch (e) { /* 隐私模式忽略 */ }
+    }
+    return isGmActive() ? GM_COINS : n;
   }
   function addCoins(n) { return saveCoins(loadCoins() + (Number(n) || 0)); }
   function spendCoins(n) {
     var c = loadCoins();
     if (c < n) return false;
-    saveCoins(c - n);
+    if (!isGmActive()) saveCoins(c - n);
     return true;
   }
 
@@ -447,9 +460,11 @@
     return tier;
   }
 
-  // ===== 山脚赛车场与拳击馆：登顶 2 座解锁赛车场，赛车第 1 名解锁拳击模式 =====
+  // ===== 赛车场与拳击馆：登顶 2 座解锁赛车场，2 金币开赛；赛车前三 / 5 金币永久解锁拳击馆，3 金币体验一场 =====
   var RACE_COST = 2;                      // 与 23 生肖同场跑一圈的体验金币
-  var BOXING_KEY = 'xs_boxing_unlocked_v1'; // 赛车比赛第一名解锁拳击模式
+  var BOXING_UNLOCK_COST = 5;             // 5 金币永久解锁拳击馆
+  var BOXING_TRY_COST = 3;                // 3 金币体验拳击馆一场
+  var BOXING_KEY = 'xs_boxing_unlocked_v1'; // 赛车前三或 5 金币解锁拳击模式
   var RACE_WIN_KEY = 'xs_race_wins_v1';     // 赛车第一名次数
   var BOXING_WIN_KEY = 'xs_boxing_wins_v1'; // 拳击获胜次数
   function raceUnlocked(total) {
@@ -577,6 +592,9 @@
     normalizeState: normalizeState,
     SAVE_KEY: SAVE_KEY,
     COINS_KEY: COINS_KEY,
+    GM_COINS: GM_COINS,
+    isGmActive: isGmActive,
+    setGmActive: setGmActive,
     loadCoins: loadCoins,
     saveCoins: saveCoins,
     addCoins: addCoins,
@@ -611,6 +629,8 @@
     freePeakLeft: freePeakLeft,
     useFreePeak: useFreePeak,
     RACE_COST: RACE_COST,
+    BOXING_UNLOCK_COST: BOXING_UNLOCK_COST,
+    BOXING_TRY_COST: BOXING_TRY_COST,
     BOXING_KEY: BOXING_KEY,
     RACE_WIN_KEY: RACE_WIN_KEY,
     BOXING_WIN_KEY: BOXING_WIN_KEY,

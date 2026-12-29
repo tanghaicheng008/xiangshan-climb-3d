@@ -371,6 +371,9 @@
     var onlyRun = document.querySelectorAll('[data-only="playing"]');
     for (var i = 0; i < onlyHome.length; i++) onlyHome[i].hidden = name !== 'home';
     for (var j = 0; j < onlyRun.length; j++) onlyRun[j].hidden = name !== 'playing';
+    // 第二十八轮：进入登山页面，顶栏只保留时间与音乐，山名 / 白天模式 / 三套 UI 等全部隐藏
+    var audioBtn = $('audioBtn');
+    if (audioBtn) audioBtn.textContent = name === 'playing' ? '🎵' : '🎧';
   }
 
   function setWeather(weatherId) {

@@ -111,7 +111,8 @@
     try { param.setTargetAtTime(val, ac.currentTime, tc || 0.35); } catch (e) {}
   }
 
-  function beatDur() {
+  // 第二十八轮：13 首配乐（卡农 / 菊次郎的夏天 / 月光奏鸣曲 / 夜曲 / 搁浅 / 蒲公英的约定 / 晴天 / 七里香 / 爱在西元前 / 夜间巡航等）速度统一加快一倍
+  function rawBeatDur() {
     if (PIANO_TRACKS[track]) {
       var pb = 60 / (PIANO_TRACKS[track].bpm || 72);
       if (scene === 'disaster') return pb * 0.82;
@@ -136,6 +137,7 @@
     if (scene === 'summit') return 0.40;
     return 0.56;
   }
+  function beatDur() { return rawBeatDur() * 0.5; }
 
   // ===== 第二首配乐「松林奇趣」专用音色：木管簧片、拨弦低音、钟琴、沙锤、铜管 =====
   function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -841,7 +843,7 @@
       // 钢琴曲 / 夜间巡航试听：主题动机 + 分解和弦
       var ptr = PIANO_TRACKS[track];
       var motif = ptr.melody.calm.slice(0, 8);
-      var pbd = 60 / (ptr.bpm || 72);
+      var pbd = 30 / (ptr.bpm || 72); // 配合全局配乐速度加快一倍
       motif.forEach(function (m, i) {
         if (m > 0) piano(mf(m), t + i * pbd, pbd * 2.6, 0.1);
       });
@@ -897,6 +899,8 @@
     isEnabled: function () { return enabled; },
     isAmbient: function () { return ambEnabled; },
     getVolume: function () { return volume; },
+    beatDur: beatDur,
+    rawBeatDur: rawBeatDur,
     isSupported: function () { return !!(global.AudioContext || global.webkitAudioContext); },
     statusText: function () { return enabled ? ('🎵 配乐开启 · ' + trackName()) : '🎵 配乐关闭'; }
   };

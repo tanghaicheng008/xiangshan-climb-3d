@@ -91,6 +91,65 @@
     return m;
   }
 
+  // 赛道旁松树/阔叶树（沿赛道两侧分布，不侵占车道）
+  function addTrackTree(scene, x, z, scale, dark) {
+    var g = new T.Group();
+    var trunk = new T.Mesh(new T.CylinderGeometry(0.28, 0.38, 2.6, 6), new T.MeshLambertMaterial({ color: 0x6b4a30 }));
+    trunk.position.y = 1.3; g.add(trunk);
+    var leafMat = new T.MeshLambertMaterial({ color: dark ? 0x2f7d3a : 0x499c45, flatShading: true });
+    [0, 1, 2].forEach(function (k) {
+      var cone = new T.Mesh(new T.ConeGeometry(2.4 - k * 0.45, 3.4 - k * 0.3, 7), leafMat);
+      cone.position.y = 3.2 + k * 1.75; g.add(cone);
+    });
+    g.position.set(x, 0, z); g.scale.setScalar(scale || 1);
+    scene.add(g);
+    return g;
+  }
+
+  // 起点 / 终点观众看台（带彩色观众与顶棚）
+  function addGrandstand(scene, x, z, rotY, len) {
+    var g = new T.Group();
+    var w = len || 34;
+    for (var stp = 0; stp < 4; stp++) {
+      box(g, w, 1.0, 2.6, 0x748294, 0, 0.7 + stp * 1.0, stp * 2.6);
+      var cnt = Math.floor(w / 2.7);
+      for (var cr = 0; cr < cnt; cr++) {
+        var hue = [0xe94b3c, 0x3c8ce9, 0xf4c542, 0x52b869, 0xb46de0, 0xf08a3c][(cr + stp) % 6];
+        box(g, 1.3, 1.35, 1.1, hue, -w / 2 + 1.4 + cr * 2.7, 1.8 + stp * 1.0, stp * 2.6);
+      }
+    }
+    box(g, w + 2, 0.5, 11, 0xd9382e, 0, 6.5, 5.0);
+    g.position.set(x, 0, z); g.rotation.y = rotY || 0;
+    scene.add(g);
+    return g;
+  }
+
+  // 起点红绿灯灯架：红 / 黄 / 绿三灯 + 龙门架
+  function makeStartLights(scene, sp, st, sr) {
+    var g = new T.Group();
+    box(g, 1.0, 8.0, 1.0, 0x26384e, 0, 4.0, -6.6);
+    box(g, 1.0, 8.0, 1.0, 0x26384e, 0, 4.0, 6.6);
+    box(g, 1.2, 1.0, 14.2, 0x26384e, 0, 8.0, 0);
+    var lamps = [];
+    [[0x3a1a1a, 6.6], [0x3a3218, 5.9], [0x173522, 5.2]].forEach(function (cfg, i) {
+      var mat = new T.MeshBasicMaterial({ color: cfg[0] });
+      var lamp = new T.Mesh(new T.SphereGeometry(0.55, 12, 10), mat);
+      lamp.position.set(0.55, cfg[1], -2.0 + i * 2.0);
+      g.add(lamp); lamps.push(lamp);
+    });
+    g.position.copy(sp); g.rotation.y = Math.atan2(-st.z, st.x);
+    scene.add(g);
+    void sr;
+    return lamps;
+  }
+  function setTrafficLights(lamps, phase) {
+    if (!lamps || lamps.length < 3) return;
+    var off = [0x3a1a1a, 0x3a3218, 0x173522];
+    var on = [0xff3b30, 0xffd60a, 0x34d058];
+    var active = phase === 'red' ? 0 : (phase === 'yellow' ? 1 : (phase === 'green' ? 2 : -1));
+    for (var i = 0; i < 3; i++) lamps[i].material.color.setHex(i === active ? on[i] : off[i]);
+  }
+
   // ===== 赛车场 3D =====
   function buildRaceScene(track) {
     var scene = new T.Scene();
@@ -181,20 +240,31 @@
         scene.add(tire);
       });
     }
-    // 主看台与彩色观众：置于起终点赛道外侧，避免遮挡发车镜头
-    var stand = new T.Group();
-    for (var stp = 0; stp < 4; stp++) {
-      box(stand, 40, 1.2, 3.0, 0x6b7685, 0, 0.8 + stp * 1.1, stp * 3.0);
-      for (var cr = 0; cr < 14; cr++) {
-        var hue = [0xe94b3c, 0x3c8ce9, 0xf4c542, 0x52b869, 0xb46de0][(cr + stp) % 5];
-        box(stand, 1.5, 1.4, 1.2, hue, -18 + cr * 2.7, 2.0 + stp * 1.1, stp * 3.0);
-      }
+    // 起点与终点观众看台：分列起终点线两侧，避免遮挡发车镜头
+    var archRot = Math.atan2(-st.z, st.x);
+    addGrandstand(scene, sp.x + sr.x * 30, sp.z + sr.z * 30, archRot, 38);
+    addGrandstand(scene, sp.x - sr.x * 30, sp.z - sr.z * 30, archRot + Math.PI, 34);
+    var fp = curve.getPointAt(0.985), ft = curve.getTangentAt(0.985).normalize();
+    var fr = new T.Vector3().crossVectors(ft, new T.Vector3(0, 1, 0)).normalize();
+    addGrandstand(scene, fp.x + fr.x * 28, fp.z + fr.z * 28, Math.atan2(-ft.z, ft.x), 32);
+    // 起点红绿灯
+    var lamps = makeStartLights(scene, sp, st, sr);
+    setTrafficLights(lamps, 'red');
+    // 赛道两侧树木（约 96 棵，距路面 12~34 米）
+    var upVec = new T.Vector3(0, 1, 0);
+    var treeCount = 0;
+    for (var ti = 0; ti < 48; ti++) {
+      var tu = ti / 48;
+      var tp = curve.getPointAt(tu), tt = curve.getTangentAt(tu).normalize();
+      var trt = new T.Vector3().crossVectors(tt, upVec).normalize();
+      [-1, 1].forEach(function (sgn, si) {
+        var off = 13 + ((ti * 7 + si * 11) % 19);
+        var tx = tp.x + trt.x * sgn * off, tz = tp.z + trt.z * sgn * off;
+        addTrackTree(scene, tx, tz, 0.9 + ((ti + si) % 4) * 0.22, (ti + si) % 3 === 0);
+        treeCount++;
+      });
     }
-    box(stand, 42, 0.6, 13, 0xe94b3c, 0, 7.0, 5.5);
-    stand.position.copy(sp).addScaledVector(sr, 30);
-    stand.rotation.y = Math.atan2(-st.z, st.x);
-    scene.add(stand);
-    return { scene: scene, curve: curve, length: curve.getLength(), rainbow: rainbow, sunDisc: sunDisc };
+    return { scene: scene, curve: curve, length: curve.getLength(), rainbow: rainbow, sunDisc: sunDisc, lamps: lamps, trees: treeCount, stands: 3 };
   }
 
   function makeRacer(zodiacId, color, number, isPlayer) {
@@ -241,7 +311,10 @@
     raceState = {
       track: tr, scene: built.scene, curve: built.curve, length: built.length,
       rainbow: built.rainbow, sunDisc: built.sunDisc,
-      camera: camera, racers: racers, player: racers[0],
+      trees: built.trees, stands: built.stands,
+      camera: camera, racers: racers, player: racers[0], lamps: built.lamps,
+      gm: !!opts.gm,
+      countdown: 4.2, lightPhase: 'red',
       cameraMode: CAMERA_MODES.indexOf(opts.cameraMode) >= 0 ? opts.cameraMode : 'chase',
       driveMode: opts.driveMode === 'manual' ? 'manual' : 'cruise',
       input: { throttle: false, brake: false, reverse: false, left: false, right: false },
@@ -289,6 +362,10 @@
       rank: raceRank(), total: r.racers.length, collisions: r.collisions,
       seconds: Math.round(r.elapsed * 10) / 10,
       cameraMode: r.cameraMode, driveMode: r.driveMode,
+      countdown: r.countdown > 0 ? Math.ceil(r.countdown - 0.2) : 0,
+      lightPhase: r.lightPhase, gm: !!r.gm,
+      trees: r.trees || 0, stands: r.stands || 0, lamps: r.lamps ? r.lamps.length : 0,
+      aiSpeedMax: Math.max.apply(null, r.racers.slice(1).map(function (v) { return v.baseSpeed || 0; })),
       rainbowVisible: !!(r.rainbow && r.rainbow.visible)
     };
   }
@@ -335,12 +412,25 @@
   function tickRace(dt) {
     var r = raceState;
     if (!r) return;
+    // 起步红绿灯倒计时：红灯 3 → 2 → 1，绿灯放行
+    if (r.countdown > 0) {
+      r.countdown = Math.max(0, r.countdown - dt);
+      var ph = r.countdown > 2.4 ? 'red' : (r.countdown > 0.6 ? 'yellow' : 'green');
+      r.lightPhase = ph;
+      setTrafficLights(r.lamps, ph);
+      updateRaceTransforms(dt);
+      if (r.onTick) { try { r.onTick(getRaceStatus()); } catch (e) { /* 忽略 */ } }
+      return;
+    }
+    if (r.lightPhase !== 'go') { r.lightPhase = 'go'; setTrafficLights(r.lamps, 'green'); }
     r.elapsed += dt;
     r.collisionCooldown = Math.max(0, r.collisionCooldown - dt);
     var pl = r.player;
-    // 玩家速度：定速巡航 / 手动油门刹车
-    var target = r.driveMode === 'cruise' ? 50 :
-      (r.input.throttle ? 62 : (r.input.reverse ? -14 : (r.input.brake ? 8 : 34)));
+    // 玩家速度：GM 为其他车两倍且强制第一；普通玩家定速巡航 / 手动油门刹车
+    var target = r.gm ? (r.driveMode === 'cruise' ? 92 :
+      (r.input.brake ? 28 : (r.input.reverse ? -22 : 104)))
+      : (r.driveMode === 'cruise' ? 50 :
+        (r.input.throttle ? 62 : (r.input.reverse ? -14 : (r.input.brake ? 8 : 34))));
     pl.speed += (target - pl.speed) * Math.min(1, dt * 2.8);
     var steer = (r.input.right ? 1 : 0) - (r.input.left ? 1 : 0);
     if (r.driveMode === 'cruise') {
@@ -365,8 +455,8 @@
       v.lateral = clamp(v.lane + Math.sin(r.elapsed * 0.6 + v.phase) * 0.35, -3.6, 3.6);
       if (v.u >= 1) { v.u = 1; v.finished = true; v.finishTime = r.elapsed; }
     }
-    // 车辆碰撞（同圈近距：弹开 + 减速 + 计数）
-    if (r.collisionCooldown <= 0 && !pl.finished) {
+    // 车辆碰撞（同圈近距：弹开 + 减速 + 计数；GM 无视碰撞）
+    if (!r.gm && r.collisionCooldown <= 0 && !pl.finished) {
       for (var j = 1; j < r.racers.length; j++) {
         var o = r.racers[j];
         if (Math.abs(o.u - pl.u) < 0.008 && Math.abs(o.lateral - pl.lateral) < 1.9) {

@@ -655,3 +655,26 @@ js/
 - 静态契约单测 `xs_round27_test.js` **19/19**；往轮回归按第 27 轮新契约（版本 `20261230f`、质感版、常驻夜间按钮、无假座舱、拳击馆常驻）全部通过：round19–26 与 round25 42 项、round26 28/28。
 - 无头 Edge `cdp-wow-v8-r27.js`（1360×900 + 390×844）**17/17、`CONSOLE_ERRORS []`**：三入口等大 430×50、亮底黑字全 `rgb(0,0,0)`、toast 贴右下 12px、赛车全屏 3D 且五键顺序正确并实测后退 -34 km/h、拳击底栏 713px 起、GM 补给与倒退按钮隐藏且汽车真实 3D 无提示、下山底栏 793px 起且五键齐全、结算卡 390×358 左下角且 3D 领奖台完整可见、手机端无溢出、8 张截图目检正常。
 - 修复实测缺陷：第二十七轮布局 `display:block !important` 覆盖了全局 `[hidden]`，导致结算 / 拳击底栏残留在首页与赛车画面上 → 追加 `[hidden]` 高优先级规则彻底消除残留。
+
+## 二十八、赛事景观与红绿灯 · 拳馆解锁与极简界面 · GM 999 · 配乐 2 倍速（2026-12-29）
+
+### 1. 用户需求
+- 组合拳 20 秒界面缩小且只有到拳馆才弹出；赛道增加树木、起点终点增加观众台，开始有红绿灯提醒；赛车控件改为右下角油门刹车、左下角左右方向；退出比赛按钮放右上角并加大。
+- 拳击馆 5 金币解锁、赛车场 2 金币解锁；默认赛车前三可以进去或者金币 3 个可以进去；「山脚赛车场」更名「赛车场」、「山脚拳击馆」更名「拳击馆」。
+- 登录 GM 账号后金币 999 不减少，所有赛车赛道可直接第一且比特别车快两倍。
+- 登录登山页面时顶栏最上面山名、白天模式、原版/质感版/科技大数据等都隐藏，只剩时间与音乐；13 首配乐（卡农 / 菊次郎的夏天 / 月光奏鸣曲 / 夜曲 / 搁浅 / 蒲公英的约定 / 晴天 / 七里香 / 爱在西元前 / 夜间巡航等）速度加快一倍；每座山增加野猪、兔子、羚羊、鹿、老虎、熊猫、猴子与天空飞鸟。
+
+### 2. 实现（`xiangshan-climb-wow/`，版本 `?v=20261230g` 共 21 处）
+- `index.html`：更名「🏁 赛车场 / 🥊 拳击馆」；新增底部紧凑 `#boxingGate`（`🪙5 永久解锁并进入` / `🪙3 体验一场` / `取消`）；`#racePedals` 拆分为 `#racePedalsLeft`（左右方向）与 `#racePedalsRight`（油门 / 后退 / 最右刹车）；新增 `#raceStartLight` 顶部小灯提醒；`#descentPedals` 同步拆为左右两组；首页说明与帮助同步第 28 轮。
+- `styles.css`：追加第二十八轮样式——`body[data-screen="playing"]` 顶栏隐藏山名 / 白天按钮 / 三 UI / 天气 / 帮助等，仅保留时间与 🎵 音乐（右对齐）；20 秒拳击界面缩至 520px 底条且 `body:not([data-screen="boxing"]) .screen-boxing { display:none !important }`；`body[data-racing="1"] .race-controls` 三栏贴底（左下方向、中央视角/驾驶、右下油门刹车），右上角「退出比赛」81×33 加大；红绿灯胶囊贴顶；`#boxingGate` 底部紧凑卡；新节点 `[hidden]` 高优先级规则。
+- `js/state.js`：新增 `GM_COINS=999`、`GM_ACTIVE_KEY`、`isGmActive()/setGmActive()`；GM 时 `loadCoins()` 返回 999 且 `spendCoins/addCoins` 不改变存储值；新增 `BOXING_UNLOCK_COST=5`、`BOXING_TRY_COST=3`，`RACE_COST=2` 不变。
+- `js/sports.js`：新增 `addTrackTree`（96 棵松树）、`addGrandstand`（起点两侧 + 终点共 3 座彩色观众看台）、`makeStartLights/setTrafficLights`（3D 红黄绿灯龙门架）；`startRace` 增加 4.2 秒 `countdown` 与 `gm` 标记，倒计时期间车辆不动、按红→黄→绿切换；GM 巡航 92 m/s、手动 104 m/s（约最快 AI 42 m/s 的 2.2 倍）且无视碰撞减速；`getRaceStatus()` 暴露 `countdown/lightPhase/gm/trees/stands/lamps/aiSpeedMax`。
+- `js/main.js`：`isGmSession()` 统一判断 GM；`submitGmLogin()` 激活 GM 锁定 999、切回普通生肖或徒步大佬时解除；`updateCoinUI()` 显示 GM 999 锁定说明；`updateSportEntries()` 提供 5/3 金币与赛车前三提示；`openBoxingGate()/enterBoxingWithCoins()/enterBoxingNow()` 实现拳馆入口；`onRaceDone()` 前三名免费解锁拳击馆；`updateRaceHud()` 同步红绿灯胶囊与左右踏板；`startRaceNow()` 传 `gm: isGm`；帮助与教程文案更新。
+- `js/render.js`：`setScreen()` 在 `playing` 时将 `#audioBtn` 切换为 🎵。
+- `js/music.js`：`beatDur()` 返回 `rawBeatDur() * 0.5`，试听 `pbd` 同步减半，13 首配乐 2 倍速；导出 `beatDur/rawBeatDur`。
+- `js/world.js`：`buildWildlife()` 每座山固定 7 种动物 + `birdGroup` 12 只飞鸟（晴好天气可见）。
+
+### 3. 验证
+- 静态契约单测 `xs_round28_test.js` **15/15**；往轮按第 28 轮契约更新版本号 / 场馆名 / 踏板布局 / 拳馆解锁后回归全绿（round19 41/41、round20 46/46、round21 43/43、round22 57/57、round23 46/46、round24 25/25、round25 42/42、round26 28/28、round27 19/19）。
+- 无头 Edge `cdp-wow-v8-r28.js`（1360×900 + 390×844）**17/17、`CONSOLE_ERRORS []`**：三入口 430×50 且已更名、拳馆 3 金币体验 20 秒 HUD 仅馆内可见且 520px 底条、5 金币永久解锁、配乐 2 倍速、每山 7 动物 + 12 飞鸟、红绿灯倒计时与 96 树 / 3 看台 / 3 灯、左下方向右下油门刹车且中央零遮挡、退出比赛 81×33 右上、GM 999 消费不减、登山顶栏仅时间音乐、GM 全赛道第一且 294 vs 136 km/h、手机端无溢出；截图目检正常。
+- 关键修正：E2E 低帧率下红绿灯 4.2 秒需按 `countdown === 0` 等待而非固定 sleep；`getComputedStyle(child).display` 在父级隐藏时仍返回子级自身值，顶栏显隐断言改用 `getClientRects().length`。
