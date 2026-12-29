@@ -492,5 +492,51 @@ js/
 ### 6. 保存（2026-12-29）
 - 本地 `xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 确认一致，排除 `.git` / `.workbuddy`）。
 - **GitHub**：功能提交 `47b86f1`（`feat: 31省由北向南解锁、机灵鼠起、23随机队友、简单80%限3次、金币积分榜、隐藏山20金币待定、16点夜间模式、遇虎5%无条件下山、担架下山动画、动物瀑布吊桥山洞、13首配乐、原版仿苹果双界面`，14 个文件，+1473 / −246）已推送 `origin/main`（`7a032d8..47b86f1  main -> main`，`git ls-remote origin HEAD` 核对为 `47b86f1`）。
-- **线上**：等待用户确认后重新部署 `xiangshan-climb-3d/`（`workbuddy_sites_deploy`），分享链接不变：`https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`。
+- **线上**：等待用户确认时用户直接提出第二十三轮需求，未重新部署；线上仍为第二十一轮版本（`?v=20261229b`），将在第二十三轮完成后一并部署。分享链接不变：`https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`。
+
+## 二十三、结算名次/失败小窗 + 其他折叠 · 朗读右上角 · 徒步大佬 · 高峰每档首次免金币 · 爬山距离 50%（2026-12-29）
+
+### 1. 需求
+- 结算画面后显示的名次和登山失败都要改成小窗口，其他内容折叠。
+- 「超级徒步大佬」改名为「徒步大佬」。
+- 5000 / 6000 / 7000 / 8000 m 以上的高峰，普通玩家可以免金币尝试登山一次。
+- 登山提示出来的「知道了」删除；「朗读这段」放在右上角。
+- 所有爬山距离缩短为原来的 50%。
+
+### 2. 数据与状态（`js/data.js` / `js/state.js` / `js/zodiac.js`）
+- `data.js`：`CONFIG.lengthMul` 2 → **1**（所有山的路线距离为原来 50%）；`closeMinute = startHour*60 + round(450*lenMul)` 现为 **930（15:30 清场）**，8849 m 峰同样 930；`coinFeeFor` 不变（5000+ 5 / 6000+ 6 / 7000+ 7 / 8000+ 8 金币）。
+- `state.js`：新增高峰首次免费档位：`FREE_PEAK_KEY='xs_free_peak_v1'`、`PEAK_TIERS=[5000,6000,7000,8000]`、`peakTierOf(alt)`（<5000 → 0，否则返回满足的最高档）、`loadFreePeakUsed()`、`freePeakLeft(alt)`（该档未用 → true）、`useFreePeak(alt)`（写入 localStorage 并返回档位，已用幂等）；`XS_STATE` 导出以上全部接口。
+- `zodiac.js`：`hiker` 账号 `name` 与 `desc` 由「超级徒步大佬」改为「徒步大佬」（id `hiker` / emoji 🥾 / cost 5 / gm:true 不变）；`state.js` 中 hiker 的 `playerName` 同步为「徒步大佬」。
+
+### 3. 引擎与控制器（`js/engine.js` / `js/main.js`）
+- `engine.js`：`advance` 的进度与体力 / 水分消耗仍按 `lengthMul` 缩放——`lengthMul = 1` 时单步稳步 +9%、慢行 +6%、快走 +14%，单步体力 / 水分消耗同比例增大，全程总预算与三档通过率校准目标不变；天气切换 `weatherShiftEvery * lengthMul`、灾害冷却 `disasterCooldown * lengthMul` 的等效节奏保持一致；相关「×2」注释改为按长度系数描述。
+- `main.js` `startGame`：非 GM 计算进山费前先判断 `S.freePeakLeft(m.altTop)`，命中则 `freePeakTier = S.peakTierOf(m.altTop)`、`fee = 0` 不扣金币；建 state 后写日志「🎫 海拔 N m+ 高峰首次免费尝试：本次免收进山费（每档高峰 1 次，本档已使用）。」、toast「🎫 海拔 N m+ 高峰首次免金币尝试：本次免收进山费」并调用 `S.useFreePeak(m.altTop)` 记录档位；未命中且金币不足仍提示「🪙 进山费不足」并退回首页。GM / 徒步大佬照旧免收。
+- `main.js` 文案：帮助「✨ 第 23 轮新玩法」新增 5 条（结算小窗折叠 / 提示去知道了+朗读右上角 / 徒步大佬改名 / 高峰每档首次免费 / 距离 50%）；高海拔进山费条目补「普通玩家每档高峰各有 1 次免金币尝试」；目标条目改为「路线距离已缩短为原来的 50%（时限同步缩短）」；`updateCoinUI`、帮助、激活提示、账卡片等「超级徒步大佬」全部改为「徒步大佬」。
+- 其余源码（`render.js` / `zodiac.js` / `state.js` / `index.html` / `styles.css` / `README.md`）同步改名。
+
+### 4. 界面（`index.html` / `styles.css` / `js/render.js`）
+- **结算页：两个小窗口 + 其余折叠**
+  - 新增 `.result-mini-row`：「🏅 名次」小窗 `#resultRankMini`（值 `#resultRankMedal`、副文案 `#resultRankMiniSub`）——登顶显示「🥇/🥈/🥉/🎖 第 N 名」+「共 M 人 · 积分第 N 名」，未登顶显示「未登顶」+「本局进度 P% · 共 M 人」；「⛔ 登山失败」小窗 `#resultFailMini`（`#resultFailMiniTitle` / `#resultFailMiniSub`）——仅未登顶显示，标题为 `result.title`，副文案为 `failReason`（与标题相同或为空时显示「未能登顶 · 完成进度 P%」）。原大号 `#resultRankMedal` 移入名次小窗。
+  - 其余内容收进 4 个默认收起的 `<details class="result-fold">`：`#resultFoldDetail`（📊 详细成绩与数据 → `#resultGrid`）、`#resultFoldBoard`（🏆 名次与排行榜 → `#resultRankList`）、`#resultFoldHistory`（📒 本山历史成绩 → `#resultHistory`）、`#resultFoldQuote`（💬 结算结语 → `#resultQuote`）；`renderResult` 每次把 4 个 `open` 置 false；summary 右侧显示「展开 ▾ / 收起 ▴」。
+  - CSS：`.result-mini-row / .result-mini / .rm-label / .rm-value / .rm-sub / .result-mini-fail`、`.result-fold / summary / summary::after / [open]`；仿苹果皮肤对应圆角灰底与红色失败小窗；720 px 以下两小窗并排自适应、折叠标题缩小。
+- **弹窗：「知道了」删除 + 「朗读这段」右上角**
+  - `renderModal`：`showClose = !!cfg.footLabel || !hasChoices`，带选项的登山提示（事件 / 灾害 / 分岔 / 高海拔 / 嘉年华 / 难度 / 装备 / 救援）`#modalCloseBtn.hidden = true`；无选项的说明弹窗（玩法说明）仍显示「知道了」。`foot.hidden = !showClose && !cfg.readText`。
+  - `#modalReadBtn` 加 `.modal-read-btn` 类；`.modal { position: relative }`，`.modal-read-btn { position:absolute; top:12px; right:14px; width:auto }`（手机 `top:9px; right:10px`）；带朗读按钮时 `#modalBox.has-read`、`.modal.has-read { padding-top:48px }`（手机 44px）避免遮挡标签 / 标题。
+- **山卡与详情**：`render.buildMountains` 该档有免费次数时 `.mc-fee` 显示「🎫 首次免费 · 原 🪙 N」；`paintMountainDetail` 进山费标签追加「🎫 本档高峰首次可免金币尝试 1 次」。
+- 版本：`index.html` 19 处资源升为 `?v=20261230b`；首页 `#homeMore` 进山费条目补免费说明，并新增「📏 所有爬山距离缩短为原来的 50%…结算页只显示名次与登山失败两个小窗口…朗读这段在右上角，登山提示不再显示知道了」；`README.md` 新增「第二十三轮新增玩法」，更新摘要 / 金币用途 / 提示框规则 / 难度校准 / 项目结构。
+
+### 5. 验证
+- **语法**：全部 JS `node --check` 通过。
+- **单测（临时脚本）**：新增 `xs_round23_test.js` **46/46**（`lengthMul=1`、`closeMinute=930`、稳步 9% / 慢行 6%；hiker 改名与 state 名称、app 代码无旧名；`peakTierOf` 边界 4999/5000/5999/6000/6999/7000/7999/8000/8849、四档独立、幂等、持久化 `xs_free_peak_v1`、不扣金币、main 接入与山卡 / 详情文案；结算 2 小窗与 4 折叠、默认收起、render 逻辑与 CSS；弹窗关闭按钮隐藏条件、朗读按钮类 / 绝对定位 / `has-read`；19 处 `?v=20261230b`、帮助 / 首页 / README 文案）；回归 `xs_round22_test.js` 57/57、`xs_round21_test.js` 43/43、`xs_round20_test.js` 46/46、`xs_round19_test.js` 41/41、`xs_difficulty_test.js` 22/22、`xs_gm_coin_test.js` 39/39。
+  - 回归适配：round19 旧「lengthMul 2 / 23:00 / 4.5%」断言改为「lengthMul 1 / 15:30 / 9%」；round21 hiker 名称改「徒步大佬」；round20 在 6000 m 向导断言前重置 `altPrompted.guide`（距离减半后上一「慢行」步已跨过 6000 m 提前弹出向导）；round22 版本号断言改 `20261230b`。
+- **无头 Edge `cdp-wow-v8-r23.js`（1360×900 + 390×844）** **25/25**，`CONSOLE_ERRORS []`：版本 `?v=20261230b`、页面显示「徒步大佬」且无旧名、首页说明含免费尝试 / 50% / 两小窗；提示弹窗带选项时「知道了」隐藏、朗读按钮位于弹窗右上角（top gap 0–60、right gap 0–50、`has-read`）、无选项弹窗仍有「知道了」；0 金币选 5000–5999 m 山首次成功出发（`xs_free_peak_v1=[5000]`、金币仍 0、日志「首次免费尝试」）、同档第二次被「进山费不足」拦截且仍在首页、6000 m+ 档再次免费成功（`xs_free_peak_v1=[5000,6000]`）；游戏中单步稳步推进 ≈9%；登顶结算名次小窗「第 N 名 / 共 24 人」、失败小窗隐藏、4 个折叠全收起、点击「详细成绩」展开而其他仍收起；主动下山失败小窗显示「主动下山离开」+「未能登顶 · 完成进度 28%」、名次小窗「未登顶」、折叠收起；手机端结算两小窗不溢出、手机提示朗读按钮在右上角且「知道了」隐藏。
+- **截图目检**：`r23_home / r23_prompt_modal / r23_free_peak_game / r23_result_summit / r23_result_summit_open / r23_result_descend / r23_mobile_result / r23_mobile_home / r23_mobile_prompt`；结算小窗与折叠排版清晰，手机端弹窗朗读按钮位于右上角。
+- **修复的缺陷**：① `.narrate-btn { width:100% }` 把弹窗「朗读这段」在手机端拉成整行 → `.modal-read-btn` 增加 `width:auto`；② 下山结算的「登山失败」小窗标题与副文案重复（均为「主动下山离开」）→ 副文案改为「未能登顶 · 完成进度 P%」；③ 免金币 toast 随即被开局「出发！」toast 覆盖 → 免费提示写入开局日志，E2E 改为断言日志。
+
+### 6. 保存（2026-12-29）
+- 本地 `xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 确认一致，排除 `.git` / `.workbuddy`）。
+- **GitHub**：功能提交 `2eea572`（`feat: 结算名次与登山失败小窗+其余折叠、朗读按钮移右上角去知道了、徒步大佬改名、高峰每档首次免金币、爬山距离缩短为50%`，9 个文件，+262 / −76）已推送 `origin/main`（`1945a0f..2eea572  main -> main`，`git ls-remote origin HEAD` 核对为 `2eea572`）。
+- **线上**：等待用户确认后重新部署 `xiangshan-climb-3d/`（`workbuddy_sites_deploy`），分享链接不变：`https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`（线上此前为第二十一轮 `?v=20261229b`，本次部署将一并包含第二十二、二十三轮改动）。
+
+
 
