@@ -43,7 +43,7 @@
       };
     }
     var isGm = !!(zodiac && zodiac.gm);
-    var gmName = (zodiac && zodiac.id === 'hiker') ? '超级徒步大佬' : 'GM 管理员';
+    var gmName = (zodiac && zodiac.id === 'hiker') ? '徒步大佬' : 'GM 管理员';
     // 海拔难度限制：≥6000 m 只有困难（hell）一档，初始即按困难计费；≥5000 m 只有中等 / 困难
     var allowedDiffs = (D.allowedDifficulties ? D.allowedDifficulties(mountain) : D.DIFFICULTIES) || [];
     var initDiff = 'normal';
@@ -56,7 +56,7 @@
       kitChosen: isGm,          // 开局是否已在弹窗里选择装备方案（轻装速登 / 稳妥登山 / 重装周全）
       zodiacId: zodiac ? zodiac.id : 'rat',
       zodiacName: zodiac ? zodiac.name : '机灵鼠',
-      gm: isGm,                  // GM / 超级徒步大佬账号：全参数全满、无视灾害、体力 / 水分 / 时间锁定、免费直接上缆车
+      gm: isGm,                  // GM / 徒步大佬账号：全参数全满、无视灾害、体力 / 水分 / 时间锁定、免费直接上缆车
       playerName: isGm ? gmName : (playerName || '登山小白'),
       online: !!isOnline,
       progress: 0,
@@ -415,6 +415,38 @@
     return list;
   }
 
+  // ===== 5000 / 6000 / 7000 / 8000 m+ 高峰：普通玩家每档可免金币（免进山费）尝试登山 1 次 =====
+  var FREE_PEAK_KEY = 'xs_free_peak_v1';
+  var PEAK_TIERS = [5000, 6000, 7000, 8000];
+  function peakTierOf(alt) {
+    var a = Number(alt) || 0;
+    var tier = 0;
+    for (var i = 0; i < PEAK_TIERS.length; i++) if (a >= PEAK_TIERS[i]) tier = PEAK_TIERS[i];
+    return tier;
+  }
+  function loadFreePeakUsed() {
+    try {
+      var raw = global.localStorage.getItem(FREE_PEAK_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Object.prototype.toString.call(arr) === '[object Array]' ? arr : [];
+    } catch (e) { return []; }
+  }
+  function freePeakLeft(alt) {
+    var tier = peakTierOf(alt);
+    if (!tier) return false;
+    return loadFreePeakUsed().indexOf(tier) < 0;
+  }
+  function useFreePeak(alt) {
+    var tier = peakTierOf(alt);
+    if (!tier) return 0;
+    var list = loadFreePeakUsed();
+    if (list.indexOf(tier) < 0) {
+      list.push(tier);
+      try { global.localStorage.setItem(FREE_PEAK_KEY, JSON.stringify(list)); } catch (e) { /* 忽略 */ }
+    }
+    return tier;
+  }
+
   function normalizeState(s) {
     if (!s) return s;
     if (!s.difficulty) s.difficulty = 'normal';
@@ -537,6 +569,12 @@
     unlockHidden: unlockHidden,
     BOARD_KEY: BOARD_KEY,
     loadLeaderboard: loadLeaderboard,
-    recordLeaderboard: recordLeaderboard
+    recordLeaderboard: recordLeaderboard,
+    FREE_PEAK_KEY: FREE_PEAK_KEY,
+    PEAK_TIERS: PEAK_TIERS,
+    peakTierOf: peakTierOf,
+    loadFreePeakUsed: loadFreePeakUsed,
+    freePeakLeft: freePeakLeft,
+    useFreePeak: useFreePeak
   };
 })(window);

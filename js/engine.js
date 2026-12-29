@@ -29,7 +29,7 @@
     var b = S.getZodiacBonus(state);
     var resist = b.disasterResist || 0;
 
-    // 所有山长度 ×2：事件 / 分岔带来的进度增减同步按比例缩放
+    // 路线长度按 CONFIG.lengthMul 缩放（第二十三轮起为 1 = 原距离的 50%）：事件 / 分岔带来的进度增减同步按比例缩放
     if (e.progress) state.progress = S.clamp(state.progress + e.progress / (C.lengthMul || 1), 0, 100);
     // GM 账号：体力 / 水分 / 兴致 / 时间全部锁定，不增不减
     if (e.stamina && !gm) state.stamina = S.clamp(state.stamina + e.stamina, 0, C.maxStat);
@@ -330,7 +330,7 @@
     var levelMul = mountain && mountain.levelMul ? mountain.levelMul : 1;
     if (D.diffFactor) levelMul *= D.diffFactor(mountain, state.difficulty || 'normal');
     var heightMul = 1 + Math.log(Math.max(1, effTopAlt / 575)) * 0.07 + Math.max(0, diff - 2) * 0.025;
-    var lengthMul = C.lengthMul || 1; // 所有山长度 / 时间 ×2
+    var lengthMul = C.lengthMul || 1; // 路线长度系数（第二十三轮起 = 1：所有爬山距离为原来的 50%）
     var crossed = [], passed = [];
     function done(res) { res.landmarks = crossed; res.stations = passed; return res; }
 
@@ -368,7 +368,7 @@
       S.addLog(state, '在石阶旁歇脚 ' + pace.minutes + ' 分钟，体力 +' + restGain +
         '（本山原地休整 ' + state.restUsed + '/' + restLimit + ' 次）。', 'good');
     } else {
-      // 长度 ×2：每步进度减半、单步体力 / 水分消耗同比例减半（总预算不变）；时间消耗不变 → 全程时间翻倍，时限同步 ×2
+      // 长度系数 lengthMul：每步进度与单步体力 / 水分消耗同比例缩放（总预算不变）；第二十三轮起 lengthMul = 1，距离为原来 50%、时限同步缩短
       var svc = state.services || {};
       var svcStamina = (svc.tent ? 0.95 : 1) * (svc.guide ? 0.92 : 1) * (svc.sherpa ? 0.85 : 1) * (svc.team ? 0.80 : 1);
       var svcWater = (svc.guide ? 0.92 : 1) * (svc.sherpa ? 0.85 : 1) * (svc.team ? 0.80 : 1);
@@ -462,7 +462,7 @@
     var outcome = checkEnd(state);
     if (outcome) return done({ kind: 'result', result: settle(state, outcome, roster) });
 
-    // 长度 ×2 后每步只走原来一半距离：天气按「等效步数」切换，保持与原来相同的变天节奏
+    // 天气按「等效步数」切换，随长度系数保持相同的变天节奏
     if (state.steps % (C.weatherShiftEvery * lengthMul) === 0) {
       var nw = rollWeather(state);
       S.addLog(state, '天气转为「' + D.WEATHERS[nw].name + '」：' + D.WEATHERS[nw].note + '。', 'weather');
@@ -486,7 +486,7 @@
       }
 
       // 突发灾害：多人联机时由服务器统一广播；单人房间或离线时本地掷出（GM 账号无视所有灾害）
-      // 长度 ×2 后按「等效步数」掷灾害（每 lengthMul 步掷一次、冷却 ×lengthMul），
+      // 按「等效步数」掷灾害（每 lengthMul 步掷一次、冷却 ×lengthMul）
       // 使灾害出现的里程间隔与全程总消耗与加长前保持一致，不因路程翻倍而让难度失控。
       var canDisaster = !state.gm && !state.easyFirst && (!state.online || state.soloRoom) && !state.disaster &&
         (state.steps - state.lastDisasterStep) >= C.disasterCooldown * lengthMul &&

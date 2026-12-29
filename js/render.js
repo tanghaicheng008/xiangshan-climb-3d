@@ -125,7 +125,10 @@
         btn.appendChild(el('span', 'mc-tag', m.tag));
         btn.appendChild(el('span', 'mc-diff', difficultyStars(m.difficulty)));
         var fee = D.coinFeeFor ? D.coinFeeFor(m) : 0;
-        if (fee > 0) btn.appendChild(el('span', 'mc-fee', '🪙 进山 ' + fee));
+        if (fee > 0) {
+          var freeTry = S.freePeakLeft && S.freePeakLeft(m.altTop);
+          btn.appendChild(el('span', 'mc-fee', freeTry ? '🎫 首次免费 · 原 🪙 ' + fee : '🪙 进山 ' + fee));
+        }
       }
       btn.addEventListener('click', function () { onPick(m.id); });
       grid.appendChild(btn);
@@ -148,7 +151,8 @@
     var diffs = D.allowedDifficulties ? D.allowedDifficulties(m).map(function (d) { return d.icon + d.name; }).join(' / ') : '';
     var tags = [];
     if (m.snowZone || (D.isSnowMountain && D.isSnowMountain(m))) tags.push('🏔 雪山 · 白雪茫茫');
-    if (fee > 0) tags.push('🪙 高海拔进山费 ' + fee + ' 金币（每登顶一座山奖励 1 金币）');
+    if (fee > 0) tags.push('🪙 高海拔进山费 ' + fee + ' 金币（每登顶一座山奖励 1 金币）' +
+      ((S.freePeakLeft && S.freePeakLeft(m.altTop)) ? ' · 🎫 本档高峰首次可免金币尝试 1 次' : ''));
     if (diffs) tags.push('⛰ 可选难度：' + diffs);
     if (m.landmarks && m.landmarks.length && m.landmarks[0].icon === '🏕️') {
       tags.push('⛺ 沿途高山营地：' + m.landmarks.map(function (l) { return l.name; }).join(' → '));
@@ -244,7 +248,7 @@
     gmBtn.appendChild(el('small', '', '👑 管理员'));
     gmBtn.addEventListener('click', function () { onPick('gm'); });
     grid.appendChild(gmBtn);
-    // 超级徒步大佬账号：花 5 金币更换，权利等同 GM 账号
+    // 徒步大佬账号：花 5 金币更换，权利等同 GM 账号
     var hk = Z.HIKER_ACCOUNT;
     if (hk) {
       var hkBtn = el('button', 'zodiac-card zodiac-card-hiker' + (selectedId === 'hiker' ? ' selected' : ''));
@@ -751,14 +755,22 @@
     });
     choices.hidden = !(cfg.choices && cfg.choices.length);
 
+    // 「知道了」只保留在没有选项的纯说明弹窗（如玩法说明）；爬山提示（事件 / 灾害 / 分岔 / 高海拔 / 嘉年华等带选项弹窗）删除「知道了」
     var foot = $('modalFoot');
     var readBtn = $('modalReadBtn');
-    foot.hidden = !cfg.footLabel && !cfg.readText;
-    $('modalCloseBtn').textContent = cfg.footLabel || '知道了';
+    var closeBtn = $('modalCloseBtn');
+    var hasChoices = !!(cfg.choices && cfg.choices.length);
+    var showClose = !!cfg.footLabel || !hasChoices;
+    if (closeBtn) {
+      closeBtn.hidden = !showClose;
+      closeBtn.textContent = cfg.footLabel || '知道了';
+    }
+    foot.hidden = !showClose && !cfg.readText;
     if (readBtn) {
       readBtn.hidden = !cfg.readText;
       readBtn.onclick = cfg.readText && A ? function () { A.unlock(); A.speak(cfg.readText); } : null;
     }
+    box.classList.toggle('has-read', !!cfg.readText);
     overlay.hidden = false;
     box.classList.remove('pop');
     void box.offsetWidth;
@@ -793,12 +805,38 @@
     $('resultTitle').textContent = result.title;
     $('resultDesc').textContent = result.desc;
 
+    // 小窗口 1：名次（登顶显示第几名，未登顶显示未登顶）
     var rankMedal = $('resultRankMedal');
     if (rankMedal) {
-      rankMedal.hidden = !summit;
-      rankMedal.textContent = medalEmoji + ' 第 ' + rank + ' 名 / 共 ' + total + ' 人';
-      rankMedal.dataset.rank = rank <= 3 ? String(rank) : 'other';
+      rankMedal.hidden = false;
+      rankMedal.textContent = summit ? (medalEmoji + ' 第 ' + rank + ' 名') : '未登顶';
+      rankMedal.dataset.rank = summit ? (rank <= 3 ? String(rank) : 'other') : 'none';
     }
+    var rankSub = $('resultRankMiniSub');
+    if (rankSub) {
+      rankSub.textContent = summit
+        ? ('共 ' + total + ' 人 · 积分第 ' + rank + ' 名')
+        : ('本局进度 ' + (result.progress || 0) + '% · 共 ' + total + ' 人');
+    }
+    // 小窗口 2：登山失败（仅未登顶时显示失败原因小窗）
+    var failMini = $('resultFailMini');
+    if (failMini) {
+      failMini.hidden = summit;
+      if (!summit) {
+        var failTitle = $('resultFailMiniTitle');
+        var failSub = $('resultFailMiniSub');
+        if (failTitle) failTitle.textContent = result.title || '登山失败';
+        var failExplain = (result.failReason && result.failReason !== result.title)
+          ? result.failReason
+          : ('未能登顶 · 完成进度 ' + (result.progress || 0) + '%');
+        if (failSub) failSub.textContent = failExplain;
+      }
+    }
+    // 其他内容默认折叠（每次结算都收起）
+    ['resultFoldDetail', 'resultFoldBoard', 'resultFoldHistory', 'resultFoldQuote'].forEach(function (fid) {
+      var d = $(fid);
+      if (d) d.open = false;
+    });
     var stageCaption = $('stageCaption');
     if (stageCaption) stageCaption.textContent = summit ? '🏆 站上第 ' + rank + ' 名登讲台' : '⚠ 未登顶 · 已下撤';
     var stageNote = $('stageNote');
@@ -812,7 +850,7 @@
       ['登顶名次', summit ? ('第 ' + rank + ' 名 / ' + total + ' 人') : '未登顶'],
       ['时间 / 名次加分', '+' + (result.timeBonus || 0) + ' / +' + (result.rankBonus || 0)],
       ['攀登山峰', (result.mountainName || '香山') + ' · ' + result.altitude + ' m'],
-      ['本局难度', result.gm ? ((result.zodiacId === 'hiker' ? '🥾 超级徒步大佬' : '👑 GM 模式') + '（全满 · 无视灾害）') : ((result.difficultyIcon || '🟡') + ' ' + (result.difficultyName || '中等'))],
+      ['本局难度', result.gm ? ((result.zodiacId === 'hiker' ? '🥾 徒步大佬' : '👑 GM 模式') + '（全满 · 无视灾害）') : ((result.difficultyIcon || '🟡') + ' ' + (result.difficultyName || '中等'))],
       ['金币', result.coinsEarned ? ('🪙 +' + result.coinsEarned + '（现有 ' + (result.coinsTotal || 0) + ' 枚）') : ('🪙 现有 ' + (result.coinsTotal || 0) + ' 枚')],
       ['金币积分', '🏅 ' + (result.coinPoints !== undefined ? result.coinPoints : (result.coinsTotal || 0)) + ' 分'],
       ['卡通生肖', result.zodiacName || '机灵鼠'],

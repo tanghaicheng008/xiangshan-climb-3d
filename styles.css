@@ -266,6 +266,7 @@ kbd {
   padding: 16px; background: rgba(20, 30, 24, .48); backdrop-filter: blur(5px);
 }
 .modal {
+  position: relative;
   width: min(520px, 100%); max-height: 88vh; overflow: auto;
   background: var(--paper); border-radius: 20px; padding: 24px 26px;
   box-shadow: 0 26px 70px rgba(15, 25, 18, .4);
@@ -914,6 +915,7 @@ body.mobile-detail-open .log-card { max-height: 140px; }
   .scenery-card h2 { font-size: 17px; }
   .scenery-card p { font-size: 12px; margin-bottom: 8px; }
   .modal { padding: 16px; max-height: 82vh; }
+  .modal.has-read { padding-top: 44px; }
   .modal h2 { font-size: 19px; }
   .modal > p { font-size: 13px; line-height: 1.65; }
   .home-card h1 { font-size: 28px; }
@@ -1158,7 +1160,7 @@ body.mobile-detail-open .log-card { max-height: 140px; }
   .action-extra .btn { flex: 1 1 100%; padding: 7px 8px; font-size: 11.5px; }
 }
 
-/* ===== 第二十一轮：折叠介绍 · 房间改名 · 大号整装出发 · 超级徒步大佬 ===== */
+/* ===== 第二十一轮：折叠介绍 · 房间改名 · 大号整装出发 · 徒步大佬 ===== */
 .setup-row { grid-template-columns: 1fr; }
 .room-edit-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .room-edit-row .btn { flex: 1 1 auto; }
@@ -1205,7 +1207,7 @@ body.mobile-detail-open .log-card { max-height: 140px; }
 .mountain-detail details.md-more .md-body { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
 .mountain-detail details.md-more .md-body p { margin: 0; }
 
-/* 超级徒步大佬账号卡片 */
+/* 徒步大佬账号卡片 */
 .zodiac-card-hiker { background: linear-gradient(180deg, #eef7ff, #d6ebff); border-color: #4a90d9; }
 .zodiac-card-hiker:hover { border-color: #2f6fb0; background: #e6f2ff; }
 .zodiac-card-hiker.selected { border-color: #2f6fb0; box-shadow: 0 0 0 2px rgba(47, 111, 176, .28); }
@@ -1383,4 +1385,66 @@ body[data-ui="apple"] .result-badge.win { background: rgba(52, 199, 89, .16); co
   .sp-modes--many { gap: 4px; }
   .sp-modes--many .sp-mode { font-size: 10px; padding: 6px 2px; }
   .sound-panel { max-height: 82vh; }
+}
+
+/* ===== 第二十三轮：结算小窗口（名次 / 登山失败）+ 其他折叠 · 朗读这段右上角 · 徒步大佬 · 首次免费高峰 ===== */
+/* 弹窗「朗读这段」固定到弹窗右上角；带朗读按钮的弹窗顶部留出位置避免遮挡 */
+.modal.has-read { padding-top: 48px; }
+.modal-read-btn {
+  position: absolute; top: 12px; right: 14px; z-index: 3;
+  width: auto; margin: 0; box-shadow: 0 4px 12px rgba(15, 25, 18, .12);
+}
+/* 结算页：名次 / 登山失败两个小窗口 */
+.result-mini-row {
+  display: flex; justify-content: center; align-items: stretch; gap: 10px; flex-wrap: wrap;
+  margin: 4px 0 12px;
+}
+.result-mini {
+  min-width: 138px; max-width: 230px; flex: 1 1 138px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 9px 12px 10px; border-radius: 14px;
+  background: rgba(52, 88, 69, .07); border: 1px solid rgba(52, 88, 69, .14);
+  text-align: center;
+}
+.result-mini .rm-label { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--ink-soft); }
+.result-mini .rm-value { font-size: 15px; font-weight: 900; color: var(--ink); line-height: 1.3; }
+.result-mini .rank-medal { margin: 2px 0 0; padding: 4px 12px; font-size: 13px; }
+.result-mini .rm-sub { font-size: 10.5px; color: var(--ink-soft); line-height: 1.5; }
+.result-mini-fail { background: rgba(201, 77, 48, .08); border-color: rgba(201, 77, 48, .22); }
+.result-mini-fail .rm-label, .result-mini-fail .rm-value { color: var(--maple-dark); }
+/* 结算页：其他内容折叠 */
+.result-fold {
+  margin: 8px 0 0; border-radius: 12px; text-align: left;
+  background: rgba(52, 88, 69, .05); border: 1px solid rgba(52, 88, 69, .12);
+  overflow: hidden;
+}
+.result-fold > summary {
+  cursor: pointer; list-style: none; padding: 9px 13px;
+  font-size: 12.5px; font-weight: 800; color: var(--ink); user-select: none;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.result-fold > summary::-webkit-details-marker { display: none; }
+.result-fold > summary::after { content: '展开 ▾'; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.result-fold[open] > summary::after { content: '收起 ▴'; }
+.result-fold[open] > summary { border-bottom: 1px dashed rgba(52, 88, 69, .16); }
+.result-fold .result-grid { padding: 10px 11px 11px; }
+.result-fold .result-ranking, .result-fold .result-history {
+  margin: 0; border: 0; border-radius: 0; background: transparent; padding: 8px 11px 10px;
+}
+.result-fold .result-quote { margin: 0; border-left: 0; background: transparent; padding: 10px 12px; }
+.result-fold .result-quote:empty { display: none; }
+.result-fold#resultFoldQuote .result-quote { margin: 0; }
+body[data-ui="apple"] .result-mini { border-radius: 16px; background: rgba(118, 118, 128, .1); border-color: rgba(60, 60, 67, .12); }
+body[data-ui="apple"] .result-mini-fail { background: rgba(255, 59, 48, .1); border-color: rgba(255, 59, 48, .22); }
+body[data-ui="apple"] .result-mini-fail .rm-label,
+body[data-ui="apple"] .result-mini-fail .rm-value { color: #d70015; }
+body[data-ui="apple"] .result-fold { border-radius: 16px; background: rgba(118, 118, 128, .08); border-color: rgba(60, 60, 67, .1); }
+
+@media (max-width: 720px) {
+  .modal.has-read { padding-top: 44px; }
+  .modal-read-btn { top: 9px; right: 10px; font-size: 11px; padding: 5px 9px; }
+  .result-mini-row { gap: 7px; margin-bottom: 9px; }
+  .result-mini { min-width: 0; flex: 1 1 110px; padding: 7px 8px 8px; border-radius: 12px; }
+  .result-mini .rm-value { font-size: 13px; }
+  .result-fold > summary { padding: 8px 10px; font-size: 11.5px; }
 }
