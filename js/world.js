@@ -98,6 +98,7 @@
   var summitOrbit = null; // 登顶后 360° 环绕镜头：{ t, dur, start }
   var travelGroup = null, travelUnits = {}, travelKind = null; // GM 火车/汽车/飞机/火箭行进特效
   var travelAnim = null; // GM 交通工具沿山道行进动画：{ t0, dur, from, segments, lastSeg }
+  var championDescent = null; // 登顶第一名奖励：坐飞机 / 开越野车下山（定速巡航 / 手动 + 三种视角）
   var restroomGroup = null; // 沿途洗手间
   var carnivalGroup = null, carnivalInfo = null, carnivalBalloons = []; // 3% 概率出现的美食嘉年华
   var podiumGroup = null, podiumOn = false, podiumRank = 1, podiumBase = null, podiumSnap = false;
@@ -110,6 +111,8 @@
   var wildlifeGroup = null, wildlifeList = [];
   var waterfallGroup = null, waterfallTex = null, waterfallMist = null;
   var trailBridgeGroup = null, trailCaveGroup = null, trailFeatures = { bridge: false, cave: false };
+  // 第二十五轮：白天明亮的太阳 / 云朵 / 彩虹（仅白天可见，16:00 后夜间自动隐藏）
+  var rainbowGroup = null, daySunVisible = true;
 
   // 程序化材质纹理：无需外部图片，给地形、石阶、木屋与云雾增加真实微观细节
   function makeTex(kind, repX, repY) {
@@ -309,6 +312,23 @@
       cloudGroup.add(g);
     }
     scene.add(cloudGroup);
+    makeRainbow();
+  }
+
+  // 七色彩虹拱：高饱和卡通半透明弧带，挂在晴朗白天的远空
+  function makeRainbow() {
+    rainbowGroup = new T.Group();
+    var bands = [0xff5a4e, 0xffa23a, 0xffdf4e, 0x6dd869, 0x4cc9f0, 0x4a7df0, 0xa66df0];
+    for (var i = 0; i < bands.length; i++) {
+      var r = 56 + i * 1.85;
+      var arc = new T.Mesh(
+        new T.TorusGeometry(r, 1.05, 5, 56, Math.PI),
+        new T.MeshBasicMaterial({ color: bands[i], transparent: true, opacity: 0.46, fog: false, depthWrite: false })
+      );
+      rainbowGroup.add(arc);
+    }
+    rainbowGroup.visible = true;
+    scene.add(rainbowGroup);
   }
 
   function buildTerrain() {
@@ -1366,7 +1386,28 @@
     var flame2 = new T.Mesh(new T.ConeGeometry(0.3, 1.5, 8), new T.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.95 }));
     flame2.rotation.z = Math.PI / 2; flame2.position.set(-2.55, 1.9, 0); rocket.add(flame2);
     rocket.userData = { kind: 'rocket', flame: flame, flame2: flame2 };
-    [['train', train], ['car', car], ['plane', plane], ['rocket', rocket]].forEach(function (pair) {
+    // 冠军越野车：军绿车身 + 行李架 + 车顶探照灯 + 后备胎，供登顶第一名定速巡航 / 手动开下山
+    var jeep = new T.Group();
+    var jb = box(4.4, 1.25, 2.15, 0x4b6d3a); jb.position.y = 1.25; jeep.add(jb);
+    var jc = box(2.2, 1.0, 1.95, 0x39552c); jc.position.set(-0.35, 2.28, 0); jeep.add(jc);
+    var jw = new T.Mesh(new T.PlaneGeometry(1.4, 0.6), glass); jw.position.set(0.78, 2.32, 0); jw.rotation.y = Math.PI / 2; jeep.add(jw);
+    var jrack = box(2.1, 0.12, 1.9, 0x2a2f28); jrack.position.set(-0.4, 2.84, 0); jeep.add(jrack);
+    [-0.6, 0.6].forEach(function (lz) {
+      var lamp = new T.Mesh(new T.SphereGeometry(0.18, 8, 6), new T.MeshBasicMaterial({ color: 0xfff3c0 }));
+      lamp.position.set(0.72, 2.94, lz); jeep.add(lamp);
+    });
+    var spare = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 0.28, 12), metal(0x22252a, 0.7, 0.3));
+    spare.rotation.x = Math.PI / 2; spare.position.set(-2.25, 1.5, 0); jeep.add(spare);
+    [-1.4, 1.4].forEach(function (wx) {
+      [-1.12, 1.12].forEach(function (wz) {
+        var w = new T.Mesh(new T.CylinderGeometry(0.56, 0.56, 0.34, 12), metal(0x202327, 0.75, 0.2));
+        w.rotation.x = Math.PI / 2; w.position.set(wx, 0.56, wz); jeep.add(w);
+      });
+    });
+    var jl = new T.Mesh(new T.SphereGeometry(0.24, 8, 6), new T.MeshBasicMaterial({ color: 0xfff2b0 })); jl.position.set(2.24, 1.42, 0.62); jeep.add(jl);
+    var jl2 = jl.clone(); jl2.position.z = -0.62; jeep.add(jl2);
+    jeep.userData = { kind: 'jeep' };
+    [['train', train], ['car', car], ['plane', plane], ['rocket', rocket], ['jeep', jeep]].forEach(function (pair) {
       pair[1].visible = false;
       pair[1].rotation.order = 'YXZ';
       travelGroup.add(pair[1]);
@@ -1404,6 +1445,118 @@
   function playSummitOrbit() {
     summitOrbit = { t: 0, dur: 4.2, start: null };
     return Math.round(summitOrbit.dur * 1000);
+  }
+
+  // ===== 登顶第一名奖励：坐飞机 / 开越野车下山（普通 / 第一人称车内 / 远处三种视角） =====
+  function playChampionDescent(kind, opts) {
+    if (!ready) return false;
+    var k = kind === 'plane' ? 'plane' : 'jeep';
+    if (!travelUnits || !travelUnits[k]) return false;
+    opts = opts || {};
+    championDescent = {
+      kind: k,
+      progress: 100,
+      driveMode: opts.driveMode === 'manual' ? 'manual' : 'cruise',
+      cameraMode: ['chase', 'fpv', 'far'].indexOf(opts.cameraMode) >= 0 ? opts.cameraMode : 'chase',
+      input: { throttle: false, brake: false, left: false, right: false },
+      speed: k === 'plane' ? 24 : (opts.driveMode === 'manual' ? 12 : 20),
+      offset: 0,
+      seconds: 0,
+      done: typeof opts.done === 'function' ? opts.done : null,
+      onTick: typeof opts.onTick === 'function' ? opts.onTick : null
+    };
+    travelKind = k;
+    Object.keys(travelUnits).forEach(function (key) { travelUnits[key].visible = (key === k); });
+    if (hiker) hiker.visible = false;
+    return true;
+  }
+  function setChampionCamera(mode) {
+    if (!championDescent) return null;
+    if (['chase', 'fpv', 'far'].indexOf(mode) >= 0) championDescent.cameraMode = mode;
+    return championDescent.cameraMode;
+  }
+  function setChampionDriveMode(mode) {
+    if (!championDescent) return null;
+    championDescent.driveMode = mode === 'manual' ? 'manual' : 'cruise';
+    if (championDescent.driveMode === 'cruise') championDescent.speed = championDescent.kind === 'plane' ? 24 : 20;
+    return championDescent.driveMode;
+  }
+  function setChampionInput(patch) {
+    if (!championDescent || !patch) return null;
+    Object.keys(patch).forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(championDescent.input, k)) championDescent.input[k] = !!patch[k];
+    });
+    return championDescent.input;
+  }
+  function isChampionDescent() { return !!championDescent; }
+  function getChampionStatus() {
+    if (!championDescent) return null;
+    var c = championDescent;
+    return {
+      kind: c.kind, progress: Math.round(c.progress * 10) / 10, cameraMode: c.cameraMode,
+      driveMode: c.driveMode, speedKmh: Math.round(c.speed * 4.2), seconds: Math.round(c.seconds * 10) / 10,
+      offset: Math.round(c.offset * 10) / 10
+    };
+  }
+  function cancelChampionDescent() {
+    championDescent = null;
+    if (travelKind) { setTravel(null); travelKind = null; }
+  }
+  function updateChampionDescent(dt, elapsed) {
+    var c = championDescent;
+    if (!c || !trailCurve) return;
+    c.seconds += dt;
+    if (c.kind === 'plane') {
+      c.speed = 24;
+      c.progress -= c.speed * dt;
+    } else if (c.driveMode === 'cruise') {
+      c.speed = 20;
+      c.progress -= c.speed * dt;
+    } else {
+      var target = c.input.throttle ? 34 : (c.input.brake ? 5 : 15);
+      c.speed += (target - c.speed) * Math.min(1, dt * 3.2);
+      c.progress -= c.speed * dt;
+      var steer = (c.input.left ? -1 : 0) + (c.input.right ? 1 : 0);
+      c.offset = clamp(c.offset + steer * dt * 2.8, -3.2, 3.2);
+    }
+    var t = clamp(c.progress / 100, 0, 1);
+    var pos = trailCurve.getPointAt(t);
+    var tan = trailCurve.getTangentAt(t);
+    var down = new T.Vector3(-tan.x, 0, -tan.z).normalize();
+    var right = new T.Vector3(-down.z, 0, down.x);
+    var obj = travelUnits[c.kind];
+    var hover = c.kind === 'plane' ? 8.5 + Math.sin(elapsed * 2.6) * 0.35 : 0.34;
+    var carPos = new T.Vector3(pos.x + right.x * c.offset, pos.y + hover, pos.z + right.z * c.offset);
+    obj.position.copy(carPos);
+    obj.rotation.y = Math.atan2(-down.z, down.x);
+    obj.rotation.z = c.kind === 'plane' ? Math.sin(elapsed * 1.8) * 0.14 : 0;
+    if (obj.userData && obj.userData.prop) obj.userData.prop.rotation.x += dt * 22;
+
+    var mode = c.cameraMode;
+    var desired, targetLook;
+    if (mode === 'fpv') {
+      desired = carPos.clone().add(new T.Vector3(0, c.kind === 'plane' ? 0.9 : 1.85, 0)).add(down.clone().multiplyScalar(c.kind === 'plane' ? -0.9 : 0.25));
+      targetLook = carPos.clone().add(down.clone().multiplyScalar(24)).add(new T.Vector3(0, c.kind === 'plane' ? -1.2 : 1.2, 0));
+    } else if (mode === 'far') {
+      desired = carPos.clone().add(down.clone().multiplyScalar(-34)).add(new T.Vector3(0, 24, 0));
+      targetLook = carPos.clone().add(down.clone().multiplyScalar(12));
+    } else {
+      desired = carPos.clone().add(down.clone().multiplyScalar(-11.5)).add(new T.Vector3(0, 4.6, 0));
+      targetLook = carPos.clone().add(down.clone().multiplyScalar(7)).add(new T.Vector3(0, 1.6, 0));
+    }
+    var minG = heightAt(desired.x, desired.z) + 1.4;
+    if (desired.y < minG && mode !== 'fpv' && c.kind !== 'plane') desired.y = minG;
+    camera.position.lerp(desired, Math.min(1, dt * 5.5));
+    camera.lookAt(targetLook);
+    if (c.onTick) {
+      try { c.onTick(getChampionStatus()); } catch (e) { /* 忽略回调异常 */ }
+    }
+    if (c.progress <= 0) {
+      c.progress = 0;
+      var done = c.done, info = getChampionStatus();
+      cancelChampionDescent();
+      if (done) done(info);
+    }
   }
 
   function buildHiker() {
@@ -1891,6 +2044,9 @@
     weatherParticles.rocks.visible = disasterId === 'earthquake';
     if (weatherParticles.gale) weatherParticles.gale.visible = disasterId === 'gale';
     if (cloudGroup) cloudGroup.visible = disasterId !== 'blizzard' && disasterId !== 'avalanche';
+    // 彩虹只在晴朗 / 多云 / 微风且无灾害的白天出现（暴雨打雷、暴雪、夜间自动收起）
+    if (rainbowGroup) rainbowGroup.visible = !isNightNow() && !disasterId &&
+      (weatherId === 'sunny' || weatherId === 'cloudy' || weatherId === 'windy');
     if (birdGroup) birdGroup.visible = !disasterId && weatherId !== 'rain';
     // 暴雨与雷电天气都会打雷闪电（暴雨带打雷）
     if (disasterId !== 'lightning' && disasterId !== 'downpour') { lightningMesh.visible = false; lightningMesh.branch.visible = false; }
@@ -1947,6 +2103,25 @@
     var warmAmt = smoothstep(0.62, 1.0, t);
     // ===== 每天 16:00 后夜间模式：环境变黑变暗 =====
     var night = isNightNow();
+    daySunVisible = !night;
+    if (!night) {
+      // ===== 白天模式：明亮通透的晴空、耀眼的太阳与蓬松云朵 =====
+      topC.lerp(new T.Color(0x2e8be8), 0.28);
+      midC.lerp(new T.Color(0x67bdf5), 0.28);
+      horC.lerp(new T.Color(0xd9f1ff), 0.30);
+      skyMat.uniforms.topColor.value.copy(topC);
+      skyMat.uniforms.midColor.value.copy(midC);
+      skyMat.uniforms.horizonColor.value.copy(horC);
+      skyMat.uniforms.glow.value = Math.max(baseGlow, 1.05);
+      sunLight.intensity = baseSun * 1.18;
+      hemiLight.intensity = baseHemi * 1.18;
+      fillLight.intensity = baseSun * 0.18;
+      if (sunDisc && sunDisc.material) {
+        sunDisc.material.color.setHex(0xfff6cc);
+        sunDisc.material.opacity = 0.98;
+        sunDisc.scale.setScalar(1.28);
+      }
+    }
     if (night) {
       topC.lerp(new T.Color(0x06101f), 0.86);
       midC.lerp(new T.Color(0x0d1930), 0.84);
@@ -1967,8 +2142,16 @@
       hemiLight.intensity = baseHemi * 0.62;
       fillLight.intensity = baseSun * 0.06;
       fillLight.color.setHex(0x7f9bd6);
-      if (sunDisc && sunDisc.material) { sunDisc.material.color.setHex(0xdfe8ff); sunDisc.material.opacity = 0.9; }
+      if (sunDisc && sunDisc.material) { sunDisc.material.color.setHex(0xdfe8ff); sunDisc.material.opacity = 0.9; sunDisc.scale.setScalar(1.0); }
       warmAmt = 0;
+    }
+    if (rainbowGroup) {
+      rainbowGroup.visible = !night && !disasterId &&
+        (weatherId === 'sunny' || weatherId === 'cloudy' || weatherId === 'windy');
+      if (rainbowGroup.visible) {
+        rainbowGroup.position.set(hp.x - Math.cos(ang) * 210, 32, hp.z + 195);
+        rainbowGroup.lookAt(camera.position.x, rainbowGroup.position.y, camera.position.z);
+      }
     }
     try { if (document.body) document.body.classList.toggle('night-mode', night); } catch (e) { /* 忽略 */ }
     try { var np = document.getElementById('nightPill'); if (np) np.hidden = !night; } catch (e) { /* 忽略 */ }
@@ -2426,7 +2609,8 @@
 
   function tick() {
     requestAnimationFrame(tick);
-    var dt = Math.min(clock.getDelta(), 0.05);
+    var rawDt = Math.min(clock.getDelta(), 1.0); // 真实经过时间：软件渲染低帧率时驾驶 / 比赛仍按真实速度推进
+    var dt = Math.min(rawDt, 0.05);              // 场景动画平滑步长
     var elapsed = clock.elapsedTime;
     if (TOON) TOON.setTime(elapsed);
     // GM 交通工具行进动画：每个渲染帧按时间把进度分成小段一步步推进（火箭 / 飞机 / 火车 / 汽车）
@@ -2449,8 +2633,20 @@
     updateParticles(dt, elapsed);
     updateScenery(dt, elapsed);
     updateTeammates(elapsed, dt);
-    updateCamera(dt, elapsed);
+    if (championDescent) {
+      var remain = rawDt;
+      while (remain > 0.0001 && championDescent) {
+        var step = Math.min(remain, 0.05);
+        updateChampionDescent(step, elapsed);
+        remain -= step;
+      }
+    } else updateCamera(dt, elapsed);
     applyTime(timeMinutes);
+    // 山脚赛车场 / 拳击馆独立场景由 XS_SPORTS 接管渲染（共用同一 WebGLRenderer）
+    if (global.XS_SPORTS && global.XS_SPORTS.isActive && global.XS_SPORTS.isActive()) {
+      global.XS_SPORTS.tick(rawDt, elapsed);
+      return;
+    }
     renderer.render(scene, camera);
   }
 
@@ -2505,6 +2701,7 @@
     summitOrbit = null;
     travelKind = null;
     travelAnim = null;
+    championDescent = null;
     travelUnits = {};
     carnivalBalloons = [];
     carnivalGroup = null;
@@ -2518,6 +2715,7 @@
     trailBridgeGroup = null;
     trailCaveGroup = null;
     trailFeatures = { bridge: false, cave: false };
+    rainbowGroup = null;
     scene = new T.Scene();
     scene.fog = new T.FogExp2(0xd4d9d6, 0.0088);
     scene.background = new T.Color(0xd4d9d6);
@@ -2748,7 +2946,15 @@
         lightningActive: disasterId === 'lightning' || disasterId === 'downpour',
         lightningStrip: !!(lightningMesh && lightningMesh.visible),
         lightningStrikes: lightningStrikes,
-        birdVisible: !!(birdGroup && birdGroup.visible)
+        birdVisible: !!(birdGroup && birdGroup.visible),
+        daylight: !isNightNow(),
+        isNight: isNightNow(),
+        sunVisible: !!(sunDisc && daySunVisible),
+        sunIntensity: sunLight ? sunLight.intensity : 0,
+        cloudVisible: !!(cloudGroup && cloudGroup.visible),
+        clouds: cloudGroup ? cloudGroup.children.length : 0,
+        rainbowVisible: !!(rainbowGroup && rainbowGroup.visible),
+        rainbowBands: rainbowGroup ? rainbowGroup.children.length : 0
       };
     },
     isNightMode: isNightNow,
@@ -2772,6 +2978,14 @@
       return viewMode;
     },
     getViewMode: function () { return viewMode; },
+    playChampionDescent: playChampionDescent,
+    setChampionCamera: setChampionCamera,
+    setChampionDriveMode: setChampionDriveMode,
+    setChampionInput: setChampionInput,
+    isChampionDescent: isChampionDescent,
+    getChampionStatus: getChampionStatus,
+    cancelChampionDescent: cancelChampionDescent,
+    renderExternal: function (s, c) { if (ready && renderer && s && c) renderer.render(s, c); },
     heightAt: heightAt
   };
 })(window);

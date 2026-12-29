@@ -12,6 +12,8 @@
   var A = global.XS_AUDIO;
   var MU = global.XS_MUSIC;
   var M = global.XS_MOUNTAINS;
+  var SP = global.XS_SPORTS;
+  var TR = global.XS_TRACKS;
   var scenicMode = null;
 
   var state = null;
@@ -44,6 +46,9 @@
   var stretcherTimer = null;
   var stretcherActive = false;
   var nightWatchTimer = null;
+  // 第二十五轮：登顶第一名下山奖励 / 山脚赛车场 / 拳击馆
+  var descentChoice = { kind: 'plane', cameraMode: 'chase', driveMode: 'cruise', finalize: null, active: false };
+  var raceProvince = '北京';
   var PROMPT_EXTRA_WAIT = 1000; // 动画结束后的等待时间（毫秒）
   var RETREAT_PCT = 20; // 提示中「往后退」的回退幅度（普通玩家）
   var RETREAT_CHANCE = 0.10; // 每次爬山提示随机出现「往后退 20%」的概率（10%，不再是可选项）
@@ -68,7 +73,7 @@
     { sel: '#viewBtn', title: '切换视角 · V', text: '按「V」在跟随视角与第一人称视角之间切换，方便看清前方山道。' },
     { sel: '#audioBtn', title: '声音设置 · P', text: '按「P」打开声音面板：切换手动点读 / 自动旁白 / 关闭；内置 13 首配乐（山野五声、松林奇趣、清新微风，以及钢琴曲卡农 / 菊次郎的夏天 / 月光奏鸣曲 / 夜曲 / 搁浅 / 蒲公英的约定 / 晴天 / 七里香 / 爱在西元前 与 夜间巡航）每局开始随机播放一首，也可手动切换，并可调整音量与环境音。' },
     { sel: '#helpBtn', title: '玩法说明 · H', text: '按「H」随时打开玩法说明；也可以点击右上角的「?」按钮。' },
-    { sel: null, title: '环顾四周 · 难度 / 海报 / 解锁', text: '按住画面拖动环顾四周，滚轮或双指缩放。开局先在弹窗里选出发方案（轻装速登 / 稳妥登山 / 重装周全）；走满 5 步并完成走路动作后会弹出难度选择（简单 80% 通关率且跨局最多选 3 次 / 中等 / 困难；5000 m 以上雪山只有中等 / 困难，6000 m 以上只有困难）。上来只有机灵鼠 1 只生肖，每登顶一座山解锁一只新生肖并奖励 1 枚金币（金币即排行榜积分）；31 省名山由北向南、由东向西依次解锁（1 座 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏），隐藏山写着「待定」、每座 20 金币开启。山上会有野猪 / 兔子 / 羚羊 / 鹿 / 老虎 / 熊猫 / 猴子与飞鸟，有的山有瀑布、吊桥和山洞；每走一步有 5% 概率遇见老虎，遇见即无条件下山，两位救援队员会用担架把你抬下山后再进入结算（主动「下山离开」同样有担架动画）。每天 16:00 以后自动进入夜间模式（环境变黑变暗）；暴雨伴随打雷闪电、暴雪会下雪；新手第一次玩首局超简单（无灾害 / 不遇老虎 / 补给与休整更多）。右上角可随时切换「原版 / 仿苹果 / 科技大数据」三套界面；登顶与下山失败的结算卡片再缩小 50%。' }
+    { sel: null, title: '环顾四周 · 难度 / 海报 / 解锁', text: '按住画面拖动环顾四周，滚轮或双指缩放。开局先在弹窗里选出发方案（轻装速登 / 稳妥登山 / 重装周全）；走满 5 步并完成走路动作后会弹出难度选择（简单 80% 通关率且跨局最多选 3 次 / 中等 / 困难；5000 m 以上雪山只有中等 / 困难，6000 m 以上只有困难）。上来只有机灵鼠 1 只生肖，每登顶一座山解锁一只新生肖并奖励 1 枚金币（金币即排行榜积分）；31 省名山由北向南、由东向西依次解锁（1 座 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏），隐藏山写着「待定」、每座 20 金币开启。山上会有野猪 / 兔子 / 羚羊 / 鹿 / 老虎 / 熊猫 / 猴子与飞鸟，有的山有瀑布、吊桥和山洞；每走一步有 5% 概率遇见老虎，遇见即无条件下山，两位救援队员会用担架把你抬下山后再进入结算（主动「下山离开」同样有担架动画）。白天明亮有太阳、云朵与彩虹，只有每天 16:00 以后才进入夜间模式（环境变黑变暗）；暴雨伴随打雷闪电、暴雪会下雪；新手第一次玩首局超简单（无灾害 / 不遇老虎 / 补给与休整更多）。右上角可随时切换「原版 / 仿苹果 / 科技大数据」三套界面；登顶与下山失败的结算卡片再缩小 50%。登顶第一名可坐飞机或开越野车下山（定速巡航 / 手动，普通 / 第一人称车内 / 远处视角）；登顶 2 座山解锁山脚赛车场（31 省著名赛道，北京按金港实际地图制作，2 金币与 23 生肖同场跑一圈可碰撞），赛车第一解锁 20 秒 1V1 拳击擂台赛。' }
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -370,7 +375,7 @@
   function updateCoinUI() {
     var n = S.loadCoins ? S.loadCoins() : 0;
     var line = $('coinLine');
-    if (line) line.textContent = '🪙 金币 × ' + n + ' · 金币即排行榜积分（每通关一次 +1）；可开启隐藏山（20 枚）、免死、乘缆车 / 飞机救援（1 枚）、改房间号（2 枚）或更换徒步大佬（5 枚）';
+    if (line) line.textContent = '🪙 金币 × ' + n + ' · 金币即排行榜积分（每通关一次 +1）；可开启隐藏山（20 枚）、免死、乘缆车 / 飞机救援（1 枚）、改房间号或山脚赛车场一圈体验（2 枚）、更换徒步大佬（5 枚）';
   }
 
   // ===== 界面皮肤：原版（classic）/ 仿苹果毛玻璃（apple）/ 科技大数据（tech），右上角一键切换并记住选择 =====
@@ -433,6 +438,241 @@
       ov.hidden = true;
       if (done) done();
     }, STRETCHER_MS);
+  }
+
+  // ===== 第二十五轮：白天场景 / 冠军下山奖励 / 山脚赛车场 / 拳击馆 =====
+  function hideDescentOverlay() {
+    var ov = $('descentOverlay');
+    if (ov) { ov.hidden = true; ov.classList.remove('show'); }
+    descentChoice.finalize = null;
+    descentChoice.active = false;
+    if (W && W.cancelChampionDescent) W.cancelChampionDescent();
+  }
+  function syncDescentControls() {
+    var isJeep = descentChoice.kind === 'jeep';
+    var drvRow = $('descentDriveBtns'), pedals = $('descentPedals'), cockpit = $('descentCockpit');
+    if (drvRow) drvRow.hidden = !isJeep;
+    if (pedals) pedals.hidden = !(isJeep && descentChoice.driveMode === 'manual');
+    if (cockpit) cockpit.hidden = descentChoice.cameraMode !== 'fpv';
+    document.querySelectorAll('#descentCamBtns button').forEach(function (b) {
+      b.classList.toggle('selected', b.dataset.cam === descentChoice.cameraMode);
+    });
+    document.querySelectorAll('#descentDriveBtns button').forEach(function (b) {
+      b.classList.toggle('selected', b.dataset.drive === descentChoice.driveMode);
+    });
+  }
+  function updateDescentTick(st) {
+    if (!st) return;
+    var status = $('descentStatus'), speed = $('descentSpeed'), fill = $('descentFill');
+    if (status) status.textContent = (st.kind === 'plane' ? '✈ 坐飞机下山' : '🚙 越野车下山 · ' + (st.driveMode === 'manual' ? '手动驾驶' : '定速巡航')) +
+      ' · 已下山 ' + Math.round(100 - st.progress) + '%';
+    if (speed) speed.textContent = st.speedKmh + ' km/h';
+    if (fill) fill.style.width = Math.round(100 - st.progress) + '%';
+  }
+  function openChampionDescent(finalize) {
+    hideDescentOverlay();
+    descentChoice = { kind: 'plane', cameraMode: 'chase', driveMode: 'cruise', finalize: finalize, active: false };
+    var ov = $('descentOverlay');
+    if (!ov || !W || !W.playChampionDescent) { if (finalize) finalize(); return; }
+    R.setScreen('descent');
+    $('descentVehicleBtns').hidden = false;
+    $('descentGoBtn').hidden = false;
+    $('descentSkipBtn').hidden = false;
+    $('descentControls').hidden = true;
+    var status = $('descentStatus'), speed = $('descentSpeed'), fill = $('descentFill');
+    if (status) status.textContent = '🥇 登顶第一名！选择坐飞机或开越野车下山';
+    if (speed) speed.textContent = '0 km/h';
+    if (fill) fill.style.width = '0%';
+    syncDescentControls();
+    ov.hidden = false;
+    ov.classList.remove('show');
+    void ov.offsetWidth;
+    ov.classList.add('show');
+    R.toast('🥇 登顶第一名奖励：坐飞机下山，或开越野车下山（可定速巡航 / 手动 + 三种视角）');
+  }
+  function startChampionDescent() {
+    if (!descentChoice.finalize || !W || !W.playChampionDescent) return;
+    var kind = descentChoice.kind;
+    descentChoice.active = true;
+    $('descentVehicleBtns').hidden = true;
+    $('descentGoBtn').hidden = true;
+    $('descentControls').hidden = false;
+    syncDescentControls();
+    W.playChampionDescent(kind, {
+      driveMode: descentChoice.driveMode,
+      cameraMode: descentChoice.cameraMode,
+      onTick: updateDescentTick,
+      done: function (st) {
+        updateDescentTick(st);
+        var fin = descentChoice.finalize;
+        hideDescentOverlay();
+        R.toast(kind === 'plane' ? '✈ 冠军专机已抵达山脚，准备结算…' : '🚙 冠军越野车已开抵山脚，准备结算…');
+        if (fin) fin();
+      }
+    });
+    if (A && A.play) A.play('step');
+  }
+  function updateSportEntries() {
+    var total = S.loadTotalSummits ? S.loadTotalSummits() : 0;
+    var unlocked = S.raceUnlocked ? S.raceUnlocked(total) : false;
+    var btn = $('raceEntryBtn'), hint = $('raceEntryHint');
+    if (btn) btn.disabled = !unlocked;
+    if (hint) hint.textContent = unlocked ? '已解锁 · 31 省著名赛道' : ('还需登顶 ' + Math.max(0, 2 - total) + ' 座山');
+    var boxBtn = $('boxingEntryBtn'), boxHint = $('boxingEntryHint');
+    var boxOpen = S.isBoxingUnlocked ? S.isBoxingUnlocked() : false;
+    if (boxBtn) boxBtn.hidden = !boxOpen;
+    if (boxHint) boxHint.textContent = boxOpen ? '已解锁 · 擂台 1V1' : '赛车第一名解锁';
+  }
+  function renderRaceTrack() {
+    if (!TR || !$('raceProvinceSelect')) return;
+    var tr = TR.byProvince(raceProvince);
+    var sel = $('raceProvinceSelect');
+    if (sel.value !== tr.province) sel.value = tr.province;
+    var mp = TR.svgPath(tr, 300, 210);
+    var start = mp.start || [20, 20];
+    var map = $('raceMap');
+    if (map) {
+      map.innerHTML = '<svg viewBox="0 0 ' + mp.width + ' ' + mp.height + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + tr.name + ' 赛道示意图">' +
+        '<defs><linearGradient id="raceTrackGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#3a8dff"/></linearGradient></defs>' +
+        '<path d="' + mp.d + '" fill="none" stroke="#0a2038" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<path d="' + mp.d + '" fill="none" stroke="url(#raceTrackGrad)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<circle cx="' + start[0].toFixed(1) + '" cy="' + start[1].toFixed(1) + '" r="7" fill="#e94b3c" stroke="#fff" stroke-width="2"/>' +
+        '<text x="12" y="20" fill="#9fdcff" font-size="11" font-weight="bold">' + tr.province + ' · ' + tr.lengthKm + ' km</text></svg>';
+    }
+    if ($('raceTrackName')) $('raceTrackName').textContent = tr.name;
+    if ($('raceTrackMeta')) $('raceTrackMeta').textContent = tr.city + ' · 全长 ' + tr.lengthKm + ' km · ' + tr.turns + ' 个弯道 · 建成 ' + tr.built +
+      (tr.isGoldenport ? ' · 按实际地图轮廓制作' : '');
+    if ($('raceTrackDesc')) $('raceTrackDesc').textContent = tr.desc;
+  }
+  function openRaceScreen() {
+    if (!S.raceUnlocked || !S.raceUnlocked()) { R.toast('🔒 山脚赛车场需先登顶 2 座山才能进入'); return; }
+    if (SP && SP.cancelRace) SP.cancelRace();
+    var sel = $('raceProvinceSelect');
+    if (sel && !sel.options.length) {
+      (S.PROVINCE_ORDER || []).forEach(function (p) {
+        var op = document.createElement('option'); op.value = p; op.textContent = p + ' · ' + (TR ? TR.byProvince(p).name : '');
+        sel.appendChild(op);
+      });
+    }
+    R.setScreen('race');
+    if ($('raceSetup')) $('raceSetup').hidden = false;
+    if ($('raceLive')) $('raceLive').hidden = true;
+    if ($('raceResult')) $('raceResult').hidden = true;
+    if ($('raceFeeNote')) $('raceFeeNote').textContent = (state && state.gm)
+      ? 'GM / 徒步大佬免金币；体验赛与正式赛使用完全相同的赛道'
+      : '体验赛花 2 金币与 23 生肖同场，赛道与正式赛完全一样；GM / 徒步大佬免金币';
+    renderRaceTrack();
+  }
+  function updateRaceHud(st) {
+    if (!st) return;
+    if ($('raceRankPill')) $('raceRankPill').textContent = (st.rank === 1 ? '🥇 ' : '') + '第 ' + st.rank + ' / ' + st.total + ' 名';
+    if ($('raceSpeedPill')) $('raceSpeedPill').textContent = st.speedKmh + ' km/h';
+    if ($('raceLapPill')) $('raceLapPill').textContent = '第 ' + st.lap + ' / ' + st.lap + ' 圈';
+    if ($('raceCollPill')) $('raceCollPill').textContent = '碰撞 ' + st.collisions + ' 次';
+    if ($('raceTrackPill')) $('raceTrackPill').textContent = st.province + ' · ' + st.track;
+    if ($('raceProgressFill')) $('raceProgressFill').style.width = st.progress + '%';
+    if ($('raceCockpit')) $('raceCockpit').hidden = st.cameraMode !== 'fpv';
+    if ($('racePedals')) $('racePedals').hidden = st.driveMode !== 'manual';
+    document.querySelectorAll('#raceCamBtns button').forEach(function (b) { b.classList.toggle('selected', b.dataset.cam === st.cameraMode); });
+    document.querySelectorAll('#raceDriveBtns button').forEach(function (b) { b.classList.toggle('selected', b.dataset.drive === st.driveMode); });
+  }
+  function startRaceNow() {
+    if (!SP || !TR) return;
+    var tr = TR.byProvince(raceProvince);
+    var isGm = !!(state && state.gm);
+    if (!isGm && (!S.spendCoins || !S.spendCoins(S.RACE_COST || 2))) {
+      R.toast('🪙 金币不足：与 23 生肖体验一圈需 2 枚金币（完成登顶可获金币）');
+      return;
+    }
+    updateCoinUI();
+    if ($('raceSetup')) $('raceSetup').hidden = true;
+    if ($('raceResult')) $('raceResult').hidden = true;
+    if ($('raceLive')) $('raceLive').hidden = false;
+    if ($('raceProgressFill')) $('raceProgressFill').style.width = '0%';
+    var ok = SP.startRace(tr, {
+      zodiac: selectedZodiac, cameraMode: 'chase', driveMode: 'cruise',
+      onTick: updateRaceHud,
+      done: function (res) { onRaceDone(res); }
+    });
+    if (!ok) { if ($('raceSetup')) $('raceSetup').hidden = false; if ($('raceLive')) $('raceLive').hidden = true; return; }
+    R.toast('🏁 ' + tr.name + ' 开赛！与 23 位生肖同场跑 1 圈，可碰撞，拿第一解锁拳击馆');
+  }
+  function onRaceDone(res) {
+    if (!res) return;
+    if ($('raceLive')) $('raceLive').hidden = true;
+    if ($('raceResult')) $('raceResult').hidden = false;
+    if (res.first) {
+      S.unlockBoxing();
+      S.addRaceWin();
+      if ($('raceResultBadge')) $('raceResultBadge').textContent = '🥇 赛车第一名';
+      if ($('raceResultTitle')) $('raceResultTitle').textContent = '冠军！第 1 名';
+      if ($('raceResultDesc')) $('raceResultDesc').textContent = res.track + ' 一圈赛夺冠（碰撞 ' + res.collisions + ' 次 · 用时 ' + res.seconds + ' 秒）。已解锁 🥊 拳击馆 1V1 擂台赛！';
+      R.toast('🥇 赛车第一名！已解锁 🥊 拳击馆 1V1 擂台赛');
+      if ($('raceToBoxingBtn')) $('raceToBoxingBtn').hidden = false;
+    } else {
+      if ($('raceResultBadge')) $('raceResultBadge').textContent = '🏁 一圈完赛';
+      if ($('raceResultTitle')) $('raceResultTitle').textContent = '第 ' + res.rank + ' 名 / 共 ' + res.total + ' 人';
+      if ($('raceResultDesc')) $('raceResultDesc').textContent = res.track + ' 一圈赛结束（碰撞 ' + res.collisions + ' 次 · 用时 ' + res.seconds + ' 秒）。拿到第 1 名才能解锁拳击模式，再来一局吧！';
+      if ($('raceToBoxingBtn')) $('raceToBoxingBtn').hidden = !S.isBoxingUnlocked();
+    }
+    updateSportEntries();
+    updateCoinUI();
+  }
+  function closeRaceScreen() {
+    if (SP && SP.cancelRace) SP.cancelRace();
+    showHome();
+  }
+  function updateBoxHud(st) {
+    if (!st) return;
+    if ($('boxTimer')) $('boxTimer').textContent = st.remaining + ' 秒';
+    if ($('boxPlayerHpBar')) $('boxPlayerHpBar').style.width = st.playerHp + '%';
+    if ($('boxOppHpBar')) $('boxOppHpBar').style.width = st.opponentHp + '%';
+    if ($('boxPlayerHpText')) $('boxPlayerHpText').textContent = '血量 ' + st.playerHp;
+    if ($('boxOppHpText')) $('boxOppHpText').textContent = '血量 ' + st.opponentHp;
+    if ($('boxTip')) $('boxTip').textContent = st.dodging ? '💨 闪躲中：本轮免疫伤害，下一拳触发反击 ×1.35'
+      : (st.counterReady ? '⚡ 反击就绪：下一拳伤害 ×1.35' : '20 秒内谁掉血多谁失败 · 重拳 / 组合拳 / 闪躲');
+    document.querySelectorAll('#boxActions button').forEach(function (b) { b.disabled = st.locked; });
+  }
+  function openBoxingScreen() {
+    if (!S.isBoxingUnlocked || !S.isBoxingUnlocked()) { R.toast('🔒 拳击馆需先拿到赛车比赛第 1 名才能解锁'); return; }
+    if (SP && SP.cancelBoxing) SP.cancelBoxing();
+    R.setScreen('boxing');
+    if ($('boxResult')) $('boxResult').hidden = true;
+    if ($('boxActions')) $('boxActions').hidden = false;
+    var ok = SP.startBoxing(selectedZodiac, null, { onTick: updateBoxHud, done: onBoxDone });
+    if (!ok) { R.toast('拳击馆场景启动失败'); showHome(); return; }
+    var st = SP.getBoxingStatus();
+    if (st) {
+      if ($('boxPlayerAvatar')) $('boxPlayerAvatar').innerHTML = Z.avatarSVG(st.playerZodiac, 56);
+      if ($('boxOppAvatar')) $('boxOppAvatar').innerHTML = Z.avatarSVG(st.opponentZodiac, 56);
+      if ($('boxPlayerName')) $('boxPlayerName').textContent = st.playerName;
+      if ($('boxOppName')) $('boxOppName').textContent = st.opponentName;
+      updateBoxHud(st);
+    }
+    R.toast('🥊 擂台赛开始！20 秒内谁掉血多谁失败，重拳 / 组合拳 / 闪躲随机对打');
+  }
+  function onBoxDone(res) {
+    if (!res) return;
+    if ($('boxActions')) $('boxActions').hidden = true;
+    if ($('boxResult')) $('boxResult').hidden = false;
+    if (res.win) {
+      S.addBoxingWin();
+      S.addCoins && S.addCoins(1);
+      updateCoinUI();
+      if ($('boxResultBadge')) $('boxResultBadge').textContent = '🏆 擂台获胜';
+      if ($('boxResultTitle')) $('boxResultTitle').textContent = '你赢了！对手 ' + res.opponentName;
+      if ($('boxResultDesc')) $('boxResultDesc').textContent = '血量 ' + res.playerHp + ' : ' + res.opponentHp + ' · 命中 ' + res.hits + ' 拳 · 奖励 🪙1 金币';
+      R.toast('🏆 拳击擂台获胜！奖励 1 枚金币');
+    } else {
+      if ($('boxResultBadge')) $('boxResultBadge').textContent = '⛔ 擂台落败';
+      if ($('boxResultTitle')) $('boxResultTitle').textContent = '惜败于 ' + res.opponentName;
+      if ($('boxResultDesc')) $('boxResultDesc').textContent = '血量 ' + res.playerHp + ' : ' + res.opponentHp + '（掉血更多者失败）· 命中 ' + res.hits + ' 拳，再来一局吧';
+    }
+    updateSportEntries();
+  }
+  function closeBoxingScreen() {
+    if (SP && SP.cancelBoxing) SP.cancelBoxing();
+    showHome();
   }
 
   // 13 首配乐随机：每次开始新的一局随机播放其中一首
@@ -724,6 +964,7 @@
     if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
     if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
     hideStretcher();
+    hideDescentOverlay();
     cancelPendingPrompt();
     cancelGmTravel();
     cancelRescue();
@@ -734,6 +975,7 @@
     R.closeModal();
     R.closeSpotManual();
     setScenic(null);
+    if (SP) { SP.cancelRace(); SP.cancelBoxing(); }
     if (A) { A.stop(); A.hideSubtitle(); }
     syncMusic();
     modalMode = null;
@@ -752,6 +994,7 @@
     refreshTeam();
     updateResumeUI();
     updateCoinUI();
+    updateSportEntries();
     syncNightUI();
     paintZodiacs();
     R.buildMountains(selectedMountain, selectMountain, mountainsNav());
@@ -786,6 +1029,7 @@
     if (pendingDifficultyTimer) { clearTimeout(pendingDifficultyTimer); pendingDifficultyTimer = null; }
     if (finishTimer) { clearTimeout(finishTimer); finishTimer = null; }
     hideStretcher();
+    hideDescentOverlay();
     cancelPendingPrompt();
     cancelGmTravel();
     cancelRescue();
@@ -1117,7 +1361,12 @@
     };
     if (summit && orbitMs > 0) {
       R.toast('🏔 登顶成功！先环绕山顶 360° 欣赏风光，再进入结算…');
-      finishTimer = setTimeout(finalize, orbitMs + 200);
+      finishTimer = setTimeout(function () {
+        finishTimer = null;
+        // 登顶第一名奖励：坐飞机下山或开越野车下山，抵达山脚后再进入结算画面
+        if (result.rank === 1) openChampionDescent(finalize);
+        else finalize();
+      }, orbitMs + 200);
     } else if (!summit) {
       // 下山动画：两位救援队员用担架把你抬下山，动画结束后再进入结算画面
       var stText = result.outcome === 'tiger'
@@ -1861,6 +2110,7 @@
         '<li><b>生肖解锁与 31 省雪山解锁</b>：上来只有 <b>1 只生肖——机灵鼠</b>，<b>每成功登顶一座山解锁一只新生肖</b>并弹出提示；全国 31 省名山初始<b>全部上锁</b>，按<b>由北向南、由东向西</b>的顺序依次解锁——登顶 1 座解锁 10 个省份、2 座解锁 20 个、3 座解锁 30 个、<b>5 座解锁最后的西藏</b>（共 31 省）。另有 <b>🗝 隐藏山（写着「待定」）</b>，每座花 <b>20 枚金币</b>开启。登顶成功会记录<b>完成时间、登山者名字与金币积分</b>到本机最佳成绩、金币积分排行榜与历史记录。</li>' +
         '<li><b>GM 账号与徒步大佬</b>：生肖选择区末尾有「👑 GM 账号」卡片（<b>单独输入密码 888</b> 登录）与「🥾 徒步大佬」卡片（花 <b>5 枚金币</b>更换一次，权利等同 GM）。GM 账号所有参数全满（体力 / 水分 / 兴致 100、补给 99）、无视所有灾害、体力 / 水分 / 时间全部锁定，可以一直前进与加快脚步且<b>前进无提示</b>，可按 <b>←</b> 或点「⬅ 往后倒退」自由后退（无提示），旁边还有独立的「<b>⛰ 离开 · 下山</b>」按钮；免费直接上缆车。<b>GM 专属交通工具</b>：操作区「👑 GM 直达山顶」里的 🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 会带着专属特效（车体颠簸、螺旋桨旋转、火箭喷焰、镜头震动）像走步一样<b>一步一步沿山道冲向山顶</b>，抵达后同样有登顶 360° 环绕（离线体验，不参与联机房间）。</li>' +
         '<li><b>缆车特效与登顶环绕</b>：乘坐缆车时吊箱沿钢索加速滑向上站并带速度抖动特效；成功登顶后镜头会绕山顶与角色 <b>360° 旋转一周</b>，再进入结算界面并站上领奖台。</li>' +
+        '<li><b>✨ 第 25 轮新玩法</b>：① <b>白天模式</b>明亮通透，天空有太阳、云朵与七色彩虹，仅每天 <b>16:00 以后</b>开启夜间模式；暴雨依然打雷闪电；② <b>登顶第一名奖励</b>：可<b>坐飞机下山</b>或<b>开越野车下山</b>，越野车支持<b>定速巡航 / 手动开下去</b>，并可选<b>普通视角、第一人称车内视角、远处视角</b>；③ <b>山脚赛车场</b>：<b>登顶 2 座山</b>后进入，31 省各有一条著名赛道（<b>北京按金港汽车公园实际地图轮廓制作</b>），花 <b>2 金币</b>与 <b>23 位生肖</b>同场跑一圈（<b>体验赛与正式赛道完全一样</b>、可碰撞其他车辆）；④ 拿到<b>赛车比赛第一</b>解锁 <b>🥊 拳击馆</b>：擂台 <b>1V1 随机对打</b>，<b>重拳 / 组合拳 / 闪躲</b>，<b>20 秒</b>内谁掉血多谁失败。</li>' +
         '<li><b>✨ 第 24 轮新玩法</b>：① <b>登顶结算</b>与<b>下山失败结算</b>整体再缩小 <b>50%</b>（小窗、标题、按钮、领奖台区域同比例紧凑化）；② 右上角界面切换扩为 <b>「原版 / 仿苹果 / 科技大数据」三套</b>，新增深蓝青色发光、数据栅格与等宽数字的<b>科技大数据风格</b>，选择自动保存到本机。</li>' +
         '<li><b>✨ 第 23 轮新玩法</b>：① 结算页的<b>名次</b>与<b>登山失败</b>都改成小窗口，详细成绩 / 排行榜 / 历史 / 结语默认折叠（点击展开）；② 登山提示弹窗删除「知道了」，带选项直接选择即可；「🔊 朗读这段」移到弹窗右上角；③ 账号统一改名为「<b>徒步大佬</b>」（🥾 图标 · 5 金币更换 · 权利等同 GM 不变）；④ 海拔 <b>5000 / 6000 / 7000 / 8000 m 以上</b>高峰，普通玩家每一档各有 <b>1 次免金币尝试登山</b>（免收该档进山费）；⑤ 所有爬山距离缩短为原来的 <b>50%</b>（时限同步缩短，08:00 出发、15:30 清场）。</li>' +
         '<li><b>✨ 第 22 轮新玩法</b>：① 31 省名山初始全部上锁，按<b>由北向南、由东向西</b>解锁（1 座 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏）；② 上来只有 <b>机灵鼠</b> 1 只生肖，每登顶一座山解锁 1 只；③ 离线 <b>23 位随机昵称与随机生肖的队友</b>（共 24 人）组队；④ <b>简单难度通关率约 80%，跨局最多可选 3 次</b>，新手首局超简单（无灾害 / 不遇老虎 / 补给与休整更多）；⑤ 金币即<b>排行榜积分</b>，结算页展示金币积分排行榜；⑥ <b>隐藏山</b>（写着「待定」）每座花 <b>20 金币</b>开启；⑦ 每天 <b>16:00 以后自动夜间模式</b>（环境变黑变暗）；暴雨伴随<b>打雷闪电</b>、暴雪会下雪；⑧ <b>下山担架动画</b>：主动下山 / 遇虎 / 失败时，两位救援队员用担架把你抬下山后再进入结算；⑨ 山上有可爱的<b>野猪、兔子、羚羊、鹿、老虎、熊猫、猴子</b>与天空飞鸟，有的山有<b>瀑布、吊桥、山洞</b>；每步 <b>5% 概率遇见老虎</b>，遇见即无条件下山；⑩ 右上角可切换<b>原版 / 仿苹果</b>两套界面；⑪ 配乐新增钢琴曲：卡农、菊次郎的夏天、月光奏鸣曲、夜曲、搁浅、蒲公英的约定、晴天、七里香、爱在西元前 与 夜间巡航（共 13 首）。</li>' +
@@ -2220,6 +2470,81 @@
       R.toast(mode === 'fpv' ? '已切换：第一人称视角' : '已切换：跟随视角');
     });
 
+    // ===== 第二十五轮交互：三套界面下的冠军下山 / 赛车场 / 拳击馆 =====
+    function bindHoldButtons(containerId, attr, apply) {
+      var box = $(containerId);
+      if (!box) return;
+      box.querySelectorAll('button[' + attr + ']').forEach(function (btn) {
+        var key = btn.getAttribute(attr);
+        var on = function (ev) { ev.preventDefault(); var p = {}; p[key] = true; apply(p); };
+        var off = function () { var p = {}; p[key] = false; apply(p); };
+        btn.addEventListener('pointerdown', on);
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (e) { btn.addEventListener(e, off); });
+      });
+    }
+    function bindSegmented(containerId, attr, apply) {
+      var box = $(containerId);
+      if (!box) return;
+      box.querySelectorAll('button[' + attr + ']').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          box.querySelectorAll('button[' + attr + ']').forEach(function (x) { x.classList.toggle('selected', x === btn); });
+          apply(btn.getAttribute(attr));
+        });
+      });
+    }
+    bindSegmented('descentVehicleBtns', 'data-kind', function (v) { descentChoice.kind = v; syncDescentControls(); });
+    bindSegmented('descentCamBtns', 'data-cam', function (v) {
+      descentChoice.cameraMode = v;
+      if (W && W.setChampionCamera) W.setChampionCamera(v);
+      syncDescentControls();
+    });
+    bindSegmented('descentDriveBtns', 'data-drive', function (v) {
+      descentChoice.driveMode = v;
+      if (W && W.setChampionDriveMode) W.setChampionDriveMode(v);
+      syncDescentControls();
+    });
+    bindHoldButtons('descentPedals', 'data-input', function (p) { if (W && W.setChampionInput) W.setChampionInput(p); });
+    if ($('descentGoBtn')) $('descentGoBtn').addEventListener('click', startChampionDescent);
+    if ($('descentSkipBtn')) $('descentSkipBtn').addEventListener('click', function () {
+      var fin = descentChoice.finalize;
+      hideDescentOverlay();
+      if (fin) fin();
+    });
+    if ($('raceEntryBtn')) $('raceEntryBtn').addEventListener('click', openRaceScreen);
+    if ($('boxingEntryBtn')) $('boxingEntryBtn').addEventListener('click', openBoxingScreen);
+    if ($('raceProvinceSelect')) $('raceProvinceSelect').addEventListener('change', function () {
+      raceProvince = this.value || '北京';
+      renderRaceTrack();
+    });
+    if ($('raceStartBtn')) $('raceStartBtn').addEventListener('click', startRaceNow);
+    if ($('raceBackBtn')) $('raceBackBtn').addEventListener('click', closeRaceScreen);
+    if ($('raceResultBackBtn')) $('raceResultBackBtn').addEventListener('click', closeRaceScreen);
+    if ($('raceQuitBtn')) $('raceQuitBtn').addEventListener('click', closeRaceScreen);
+    if ($('raceAgainBtn')) $('raceAgainBtn').addEventListener('click', openRaceScreen);
+    if ($('raceToBoxingBtn')) $('raceToBoxingBtn').addEventListener('click', openBoxingScreen);
+    bindSegmented('raceCamBtns', 'data-cam', function (v) {
+      if (SP) { SP.setRaceCamera(v); updateRaceHud(SP.getRaceStatus()); }
+    });
+    bindSegmented('raceDriveBtns', 'data-drive', function (v) {
+      if (SP) { SP.setRaceDriveMode(v); updateRaceHud(SP.getRaceStatus()); }
+    });
+    bindHoldButtons('racePedals', 'data-input', function (p) { if (SP) SP.setRaceInput(p); });
+    if ($('boxActions')) $('boxActions').querySelectorAll('button[data-act]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!SP) return;
+        var r = SP.boxingAction(btn.dataset.act);
+        updateBoxHud(SP.getBoxingStatus());
+        if (r && r.ok && r.action !== 'dodge') {
+          R.toast((r.action === 'heavy' ? '👊 重拳' : '🥊 组合拳') + '命中！造成 ' + r.damage + ' 点伤害' + (r.counter ? '（反击加成）' : ''));
+        } else if (r && r.ok) {
+          R.toast('💨 闪躲成功！下一拳触发反击 ×1.35');
+        }
+      });
+    });
+    if ($('boxAgainBtn')) $('boxAgainBtn').addEventListener('click', openBoxingScreen);
+    if ($('boxBackBtn')) $('boxBackBtn').addEventListener('click', closeBoxingScreen);
+    if ($('boxQuitBtn')) $('boxQuitBtn').addEventListener('click', closeBoxingScreen);
+
     $('startBtn').addEventListener('click', startGame);
     $('restartBtn').addEventListener('click', startGame);
     if ($('resumeBtn')) $('resumeBtn').addEventListener('click', resumeGame);
@@ -2300,6 +2625,47 @@
         else if (key === 'ArrowLeft') tutorialGo(-1);
         return;
       }
+      // 赛车场 / 拳击馆 / 冠军下山期间的键盘驾驶与出招
+      if (SP && SP.isRacing()) {
+        var rInp = {};
+        if (key === 'w' || key === 'W' || key === 'ArrowUp') rInp.throttle = true;
+        else if (key === 's' || key === 'S' || key === 'ArrowDown') rInp.brake = true;
+        else if (key === 'a' || key === 'A' || key === 'ArrowLeft') rInp.left = true;
+        else if (key === 'd' || key === 'D' || key === 'ArrowRight') rInp.right = true;
+        else if (key === 'c' || key === 'C') {
+          var rs = SP.getRaceStatus(), ri = SP.CAMERA_MODES.indexOf(rs.cameraMode);
+          SP.setRaceCamera(SP.CAMERA_MODES[(ri + 1) % SP.CAMERA_MODES.length]);
+          updateRaceHud(SP.getRaceStatus());
+        } else if (key === 'm' || key === 'M') {
+          var rs2 = SP.getRaceStatus();
+          SP.setRaceDriveMode(rs2.driveMode === 'manual' ? 'cruise' : 'manual');
+          updateRaceHud(SP.getRaceStatus());
+        }
+        if (Object.keys(rInp).length) { ev.preventDefault(); SP.setRaceInput(rInp); }
+        return;
+      }
+      if (SP && SP.isBoxing()) {
+        if (key === 'j' || key === 'J') SP.boxingAction('heavy');
+        else if (key === 'k' || key === 'K') SP.boxingAction('combo');
+        else if (key === 'l' || key === 'L') SP.boxingAction('dodge');
+        updateBoxHud(SP.getBoxingStatus());
+        return;
+      }
+      if (descentChoice.active) {
+        var dInp = {};
+        if (key === 'w' || key === 'W' || key === 'ArrowUp') dInp.throttle = true;
+        else if (key === 's' || key === 'S' || key === 'ArrowDown') dInp.brake = true;
+        else if (key === 'a' || key === 'A' || key === 'ArrowLeft') dInp.left = true;
+        else if (key === 'd' || key === 'D' || key === 'ArrowRight') dInp.right = true;
+        else if (key === 'c' || key === 'C') {
+          var modes = ['chase', 'fpv', 'far'];
+          descentChoice.cameraMode = modes[(modes.indexOf(descentChoice.cameraMode) + 1) % modes.length];
+          if (W && W.setChampionCamera) W.setChampionCamera(descentChoice.cameraMode);
+          syncDescentControls();
+        }
+        if (Object.keys(dInp).length) { ev.preventDefault(); if (W && W.setChampionInput) W.setChampionInput(dInp); }
+        return;
+      }
       if (key === 'h' || key === 'H' || key === '?') {
         ev.preventDefault();
         if (R.isModalOpen() && $('lobbyOverlay').hidden) dismissModal();
@@ -2361,6 +2727,17 @@
       else if (key === '2') useSupply('snack');
       else if (key === '3') useSupply('tea');
       else if (key === '4') useSupply('bandage');
+    });
+    document.addEventListener('keyup', function (ev) {
+      var key = ev.key;
+      var inp = {};
+      if (key === 'w' || key === 'W' || key === 'ArrowUp') inp.throttle = false;
+      else if (key === 's' || key === 'S' || key === 'ArrowDown') inp.brake = false;
+      else if (key === 'a' || key === 'A' || key === 'ArrowLeft') inp.left = false;
+      else if (key === 'd' || key === 'D' || key === 'ArrowRight') inp.right = false;
+      else return;
+      if (SP && SP.isRacing()) SP.setRaceInput(inp);
+      if (W && W.setChampionInput) W.setChampionInput(inp);
     });
 
     bindNetEvents();
@@ -2424,7 +2801,20 @@
     getStretcherMs: function () { return STRETCHER_MS; },
     getState: function () { return state; },
     getSelectedZodiac: function () { return selectedZodiac; },
-    getMusicTracks: function () { return MUSIC_TRACKS.slice(); }
+    getMusicTracks: function () { return MUSIC_TRACKS.slice(); },
+    updateSportEntries: updateSportEntries,
+    openRaceScreen: openRaceScreen,
+    startRaceNow: startRaceNow,
+    renderRaceTrack: renderRaceTrack,
+    closeRaceScreen: closeRaceScreen,
+    openBoxingScreen: openBoxingScreen,
+    closeBoxingScreen: closeBoxingScreen,
+    openChampionDescent: openChampionDescent,
+    startChampionDescent: startChampionDescent,
+    hideDescentOverlay: hideDescentOverlay,
+    syncDescentControls: syncDescentControls,
+    getRaceProvince: function () { return raceProvince; },
+    setRaceProvince: function (p) { raceProvince = p || '北京'; renderRaceTrack(); }
   };
 
   bind();

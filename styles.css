@@ -93,7 +93,7 @@ kbd {
 .btn-ghost:hover { background: #fff; }
 
 /* ---------- 开始 / 结算界面 ---------- */
-.screen-home, .screen-result {
+.screen-home, .screen-result, .screen-race, .screen-boxing {
   position: fixed; inset: 60px 0 0; overflow: auto;
   display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px 40px;
 }
@@ -1642,6 +1642,134 @@ body[data-ui="tech"] kbd {
   .ui-switch-btn { font-size: 9px; padding: 3px 4px; }
   .night-pill { font-size: 9px; padding: 3px 5px; }
   .icon-btn { width: 25px; height: 25px; font-size: 12px; }
-  #app > .screen-play, #app > .screen-home, #app > .screen-result { inset: 70px 0 0; }
+  #app > .screen-play, #app > .screen-home, #app > .screen-result, #app > .screen-race, #app > .screen-boxing { inset: 70px 0 0; }
   body[data-ui="tech"] .ui-switch-btn { font-size: 9px; padding: 3px 4px; }
+}
+
+/* ===== 第 25 轮：白天太阳云朵彩虹 / 冠军下山奖励 / 省级赛车场 / 拳击馆 ===== */
+.sport-entries {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 6px 0 4px;
+}
+.sport-entries .btn { padding: 8px 14px; font-size: 13px; font-weight: 800; }
+.sport-entries .btn small { margin-left: 6px; font-size: 11px; opacity: .72; font-weight: 600; }
+.sport-entries .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* 冠军下山奖励浮层 */
+.descent-overlay {
+  position: fixed; inset: 0; z-index: 52; display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 18, 30, .48); backdrop-filter: blur(4px); padding: 16px;
+}
+.descent-overlay[hidden] { display: none; }
+.descent-card {
+  width: min(460px, 100%); max-height: 92vh; overflow: auto;
+  background: var(--paper, #fffdf7); color: var(--ink, #26352b);
+  border: 1px solid var(--line, #d7cbb5); border-radius: var(--radius, 16px);
+  box-shadow: 0 20px 60px rgba(10, 20, 34, .35); padding: 18px 20px;
+}
+.descent-head { font-size: 17px; font-weight: 900; margin-bottom: 12px; text-align: center; }
+.descent-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.descent-vehicle {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left;
+  padding: 10px 12px; border: 1.5px solid var(--line, #d7cbb5); border-radius: 12px;
+  background: transparent; color: inherit; cursor: pointer; transition: .18s;
+}
+.descent-vehicle b { font-size: 14px; }
+.descent-vehicle small { font-size: 10.5px; opacity: .72; }
+.descent-vehicle.selected { border-color: var(--maple, #c94d30); background: rgba(201, 77, 48, .1); box-shadow: 0 0 0 2px rgba(201, 77, 48, .15); }
+.descent-controls { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.descent-btn-row, .race-btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.descent-btn-row button, .race-btn-row button {
+  flex: 1 1 auto; padding: 7px 8px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+  border: 1px solid var(--line, #d7cbb5); border-radius: 8px; background: transparent; color: inherit;
+}
+.descent-btn-row button.selected, .race-btn-row button.selected {
+  background: var(--maple, #c94d30); border-color: var(--maple, #c94d30); color: #fff;
+}
+.descent-pedals button:active, .race-pedals button:active { transform: scale(.96); background: var(--pine, #2f6b47); color: #fff; }
+.descent-meter, .race-hud { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 12px; font-size: 12px; font-weight: 700; }
+.descent-progress, .race-progress { height: 8px; border-radius: 99px; background: rgba(80, 90, 100, .16); overflow: hidden; margin: 8px 0 12px; }
+.descent-progress > div, .race-progress > div { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--pine, #2f6b47), var(--gold, #e6a742)); transition: width .12s linear; }
+.descent-actions { display: flex; gap: 8px; }
+.descent-actions .btn-primary { flex: 1; }
+.descent-cockpit, .race-cockpit { position: relative; height: 118px; margin-top: 10px; overflow: hidden; border-radius: 12px; background: linear-gradient(180deg, rgba(90, 150, 200, .25), rgba(20, 30, 42, .9)); color: #d8e6f2; }
+.cockpit-frame { position: absolute; inset: 0; border: 12px solid #1b232e; border-bottom-width: 26px; border-radius: 14px; box-shadow: inset 0 0 24px rgba(0, 0, 0, .55); }
+.cockpit-wheel { position: absolute; width: 88px; height: 88px; left: 50%; bottom: -46px; transform: translateX(-50%); color: #26303c; }
+.cockpit-dash { position: absolute; right: 14px; bottom: 10px; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: #9fdcff; }
+
+/* 山脚赛车场 */
+.race-card, .boxing-card {
+  width: min(960px, 100%); margin: auto 0; padding: 20px 22px;
+  background: var(--paper, #fffdf7); color: var(--ink, #26352b);
+  border: 1px solid var(--line, #d7cbb5); border-radius: var(--radius, 16px);
+  box-shadow: var(--shadow, 0 12px 36px rgba(30, 40, 30, .14));
+}
+.race-head, .boxing-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.race-head b, .boxing-head b { font-size: 18px; font-weight: 900; }
+.race-head-sub { font-size: 11.5px; opacity: .7; margin-right: auto; }
+.race-setup { display: grid; grid-template-columns: minmax(260px, 1.05fr) minmax(260px, 1fr); gap: 18px; }
+.race-select { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; margin-bottom: 10px; }
+.race-select select { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: inherit; font-weight: 700; }
+.race-map { border: 1px solid var(--line); border-radius: 14px; background: #142238; padding: 8px; box-shadow: inset 0 0 24px rgba(0, 229, 255, .08); }
+.race-map svg { display: block; width: 100%; height: auto; }
+.race-setup-right h2 { margin: 0 0 6px; font-size: 22px; }
+.race-meta { font-size: 12px; font-weight: 800; color: var(--maple); margin: 0 0 8px; }
+.race-desc { font-size: 13px; line-height: 1.65; opacity: .88; margin: 0 0 12px; }
+.race-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11.5px; font-weight: 700; margin-bottom: 14px; }
+.race-rules span { padding: 6px 8px; border-radius: 8px; background: rgba(110, 130, 150, .1); }
+.race-fee-note { font-size: 11px; opacity: .68; margin-top: 8px; }
+.race-live { position: relative; }
+.race-pill { padding: 5px 9px; border-radius: 8px; background: rgba(110, 130, 150, .14); font-size: 11.5px; }
+.race-controls { display: flex; flex-direction: column; gap: 8px; }
+.race-quit { margin-top: 10px; }
+.race-result, .boxing-result { text-align: center; padding: 20px 8px; }
+.race-result-badge, .boxing-result-badge { display: inline-block; padding: 4px 12px; border-radius: 99px; background: var(--maple); color: #fff; font-size: 12px; font-weight: 900; margin-bottom: 8px; }
+.race-result h2, .boxing-result h2 { margin: 4px 0 8px; font-size: 26px; }
+.race-result p, .boxing-result p { font-size: 13px; opacity: .85; line-height: 1.6; }
+.race-result-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+
+/* 拳击馆 */
+.boxing-timer { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 22px; font-weight: 900; color: #d9382e; }
+.boxing-fighters { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; margin: 12px 0 18px; }
+.boxing-fighter { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.box-avatar { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(120, 140, 160, .12); border: 2px solid var(--line); }
+.box-avatar svg { width: 60px; height: 60px; }
+.boxing-vs { font-size: 24px; font-weight: 900; color: var(--maple); }
+.boxing-fighter b { font-size: 14px; }
+.hp-bar { width: min(240px, 100%); height: 12px; border-radius: 99px; background: rgba(30, 40, 50, .16); overflow: hidden; }
+.hp-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #e94b3c, #f4a23a); transition: width .16s; }
+.hp-bar.opp i { background: linear-gradient(90deg, #2f8fe0, #4cc9f0); }
+.boxing-fighter small { font-size: 11px; font-weight: 800; opacity: .75; }
+.boxing-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.boxing-actions .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; font-size: 15px; }
+.boxing-actions .btn small { font-size: 10px; opacity: .78; font-weight: 600; }
+.boxing-actions .btn:disabled { opacity: .72; cursor: not-allowed; }
+.boxing-tip { text-align: center; font-size: 11.5px; opacity: .72; margin-top: 12px; }
+
+/* 三套皮肤适配 */
+body[data-ui="apple"] .descent-card, body[data-ui="apple"] .race-card, body[data-ui="apple"] .boxing-card {
+  background: rgba(250, 250, 252, .82); backdrop-filter: saturate(180%) blur(30px); border: 1px solid rgba(0, 0, 0, .08);
+}
+body[data-ui="tech"] .descent-card, body[data-ui="tech"] .race-card, body[data-ui="tech"] .boxing-card {
+  background: rgba(5, 18, 36, .92); border: 1px solid rgba(0, 229, 255, .42); color: #e6f8ff;
+  box-shadow: 0 0 28px rgba(0, 229, 255, .18);
+}
+body[data-ui="tech"] .descent-vehicle.selected, body[data-ui="tech"] .descent-btn-row button.selected, body[data-ui="tech"] .race-btn-row button.selected {
+  background: rgba(0, 229, 255, .22); border-color: #00e5ff; color: #e8fcff;
+}
+body[data-ui="tech"] .race-map { background: #041022; border-color: rgba(0, 229, 255, .35); }
+body[data-ui="tech"] .race-pill, body[data-ui="tech"] .race-rules span { background: rgba(0, 229, 255, .08); }
+body[data-ui="tech"] .boxing-timer { color: #00e5ff; }
+body.night-mode .descent-card, body.night-mode .race-card, body.night-mode .boxing-card {
+  background: rgba(18, 28, 44, .94); color: #e8f0f8; border-color: rgba(140, 170, 210, .28);
+}
+body.night-mode .btn-ghost, body[data-ui="tech"] .btn-ghost {
+  color: #e8f0f8; border-color: rgba(160, 190, 220, .42);
+}
+@media (max-width: 720px) {
+  .race-setup { grid-template-columns: 1fr; }
+  .descent-choices { grid-template-columns: 1fr; }
+  .boxing-actions { grid-template-columns: 1fr; }
+  .race-card, .boxing-card, .descent-card { padding: 14px; }
+  .sport-entries .btn { font-size: 11.5px; padding: 7px 10px; }
+  .descent-btn-row button, .race-btn-row button { font-size: 10.5px; padding: 6px 5px; }
 }

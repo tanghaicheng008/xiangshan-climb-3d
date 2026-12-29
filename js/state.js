@@ -447,6 +447,40 @@
     return tier;
   }
 
+  // ===== 山脚赛车场与拳击馆：登顶 2 座解锁赛车场，赛车第 1 名解锁拳击模式 =====
+  var RACE_COST = 2;                      // 与 23 生肖同场跑一圈的体验金币
+  var BOXING_KEY = 'xs_boxing_unlocked_v1'; // 赛车比赛第一名解锁拳击模式
+  var RACE_WIN_KEY = 'xs_race_wins_v1';     // 赛车第一名次数
+  var BOXING_WIN_KEY = 'xs_boxing_wins_v1'; // 拳击获胜次数
+  function raceUnlocked(total) {
+    var t = total === undefined ? loadTotalSummits() : (Number(total) || 0);
+    return t >= 2;
+  }
+  function isBoxingUnlocked() {
+    try { return global.localStorage.getItem(BOXING_KEY) === '1'; } catch (e) { return false; }
+  }
+  function unlockBoxing() {
+    var was = isBoxingUnlocked();
+    try { global.localStorage.setItem(BOXING_KEY, '1'); } catch (e) { /* 忽略 */ }
+    return !was;
+  }
+  function loadRaceWins() {
+    try { return Math.max(0, parseInt(global.localStorage.getItem(RACE_WIN_KEY), 10) || 0); } catch (e) { return 0; }
+  }
+  function addRaceWin() {
+    var n = loadRaceWins() + 1;
+    try { global.localStorage.setItem(RACE_WIN_KEY, String(n)); } catch (e) { /* 忽略 */ }
+    return n;
+  }
+  function loadBoxingWins() {
+    try { return Math.max(0, parseInt(global.localStorage.getItem(BOXING_WIN_KEY), 10) || 0); } catch (e) { return 0; }
+  }
+  function addBoxingWin() {
+    var n = loadBoxingWins() + 1;
+    try { global.localStorage.setItem(BOXING_WIN_KEY, String(n)); } catch (e) { /* 忽略 */ }
+    return n;
+  }
+
   function normalizeState(s) {
     if (!s) return s;
     if (!s.difficulty) s.difficulty = 'normal';
@@ -575,6 +609,17 @@
     peakTierOf: peakTierOf,
     loadFreePeakUsed: loadFreePeakUsed,
     freePeakLeft: freePeakLeft,
-    useFreePeak: useFreePeak
+    useFreePeak: useFreePeak,
+    RACE_COST: RACE_COST,
+    BOXING_KEY: BOXING_KEY,
+    RACE_WIN_KEY: RACE_WIN_KEY,
+    BOXING_WIN_KEY: BOXING_WIN_KEY,
+    raceUnlocked: raceUnlocked,
+    isBoxingUnlocked: isBoxingUnlocked,
+    unlockBoxing: unlockBoxing,
+    loadRaceWins: loadRaceWins,
+    addRaceWin: addRaceWin,
+    loadBoxingWins: loadBoxingWins,
+    addBoxingWin: addBoxingWin
   };
 })(window);

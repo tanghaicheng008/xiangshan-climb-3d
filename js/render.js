@@ -365,6 +365,8 @@
     $('homeScreen').hidden = name !== 'home';
     $('playScreen').hidden = name !== 'playing';
     $('resultScreen').hidden = name !== 'result';
+    if ($('raceScreen')) $('raceScreen').hidden = name !== 'race';
+    if ($('boxingScreen')) $('boxingScreen').hidden = name !== 'boxing';
     var onlyHome = document.querySelectorAll('[data-only="home"]');
     var onlyRun = document.querySelectorAll('[data-only="playing"]');
     for (var i = 0; i < onlyHome.length; i++) onlyHome[i].hidden = name !== 'home';
