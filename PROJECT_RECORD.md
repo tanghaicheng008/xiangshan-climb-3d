@@ -576,5 +576,42 @@ js/
 - **GitHub**：功能提交 `ee934be`（`feat: 登顶与下山失败结算再缩小50%、右上角新增科技大数据风格组成三套可切换界面`，4 个文件，+241 / −33）已推送 `origin/main`（`9f2c6ad..ee934be`，`git ls-remote origin HEAD` 核对为 `ee934becbf0f9c539b6d3fd328a57d7dcf727787`）。
 - **线上**：本轮用户明确要求同步到 `https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`，已通过 `workbuddy_sites_deploy` 重新部署 `xiangshan-climb-3d/` 并核对线上 `?v=20261230c`、三套界面按钮与科技皮肤样式生效（同时包含第二十二、二十三、二十四轮全部改动）。
 
+## 二十五、白天太阳云朵彩虹、登顶第一名飞机/越野车下山、31省赛车场与拳击馆（2026-12-29）
+
+### 1. 需求
+白天模式场景亮起来（太阳、云朵、彩虹），夜间模式仅 16:00 以后开启；暴雨仍有打雷。登顶第一名奖励坐飞机下山或坐越野车下山（定速巡航 / 手动开下去，普通视角 / 第一人称车内视角 / 远处视角）。山脚新设赛车场，登顶 2 座山后进入；每个省各有一条著名赛车场，北京金港赛场按实际地图制作；花 2 金币与 23 生肖同场开车，体验赛道与正式赛道一样、可碰撞、只跑一圈，拿到第一解锁拳击模式。拳击馆内围绳擂台 1V1 随机对打，重拳 / 组合拳 / 闪躲，20 秒，掉血多者失败。
+
+### 2. 数据状态（`js/state.js` / `js/tracks.js`）
+- 新增存档：`RACE_COST=2`、`BOXING_KEY='xs_boxing_unlocked_v1'`、`RACE_WIN_KEY='xs_race_wins_v1'`、`BOXING_WIN_KEY='xs_boxing_wins_v1'`；接口 `raceUnlocked(total>=2)`、`isBoxingUnlocked()`、`unlockBoxing()`（幂等，首次返回 true）、`loadRaceWins/addRaceWin`、`loadBoxingWins/addBoxingWin`。
+- 新增 `js/tracks.js`：`LIST` 31 条与 `PROVINCE_ORDER` 一一对应；**北京金港赛道**按金港汽车公园实际平面轮廓手绘（26 控制点，2.39 km / 16 弯，600 m 主直道 + 2 号发夹 + S 弯 + 末端回头弯，`isGoldenport:true`）；上海国际赛车场「上」字型、珠海国际赛车场、宁波国际赛道手绘；其余省份按名称种子生成平滑无自交闭合曲线；`svgPath()` 输出赛道小地图 SVG 与起终点坐标；体验赛与正式赛共用同一份 `track.points`。
+
+### 3. 3D 场景与车辆（`js/world.js` / `js/sports.js`）
+- **白天亮化**：`makeSky()` 新增 `makeRainbow()`（7 条同心半透明 Torus 彩带）；`applyTime()` 白天分支提亮天空（sunLight ×1.18、hemi ×1.18、太阳圆盘 ×1.28、暖白光晕），夜间分支保留 16:00 后变暗；`applyWeather()` 与 `applyTime()` 仅在白天且无灾害、天气为 sunny/cloudy/windy 时显示彩虹；暴雨（downpour）与雷电（lightning）继续由累计时间驱动落雷并计数；`counts()` 暴露 `daylight / isNight / sunVisible / sunIntensity / cloudVisible / clouds / rainbowVisible / rainbowBands`。
+- **冠军下山**：`buildTravelVehicles()` 新增军绿越野车 `jeep`（行李架 / 车顶灯 / 备胎）；`playChampionDescent('plane'|'jeep', {driveMode, cameraMode, onTick, done})` 沿 `trailCurve` 从进度 100 开到 0；飞机匀速飞行，越野车支持定速巡航（20%/s）与手动（油门 / 刹车 / 左右转横向偏移），相机三模式 `chase / fpv / far`，到山脚回调 `done`；导出 `setChampionCamera / setChampionDriveMode / setChampionInput / getChampionStatus / cancelChampionDescent`。
+- **低帧率适配**：`world.tick()` 分离 `rawDt`（真实经过时间，clamp 1.0s）与 `dt`（动画平滑 0.05s）；冠军下山与 `XS_SPORTS.tick` 用 `rawDt` 分段（≤0.05s/步）推进，避免软件渲染 1–2 FPS 时比赛 / 下山动画按帧节流变慢。
+- **赛车场 3D**（`js/sports.js`）：独立 `raceScene` / `raceCamera`，由 `world.renderExternal` 共用同一个 WebGLRenderer；沿闭合 `CatmullRomCurve3` 生成沥青路面、白线、红白路肩、格子起终线、拱门、轮胎墙、赛道外侧看台、远山、太阳云朵彩虹；玩家车 + 23 生肖车（CH.create 卡通驾驶员）同场一圈；近距碰撞弹开减速并计 `collisions`；三种视角与定速巡航 / 手动控制；完赛按「完赛时间 / 进度」排 24 人名次。
+- **拳击馆 3D**：独立 `boxScene` / `boxCamera`；暗色拳击馆、阶梯观众席、双聚光灯、12×12 围绳擂台（四角柱 + 三层围绳）；玩家与随机生肖对手 `CH.create` 拳手（红 / 蓝拳套），20 秒倒计时；`boxingAction('heavy'|'combo'|'dodge')` —— 重拳 17 伤、组合拳 22 伤、闪躲 0.68s 免伤并给下一拳 ×1.35 反击；对手 AI 每 1.05–1.9s 随机出招；HP 归零或 20 秒到，比较剩余血量判定胜负（掉血多者失败）。
+
+### 4. 控制器与界面（`js/main.js` / `js/render.js` / `index.html` / `styles.css`）
+- `finish()` 登顶且 `result.rank === 1` 时先播 360° 环绕，再 `R.setScreen('descent')` 弹出 `#descentOverlay`：选飞机 / 越野车、三视角、定速巡航 / 手动 + 踏板 + 第一人称挡风框与方向盘仪表，抵达山脚后 `finalize()` 进结算；支持「直接结算」。
+- 首页 `.sport-entries` 新增 `#raceEntryBtn`（登顶 2 座解锁）与 `#boxingEntryBtn`（赛车第一解锁）；`updateSportEntries()` 在 `showHome()` 同步状态。
+- `#raceScreen`：31 省赛道下拉 + 赛道 SVG 小地图 + 赛道信息 + 2 金币开赛；`#raceLive` 实时 HUD（名次 / 时速 / 圈数 / 碰撞 / 赛道 / 进度）+ 三视角 + 巡航/手动 + 踏板 + 车内 HUD；`#raceResult` 第一名时 `S.unlockBoxing()` 并出现「🥊 进入拳击馆」。
+- `#boxingScreen`：双方生肖 SVG 头像、血条、20 秒倒计时、重拳 / 组合拳 / 闪躲按钮、胜负结算（获胜 +1 金币）。
+- `render.setScreen` 支持 `'race'` / `'boxing'`；键盘：赛车与越野车 W/S/A/D 或方向键、C 切视角、M 切驾驶模式；拳击 J/K/L；松开 keyup 释放输入。
+- 版本升为 `?v=20261230d`（21 处引用：CSS 1 + 二维码 1 + 19 个 script，含新增 `tracks.js` / `sports.js`）；三套界面（原版 / 仿苹果 / 科技大数据）与夜间模式样式全部兼容新面板。
+
+### 5. 验证
+- **语法**：全部 JS `node --check` 通过。
+- **单测（临时脚本）**：新增 `xs_round25_test.js` **42/42**（白天 16:00 限定 / 7 色彩虹 / 太阳云朵 / 暴雨打雷 / 冠军飞机越野车三视角与巡航手动 / 31 省赛道与 `PROVINCE_ORDER` 一致 / 北京金港实际轮廓 2.39 km 16 弯 / 上海上字型 / svgPath / 2 金币 23 生肖一圈可碰撞 / 赛车第一解锁拳击 / 20 秒重拳组合拳闪躲掉血多者失败 / `?v=20261230d` 21 处引用）；回归 `xs_round24_test.js` 25/25、`xs_round23_test.js` 46/46、`xs_round22_test.js` 57/57、`xs_round21_test.js` 43/43、`xs_round20_test.js` 46/46、`xs_round19_test.js` 41/41、`xs_difficulty_test.js` 22/22、`xs_gm_coin_test.js` 39/39（旧版本断言升为 `20261230d`、脚本引用数 21）。
+- **无头 Edge `cdp-wow-v8-r25.js`（1360×900 + 390×844）**：**28/28 通过，`CONSOLE_ERRORS []`**：白天太阳/15 云/7 彩虹与 `sunIntensity 2.27`、白天暴雨落雷计数增长并收起彩虹、夜间限定收起彩虹与显示 🌙；登顶第一名越野车第一人称车内 / 远处视角与手动踏板、抵达山脚后进入结算，飞机下山与直接结算；31 省赛道选择与金港地图 SVG、上海切换、2 金币开赛 24 车一圈碰撞、夺冠解锁拳击馆；20 秒 1V1 重拳/组合拳/闪躲与胜负结算；手机端无横向溢出。
+- **快速流程实测 `r25_race_boxing_check.js`**：金港一圈夺冠（碰撞 15 次 · 21.6 秒）→ 解锁拳击馆 → 6 拳 KO 顽皮猴（血量 39:0）并奖励 1 金币，`ERRORS []`。
+- **截图目检**：`r25_home_day / r25_home_night / r25_champion_jeep_fpv / r25_champion_jeep_far / r25_champion_result / r25_race_goldenport / r25_race_chase / r25_race_fpv / r25_race_result / r25_boxing_ring / r25_boxing_action / r25_boxing_result / r25_mobile_boxing / r25_mobile_race`。
+- **过程中修复**：① 软件渲染低帧率下 `dt` 被 clamp 到 0.05s，导致冠军下山 / 赛车一圈按模拟时间大幅变慢——分离 `rawDt` 并分段驱动；② 发车格 24 车重叠导致 83 次碰撞、玩家仅第 6 名——玩家后置发车、AI 速度 34–42.4 m/s、碰撞判定与减速收紧，巡航 50 m/s 可稳定夺冠且仍保留碰撞；③ 看台移至赛道外侧、夜间 / 科技皮肤下 `.btn-ghost` 与赛道下拉框提升对比度；④ E2E 落雷与飞机进度断言改为事件等待，避免软件渲染帧抖动误判。
+
+### 6. 保存（2026-12-29）
+- 本地 `xiangshan-climb-wow/` 为完整开发版，已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 一致，排除 `.git` / `.workbuddy`）。
+- **GitHub**：功能提交 `b3b6866`（9 个文件，+1751 / −41，新增 `js/tracks.js` 与 `js/sports.js`）已推送 `origin/main`；夜间下拉框对比度小修与本节省略写一并作为后续提交推送。
+- **线上**：通过 `workbuddy_sites_deploy` 重新部署 `xiangshan-climb-3d/` 并核对 `?v=20261230d`、21 处引用、`tracks.js` / `sports.js`、金港赛道与拳击馆节点生效；分享链接：`https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`。
+
 
 

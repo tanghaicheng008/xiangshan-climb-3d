@@ -1765,6 +1765,12 @@ body.night-mode .descent-card, body.night-mode .race-card, body.night-mode .boxi
 body.night-mode .btn-ghost, body[data-ui="tech"] .btn-ghost {
   color: #e8f0f8; border-color: rgba(160, 190, 220, .42);
 }
+body.night-mode .race-select select, body[data-ui="tech"] .race-select select {
+  background: #132238; color: #e8f0f8; border-color: rgba(160, 190, 220, .42);
+}
+body.night-mode .race-select select option, body[data-ui="tech"] .race-select select option {
+  background: #132238; color: #e8f0f8;
+}
 @media (max-width: 720px) {
   .race-setup { grid-template-columns: 1fr; }
   .descent-choices { grid-template-columns: 1fr; }
