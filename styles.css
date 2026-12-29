@@ -1448,3 +1448,200 @@ body[data-ui="apple"] .result-fold { border-radius: 16px; background: rgba(118, 
   .result-mini .rm-value { font-size: 13px; }
   .result-fold > summary { padding: 8px 10px; font-size: 11.5px; }
 }
+
+/* ===== 第二十四轮：登顶 / 下山失败结算再缩小 50% + 科技大数据风格界面 ===== */
+/* 1) 登顶结算与下山失败结算整体再缩小 50%（同一 #resultScreen 卡片，小窗与折叠区同比例紧凑） */
+#resultScreen .result-card { width: min(540px, 100%); gap: 8px; }
+#resultScreen .result-main { padding: clamp(7px, 1.1vw, 11px); border-radius: calc(var(--radius) * .7); }
+#resultScreen .result-badge { font-size: 9px; padding: 3px 8px; letter-spacing: .1em; }
+#resultScreen .grade {
+  width: 34px; height: 34px; margin: 4px auto 3px; font-size: 19px;
+  box-shadow: 0 5px 12px rgba(201, 77, 48, .26);
+}
+#resultScreen .result-main h1 { margin: 1px 0 3px; font-size: clamp(13px, 1.6vw, 16px); }
+#resultScreen .result-main .result-desc { margin: 0 auto 5px; font-size: 9px; line-height: 1.45; }
+#resultScreen .result-mini-row { gap: 5px; margin: 2px 0 6px; }
+#resultScreen .result-mini {
+  min-width: 84px; max-width: 140px; flex: 1 1 84px;
+  gap: 1px; padding: 5px 7px 6px; border-radius: 8px;
+}
+#resultScreen .result-mini .rm-label { font-size: 8px; letter-spacing: .04em; }
+#resultScreen .result-mini .rm-value { font-size: 11px; }
+#resultScreen .result-mini .rank-medal { margin: 1px 0 0; padding: 2px 7px; font-size: 10px; }
+#resultScreen .result-mini .rm-sub { font-size: 8px; line-height: 1.4; }
+#resultScreen .result-fold { margin: 4px 0 0; border-radius: 7px; }
+#resultScreen .result-fold > summary { padding: 5px 8px; font-size: 10px; }
+#resultScreen .result-fold > summary::after { font-size: 9px; }
+#resultScreen .result-fold .result-grid { padding: 5px 6px 6px; gap: 4px; }
+#resultScreen .result-grid { gap: 4px; }
+#resultScreen .result-cell { border-radius: 7px; padding: 4px 6px; }
+#resultScreen .result-cell span { font-size: 8px; }
+#resultScreen .result-cell b { font-size: 10px; }
+#resultScreen .result-fold .result-ranking,
+#resultScreen .result-fold .result-history { padding: 4px 6px 5px; }
+#resultScreen .board-title { font-size: 9px; margin-bottom: 4px; }
+#resultScreen .board-title small { font-size: 8px; }
+#resultScreen .board-row { gap: 5px; padding: 3px 5px; border-radius: 6px; font-size: 9px; }
+#resultScreen .board-row + .board-row { margin-top: 2px; }
+#resultScreen .board-pos { width: 15px; }
+#resultScreen .board-meta { font-size: 8px; }
+#resultScreen .history-row { font-size: 8px; padding: 2px 3px; }
+#resultScreen .result-fold .result-quote { padding: 5px 6px; font-size: 9px; }
+#resultScreen .result-actions { gap: 6px; margin-top: 6px; }
+#resultScreen .result-actions .btn { font-size: 11px; padding: 6px 10px; border-radius: 9px; }
+#resultScreen .result-actions .btn-lg { font-size: 12px; padding: 7px 14px; }
+#resultScreen .result-stage { min-height: 215px; padding: 5px 3px 8px; }
+#resultScreen .stage-caption { font-size: 9px; padding: 4px 8px; }
+#resultScreen .stage-note { max-width: 150px; font-size: 8px; line-height: 1.45; }
+@media (max-width: 920px) {
+  #resultScreen .result-stage { order: -1; min-height: 110px; }
+}
+@media (max-width: 720px) {
+  #resultScreen .result-card { width: min(360px, 100%); gap: 6px; }
+  #resultScreen .result-mini-row { gap: 4px; }
+  #resultScreen .result-mini { flex: 1 1 84px; padding: 4px 5px 5px; }
+}
+
+/* 2) 科技大数据风格界面（body[data-ui="tech"]）：深蓝数据栅格 + 青色辉光 + 等宽数值 HUD */
+body[data-ui="tech"] {
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums; letter-spacing: .03em;
+  --ink: #dff6ff;
+  --ink-soft: #86b6d4;
+  --paper: rgba(7, 22, 42, .9);
+  --line: rgba(0, 229, 255, .3);
+  --maple: #00e5ff;
+  --maple-dark: #00b8d4;
+  --pine: #00f5a0;
+  --gold: #ffd166;
+  --cartoon: #57d9ff;
+  --sky: #23a6ff;
+  --danger: #ff5470;
+  --radius: 6px;
+  --shadow: 0 14px 42px rgba(0, 8, 22, .55), 0 0 24px rgba(0, 229, 255, .12);
+}
+body[data-ui="tech"] .topbar {
+  background: linear-gradient(180deg, rgba(5, 18, 36, .94), rgba(6, 24, 46, .82));
+  border-bottom: 1px solid rgba(0, 229, 255, .38);
+  box-shadow: 0 1px 18px rgba(0, 229, 255, .14);
+}
+body[data-ui="tech"] .brand em {
+  background: linear-gradient(135deg, #00e5ff, #0088ff); color: #04182c;
+  box-shadow: 0 0 12px rgba(0, 229, 255, .45);
+}
+body[data-ui="tech"] .card,
+body[data-ui="tech"] .home-card,
+body[data-ui="tech"] .result-main,
+body[data-ui="tech"] .modal,
+body[data-ui="tech"] .sound-panel,
+body[data-ui="tech"] .scenery-card {
+  background:
+    linear-gradient(rgba(0, 229, 255, .045) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(0, 229, 255, .045) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(155deg, rgba(8, 26, 48, .94), rgba(4, 13, 28, .96));
+  border: 1px solid rgba(0, 229, 255, .34);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(0, 229, 255, .08), 0 14px 40px rgba(0, 8, 22, .55), 0 0 22px rgba(0, 229, 255, .12);
+  backdrop-filter: blur(10px);
+}
+body[data-ui="tech"] .modal { background: linear-gradient(155deg, rgba(8, 26, 48, .98), rgba(4, 13, 28, .98)); }
+body[data-ui="tech"] .home-card h1 {
+  background: linear-gradient(100deg, #e6fbff 10%, #00e5ff 62%, #38bdf8 92%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 0 24px rgba(0, 229, 255, .22);
+}
+body[data-ui="tech"] .home-card h1 small { -webkit-text-fill-color: #00f5a0; color: #00f5a0; }
+body[data-ui="tech"] .eyebrow, body[data-ui="tech"] .modal-tag { color: #00e5ff; letter-spacing: .2em; }
+body[data-ui="tech"] .home-credit, body[data-ui="tech"] .home-note, body[data-ui="tech"] .coin-line {
+  background: rgba(0, 229, 255, .07); border-color: rgba(0, 229, 255, .22); color: #a9d4ec;
+}
+body[data-ui="tech"] .btn { border-radius: 5px; letter-spacing: .06em; }
+body[data-ui="tech"] .btn-primary {
+  background: linear-gradient(120deg, #00e5ff, #0091ff); color: #03182b;
+  box-shadow: 0 0 18px rgba(0, 229, 255, .42), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+body[data-ui="tech"] .btn-primary:hover { box-shadow: 0 0 28px rgba(0, 229, 255, .65); }
+body[data-ui="tech"] .btn-ghost {
+  background: rgba(0, 229, 255, .08); color: #dff6ff; border: 1px solid rgba(0, 229, 255, .32);
+}
+body[data-ui="tech"] .btn-ghost:hover { background: rgba(0, 229, 255, .18); }
+body[data-ui="tech"] .place-pill, body[data-ui="tech"] .alt-pill,
+body[data-ui="tech"] .weather-pill, body[data-ui="tech"] .clock-pill, body[data-ui="tech"] .net-pill {
+  background: rgba(6, 26, 48, .9); border: 1px solid rgba(0, 229, 255, .3);
+  border-radius: 5px; color: #d2f3ff; box-shadow: inset 0 0 10px rgba(0, 229, 255, .08);
+}
+body[data-ui="tech"] .clock-pill { color: #00f5a0; font-weight: 800; }
+body[data-ui="tech"] .icon-btn {
+  background: rgba(6, 26, 48, .9); border: 1px solid rgba(0, 229, 255, .32);
+  border-radius: 5px; color: #dff6ff; box-shadow: 0 0 10px rgba(0, 229, 255, .1);
+}
+body[data-ui="tech"] .icon-btn:hover { border-color: #00e5ff; background: rgba(0, 229, 255, .18); }
+body[data-ui="tech"] .ui-switch {
+  background: rgba(4, 18, 36, .9); border: 1px solid rgba(0, 229, 255, .34); border-radius: 5px;
+}
+body[data-ui="tech"] .ui-switch-btn { border-radius: 4px; font-size: 10.5px; color: #86b6d4; }
+body[data-ui="tech"] .ui-switch-btn.selected {
+  background: linear-gradient(120deg, rgba(0, 229, 255, .28), rgba(0, 145, 255, .24));
+  color: #dffcff; box-shadow: inset 0 0 0 1px rgba(0, 229, 255, .45), 0 0 12px rgba(0, 229, 255, .3);
+}
+body[data-ui="tech"] .night-pill { border-color: rgba(0, 229, 255, .42); border-radius: 5px; }
+body[data-ui="tech"] .mountain-card, body[data-ui="tech"] .zodiac-card,
+body[data-ui="tech"] .m-group-btn, body[data-ui="tech"] .choice-btn,
+body[data-ui="tech"] .sp-mode, body[data-ui="tech"] .mountain-tab {
+  background: linear-gradient(150deg, rgba(10, 30, 54, .9), rgba(5, 16, 32, .94));
+  border: 1px solid rgba(0, 229, 255, .24); border-radius: 6px; color: #dff6ff;
+}
+body[data-ui="tech"] .mountain-card:hover, body[data-ui="tech"] .choice-btn:hover {
+  border-color: #00e5ff; box-shadow: 0 0 16px rgba(0, 229, 255, .2);
+}
+body[data-ui="tech"] .mountain-card.selected, body[data-ui="tech"] .zodiac-card.selected,
+body[data-ui="tech"] .m-group-btn.selected, body[data-ui="tech"] .sp-mode.selected,
+body[data-ui="tech"] .mountain-tab.selected {
+  border-color: #00e5ff; background: linear-gradient(150deg, rgba(0, 229, 255, .2), rgba(0, 145, 255, .14));
+  box-shadow: inset 0 0 14px rgba(0, 229, 255, .15), 0 0 16px rgba(0, 229, 255, .28);
+  color: #e8fcff;
+}
+body[data-ui="tech"] .choice-num { background: linear-gradient(135deg, #00e5ff, #0088ff); color: #03182b; }
+body[data-ui="tech"] .sp-label, body[data-ui="tech"] .muted,
+body[data-ui="tech"] .mountain-card small, body[data-ui="tech"] .choice-btn small { color: #86b6d4; }
+body[data-ui="tech"] .result-badge.win { background: rgba(0, 245, 160, .16); color: #00f5a0; border: 1px solid rgba(0, 245, 160, .35); }
+body[data-ui="tech"] .result-badge.lose { background: rgba(255, 84, 112, .16); color: #ff7a90; border: 1px solid rgba(255, 84, 112, .35); }
+body[data-ui="tech"] #resultScreen .result-mini,
+body[data-ui="tech"] #resultScreen .result-fold {
+  background: rgba(0, 229, 255, .06); border: 1px solid rgba(0, 229, 255, .26); border-radius: 5px;
+}
+body[data-ui="tech"] #resultScreen .result-mini-fail {
+  background: rgba(255, 84, 112, .1); border-color: rgba(255, 84, 112, .34);
+}
+body[data-ui="tech"] #resultScreen .result-mini-fail .rm-label,
+body[data-ui="tech"] #resultScreen .result-mini-fail .rm-value { color: #ff7a90; }
+body[data-ui="tech"] #resultScreen .result-mini .rm-value { color: #00e5ff; text-shadow: 0 0 10px rgba(0, 229, 255, .4); }
+body[data-ui="tech"] #resultScreen .grade {
+  background: linear-gradient(135deg, #00e5ff, #0088ff); color: #03182b;
+  box-shadow: 0 0 16px rgba(0, 229, 255, .45);
+}
+body[data-ui="tech"] .rank-medal {
+  background: linear-gradient(120deg, rgba(0, 229, 255, .24), rgba(0, 145, 255, .24));
+  color: #e8fcff; border: 1px solid rgba(0, 229, 255, .45); box-shadow: 0 0 16px rgba(0, 229, 255, .22);
+}
+body[data-ui="tech"] .result-cell { background: rgba(0, 229, 255, .07); border: 1px solid rgba(0, 229, 255, .12); }
+body[data-ui="tech"] .board-row.me { background: rgba(0, 229, 255, .16); color: #e8fcff; }
+body[data-ui="tech"] .modal-read-btn { background: rgba(0, 229, 255, .14); border: 1px solid rgba(0, 229, 255, .4); color: #dff6ff; }
+body[data-ui="tech"] .toast {
+  background: rgba(4, 18, 36, .94); color: #dffcff; border: 1px solid rgba(0, 229, 255, .42);
+  border-radius: 6px; box-shadow: 0 0 22px rgba(0, 229, 255, .22);
+}
+body[data-ui="tech"] kbd {
+  background: rgba(0, 229, 255, .1); border-color: rgba(0, 229, 255, .35); color: #00e5ff;
+}
+@media (max-width: 720px) {
+  /* 三套界面按钮加入后，手机端顶栏改为两行：品牌独占首行、右侧控件独占次行，避免挤压换行 */
+  .topbar { flex-wrap: wrap; gap: 4px 6px; padding: 6px 8px; min-height: 0; }
+  .brand { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-right { flex: 1 1 100%; justify-content: flex-end; gap: 4px; }
+  .ui-switch-btn { font-size: 9px; padding: 3px 4px; }
+  .night-pill { font-size: 9px; padding: 3px 5px; }
+  .icon-btn { width: 25px; height: 25px; font-size: 12px; }
+  #app > .screen-play, #app > .screen-home, #app > .screen-result { inset: 70px 0 0; }
+  body[data-ui="tech"] .ui-switch-btn { font-size: 9px; padding: 3px 4px; }
+}
