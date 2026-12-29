@@ -45,10 +45,10 @@
     rest:   { label: '原地休整', progress: 0,  stamina: 18, water: -3, morale: 4, minutes: 16 }
   };
 
-  // 三档难度（走满 5 步后才选择；可通过顶部难度标签随时切换）
+  // 三档难度（走满 5 步后才选择；可通过顶部难度标签随时切换）：简单通关率约 80%，跨局最多可选 3 次
   // 海拔限制：≥5000 m 只有中等 / 困难两档；≥6000 m 只有困难一档
   var DIFFICULTIES = [
-    { id: 'easy', name: '简单', icon: '🟢', rate: 70, desc: '体力、水分与时间消耗明显更轻，适合第一次登山与轻松赏景。', tone: 'easy' },
+    { id: 'easy', name: '简单', icon: '🟢', rate: 80, desc: '体力、水分与时间消耗明显更轻，适合第一次登山与轻松赏景（跨局最多可选 3 次）。', tone: 'easy' },
     { id: 'normal', name: '中等', icon: '🟡', rate: 30, desc: '标准山道消耗，合理补给、休整并避开灾害即可冲顶。', tone: 'normal' },
     { id: 'hell', name: '困难', icon: '🔴', rate: 5, desc: '消耗陡增、容错极低，只有熟悉每段山道的硬核登山者才敢挑战。', tone: 'hell' }
   ];

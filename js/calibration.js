@@ -1,6 +1,6 @@
 /* 中国名山登顶记 · 三档难度校准表（自动生成，请勿手改）
  * 生成方式：xs_cal_v8.js 对全部 323 座名山逐座模拟标定（长度×2 / 弹窗 50% / 灾害等效步数 / 走满 5 步后选难度），
- * 目标通关率：简单 easy ≈ 70% · 中等 normal ≈ 30% · 地狱 hell ≈ 5%。
+ * 目标通关率：简单 easy ≈ 80% · 中等 normal ≈ 30% · 地狱 hell ≈ 5%（简单模式整体再放宽 EASY_SOFTEN）。
  * 每项格式： [levelMul（中等系数）, diffMul.easy, diffMul.hell]。 */
 (function (global) {
   'use strict';
@@ -331,11 +331,18 @@
     'nx7': [0.828, 0.816, 1.255],
     'xj4': [0.756, 0.802, 1.277]
   };
+  // 本轮起简单难度目标通关率由 70% 上调到 80%：所有山的 easy 系数统一再放宽 8%
+  var EASY_SOFTEN = 0.92;
   Object.keys(TUNED).forEach(function (id) {
     var m = M.byId(id);
     var t = TUNED[id];
     if (!m || !t) return;
     m.levelMul = t[0];
     m.diffMul = { easy: t[1], hell: t[2] };
+  });
+  (M.LIST || []).forEach(function (m) {
+    if (!m || !m.diffMul) return;
+    if (m.diffMul.easy) m.diffMul.easy = Math.round(m.diffMul.easy * EASY_SOFTEN * 1000) / 1000;
+    if (!m.diffMul.hell) m.diffMul.hell = 1.2;
   });
 })(window);

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#243328">
   <title>中国名山登顶记 3D · 奇幻版 · 全国 31 省名山 · 三山五岳 · 十二生肖卡通</title>
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261229b">
+  <link rel="stylesheet" href="styles.css?v=20261230a">
 </head>
 <body data-screen="home" data-weather="sunny" data-disaster="">
   <!-- 全屏 3D 山景 -->
@@ -26,9 +26,14 @@
         <span class="alt-pill" id="altPill">海拔 150 m</span>
         <span class="mountain-pill" id="mountainPill" title="当前攀登的山峰">🍁 香山</span>
         <button class="diff-pill" id="diffPill" type="button" title="本局难度 · 点击切换">⚪ 难度待选</button>
-        <span class="net-pill" id="netPill" title="同行模式">👥 24 生肖同行</span>
+        <span class="net-pill" id="netPill" title="同行模式">👥 24 人同行</span>
       </div>
       <div class="topbar-right">
+        <span class="night-pill" id="nightPill" hidden>🌙 夜间模式</span>
+        <div class="ui-switch" id="uiSwitch" role="group" aria-label="界面皮肤切换">
+          <button type="button" class="ui-switch-btn selected" data-ui="classic" title="原版界面">原版</button>
+          <button type="button" class="ui-switch-btn" data-ui="apple" title="仿苹果毛玻璃界面">仿苹果</button>
+        </div>
         <span class="weather-pill" id="weatherPill">☀ 晴朗</span>
         <span class="clock-pill" id="clockPill">08:00</span>
         <button class="icon-btn" id="spotBtn" type="button" data-only="playing" title="著名景点手册 · M" aria-label="著名景点手册">📍</button>
@@ -51,11 +56,21 @@
         </div>
       </div>
       <div class="sp-group">
-        <div class="sp-label">配乐风格 <small>三首随机播放一首，也可手动切换</small></div>
-        <div class="sp-modes sp-modes--three" id="musicTrackBtns">
+        <div class="sp-label">配乐曲目 <small>共 13 首，每局随机播放一首，也可手动切换</small></div>
+        <div class="sp-modes sp-modes--many" id="musicTrackBtns">
           <button type="button" class="sp-mode selected" data-track="penta">🎋 山野五声</button>
           <button type="button" class="sp-mode" data-track="aotai">🎪 松林奇趣</button>
           <button type="button" class="sp-mode" data-track="fresh">🌿 清新微风</button>
+          <button type="button" class="sp-mode" data-track="canon">🎹 卡农</button>
+          <button type="button" class="sp-mode" data-track="summer">🎹 菊次郎的夏天</button>
+          <button type="button" class="sp-mode" data-track="moonlight">🎹 月光奏鸣曲</button>
+          <button type="button" class="sp-mode" data-track="nocturne">🎹 夜曲</button>
+          <button type="button" class="sp-mode" data-track="kuozhan">🎹 搁浅</button>
+          <button type="button" class="sp-mode" data-track="dandelion">🎹 蒲公英的约定</button>
+          <button type="button" class="sp-mode" data-track="sunny">🎹 晴天</button>
+          <button type="button" class="sp-mode" data-track="qilixiang">🎹 七里香</button>
+          <button type="button" class="sp-mode" data-track="lovebefore">🎹 爱在西元前</button>
+          <button type="button" class="sp-mode" data-track="nightcruise">🌃 夜间巡航</button>
         </div>
       </div>
       <div class="sp-group sp-row">
@@ -90,12 +105,12 @@
       <div class="home-card home-card-wide">
         <div class="home-title-row">
           <div class="home-title-main">
-            <div class="eyebrow" id="homeEyebrow">全国 31 省 300+ 座名山 · 北京 15 座 · 三山五岳专区 · 休闲画风 · 十二生肖卡通 · 最多 500 人在线同行</div>
+            <div class="eyebrow" id="homeEyebrow">全国 31 省 300+ 座名山 · 北京 15 座 · 三山五岳专区 · 隐藏山待定 · 休闲画风 · 十二生肖卡通 · 最多 500 人在线同行</div>
             <h1>中国名山登顶记 <small>3D · 奇幻版</small></h1>
           </div>
           <div class="home-credit">
             <a class="credit-qr" id="creditQr" href="https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S" target="_blank" rel="noopener" title="扫码或点击打开分享链接">
-              <img src="qr-share.svg?v=20261229b" alt="扫码打开中国名山登顶记 3D 分享页" width="92" height="92">
+              <img src="qr-share.svg?v=20261230a" alt="扫码打开中国名山登顶记 3D 分享页" width="92" height="92">
             </a>
             <div class="credit-text">
               <span class="credit-name">Kevin Tang 制作</span>
@@ -112,7 +127,7 @@
 
         <div class="mountain-section">
           <div class="section-head">
-            <h2>选择今天要爬的山 <small>北京 15 座 · 三山五岳专区 · 全国 31 省各 10 座名山</small></h2>
+            <h2>选择今天要爬的山 <small>北京 15 座 · 三山五岳 · 全国 31 省（由北向南逐级解锁）· 隐藏山（20 金币开启 · 待定）</small></h2>
             <button class="btn btn-ghost btn-sm" id="previewVoiceBtn" type="button">🔊 试听山峰解说</button>
           </div>
           <div class="mountain-groups" id="mountainTabs"></div>
@@ -125,7 +140,7 @@
         </div>
 
         <div class="zodiac-section">
-          <h2>选择你的卡通生肖 <small>开局只有 1 只 · 每成功登顶一座山解锁一只新生肖 · 末尾可登录 GM 账号 / 花 5 金币更换超级徒步大佬</small></h2>
+          <h2>选择你的卡通生肖 <small>开局只有机灵鼠 1 只 · 每成功登顶一座山解锁一只新生肖 · 末尾可登录 GM 账号 / 花 5 金币更换超级徒步大佬</small></h2>
           <div class="zodiac-grid" id="zodiacGrid"></div>
           <div class="zodiac-detail" id="zodiacDetail"></div>
           <div class="gm-login" id="gmLogin" hidden>
@@ -139,7 +154,7 @@
 
         <div class="setup-row">
           <div class="online-section">
-            <h2>同行方式 <small>可通过服务器与好友联机 · 每房间最多 500 人 · 离线 24 只生肖同行</small></h2>
+            <h2>同行方式 <small>可通过服务器与好友联机 · 每房间最多 500 人 · 离线 23 位随机昵称生肖队友同行（共 24 人）</small></h2>
             <div class="online-box">
               <label>昵称<input id="nameInput" type="text" maxlength="12" placeholder="登山小白" value="登山小白"></label>
               <label>房间号<input id="roomInput" type="text" maxlength="12" placeholder="dust2" value="dust2" readonly></label>
@@ -162,7 +177,7 @@
           <button class="btn btn-ghost btn-lg" id="resumeBtn" type="button" hidden>📂 继续上次攀登</button>
           <div class="best-line" id="bestLine">还没有登顶记录，去留下第一份吧</div>
         </div>
-        <div class="coin-line" id="coinLine">🪙 金币 × 0 · 每通关一次 +1；可免死、乘缆车、飞机救援、改房间号（2 枚）或更换超级徒步大佬（5 枚）</div>
+        <div class="coin-line" id="coinLine">🪙 金币 × 0 · 每通关一次 +1（金币即排行榜积分）；可免死、乘缆车、飞机救援（1 枚）、改房间号（2 枚）、更换超级徒步大佬（5 枚）或开启隐藏山（20 枚）</div>
         <div class="save-line" id="resumeLine" hidden></div>
         <details class="home-more" id="homeMore">
           <summary>📖 玩法与操作介绍（点击展开 / 收起）</summary>
@@ -174,12 +189,17 @@
             🏔 海拔 5000 m 以上全部为白雪茫茫的雪山，沿途设有真实高山营地节点；红叶只属于香山等秋色名山。雪线以上有雪崩与暴风。<br>
             ⛺ 5000 m 起提示搭帐篷（免费）；6000 m 起开始吸氧并提示找向导（1 金币）；7000 m 起找夏尔巴人（2 金币）；8000 m 起雇佣专业登山团队（5 金币）。<br>
             💰 进山费：5000 m 以上 5 金币、6000 m 以上 6 枚、7000 m 以上 7 枚、8000 m 以上 8 枚（GM / 超级徒步大佬免收）；5000 m 以上只有中等 / 困难，6000 m 以上只有困难。<br>
-            🐯 开局只有一只生肖（山林虎），每成功登顶一座山解锁一只新生肖；全国 31 省雪山初始隐藏——登顶 1 座解锁 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏。<br>
+            🐭 开局只有「机灵鼠」一只生肖，每成功登顶一座山解锁一只新生肖；全国 31 省初始隐藏，按「由北向南、由东向西」依次解锁——登顶 1 座解锁 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏。<br>
+            🗝 隐藏山共 6 座（名称全部「待定」）：花费 20 枚金币开启一座后可攀登；金币同时记录为排行榜积分（金币积分）。<br>
+            🎚 简单难度通关率约 80%，但跨局最多只能选 3 次；第一次玩会自动进入超简单新手局（无灾害 / 无老虎 / 额外补给与休整）。<br>
             🛩 上山失败可呼叫飞机救援：直接飞抵山顶（带飞行动画）——一般山峰 1 金币，6000 m 以上雪山每局首次免费，7000 m 以上每次 1 金币。<br>
-            ⛰ 普通玩家行动卡下方有独立的「下山离开」按钮；爬山提示框里不再出现「下山离开」，并有 10% 概率随机被往回退 20%。<br>
+            ⛰ 普通玩家行动卡下方有独立的「下山离开」按钮；提示框里不再出现「下山离开」，并有 10% 概率随机被往回退 20%；失败或下山时会有两名救援队员用担架抬你下山的动画，再进入结算。<br>
+            🐯 山中会遇到可爱的野猪、兔子、羚羊、鹿、老虎、熊猫、猴子，天空有飞鸟；有的山有瀑布、吊桥与山洞。5% 概率遇见老虎必须无条件下山。<br>
+            🌙 每天 16:00 以后自动开启夜间模式，环境变黑变暗；暴雨伴随打雷闪电，暴风雪会下雪。<br>
             👑 生肖末尾有 GM 账号（密码 888）与「超级徒步大佬」账号（5 金币更换，权利等同 GM）；🚄 火车 / 🚗 汽车 / ✈️ 飞机 / 🚀 火箭 带特效沿山道一步步冲向山顶。<br>
-            🌐 昵称默认「登山小白」，房间默认 dust2，每房间最多 500 人；花 2 金币可更改房间号；离线由 24 只生肖（12 生肖各 2 只）同行。<br>
-            🎵 三首配乐（山野五声 / 松林奇趣 / 清新微风）每局开始随机播放一首。<br>
+            🌐 昵称默认「登山小白」，房间默认 dust2，每房间最多 500 人；花 2 金币可更改房间号；离线由 23 位随机昵称生肖队友同行（连同你共 24 人）。<br>
+            🎵 13 首配乐（山野五声 / 松林奇趣 / 清新微风 + 卡农 / 菊次郎的夏天 / 月光奏鸣曲 / 夜曲 / 搁浅 / 蒲公英的约定 / 晴天 / 七里香 / 爱在西元前 / 夜间巡航）每局随机播放一首。<br>
+            🎨 右上角可切换「原版 / 仿苹果」两套界面。<br>
             💾 每步自动存档：刷新或关闭页面后回到首页，点「📂 继续上次攀登」即可接着爬；结算后存档自动清除。<br>
             虚构玩法体验；灵山、百花山等存在开放限制，登山请以景区官方公告与自身条件为准。
           </div>
@@ -276,7 +296,7 @@
         </section>
 
         <section class="card team-card">
-          <div class="card-title">同行队伍 <span class="muted" id="teamCount">24 生肖同行</span></div>
+          <div class="card-title">同行队伍 <span class="muted" id="teamCount">23 位队友同行</span></div>
           <div class="team-tools" id="teamTools">
             <button class="mini-btn" id="cheerBtn" type="button">💪 给大家加油</button>
             <button class="mini-btn" id="waterBtn" type="button">💧 分享补给</button>
@@ -413,22 +433,62 @@
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script src="vendor/three.min.js?v=20261229b"></script>
-  <script src="js/zodiac.js?v=20261229b"></script>
-  <script src="js/toon.js?v=20261229b"></script>
-  <script src="js/characters.js?v=20261229b"></script>
-  <script src="js/mountains.js?v=20261229b"></script>
-  <script src="js/mountains_cn.js?v=20261229b"></script>
-  <script src="js/calibration.js?v=20261229b"></script>
-  <script src="js/data.js?v=20261229b"></script>
-  <script src="js/state.js?v=20261229b"></script>
-  <script src="js/rank.js?v=20261229b"></script>
-  <script src="js/engine.js?v=20261229b"></script>
-  <script src="js/music.js?v=20261229b"></script>
-  <script src="js/audio.js?v=20261229b"></script>
-  <script src="js/world.js?v=20261229b"></script>
-  <script src="js/net.js?v=20261229b"></script>
-  <script src="js/render.js?v=20261229b"></script>
-  <script src="js/main.js?v=20261229b"></script>
+  <!-- 下山动画：两名救援队员用担架抬下山，随后进入结算 -->
+  <div class="stretcher-overlay" id="stretcherOverlay" hidden aria-hidden="true">
+    <div class="stretcher-stage">
+      <svg class="stretcher-svg" viewBox="0 0 440 210" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="slopeGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#6f8f5a"/><stop offset="1" stop-color="#3c5234"/>
+          </linearGradient>
+        </defs>
+        <path d="M0 178 L440 92 L440 210 L0 210 Z" fill="url(#slopeGrad)"/>
+        <path d="M0 178 L440 92" stroke="rgba(255,255,255,.25)" stroke-width="4" fill="none"/>
+        <g class="stretcher-rig">
+          <!-- 左侧救援队员 -->
+          <g class="rescuer rescuer-a">
+            <circle cx="96" cy="74" r="15" fill="#f4c9a0" stroke="#5a3d2b" stroke-width="3"/>
+            <path d="M82 68 Q96 52 110 68 Z" fill="#e2573a" stroke="#5a3d2b" stroke-width="3"/>
+            <rect x="82" y="88" width="28" height="42" rx="10" fill="#e2573a" stroke="#5a3d2b" stroke-width="3"/>
+            <path d="M84 130 L78 166 M108 130 L114 166" stroke="#33405a" stroke-width="8" stroke-linecap="round"/>
+          </g>
+          <!-- 右侧救援队员 -->
+          <g class="rescuer rescuer-b">
+            <circle cx="336" cy="70" r="15" fill="#f4c9a0" stroke="#5a3d2b" stroke-width="3"/>
+            <path d="M322 64 Q336 48 350 64 Z" fill="#2f7fb8" stroke="#5a3d2b" stroke-width="3"/>
+            <rect x="322" y="84" width="28" height="42" rx="10" fill="#2f7fb8" stroke="#5a3d2b" stroke-width="3"/>
+            <path d="M326 126 L318 162 M346 126 L354 162" stroke="#33405a" stroke-width="8" stroke-linecap="round"/>
+          </g>
+          <!-- 担架与躺着的登山者 -->
+          <g class="stretcher-bed">
+            <rect x="132" y="100" width="176" height="14" rx="7" fill="#c98a4b" stroke="#5a3d2b" stroke-width="3"/>
+            <path d="M140 114 L130 150 M300 114 L310 150" stroke="#8a5a34" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="180" cy="84" r="14" fill="#f4c9a0" stroke="#5a3d2b" stroke-width="3"/>
+            <rect x="194" y="80" width="92" height="20" rx="10" fill="#7fb069" stroke="#5a3d2b" stroke-width="3"/>
+            <path d="M286 90 L302 98" stroke="#33405a" stroke-width="7" stroke-linecap="round"/>
+          </g>
+        </g>
+      </svg>
+      <div class="stretcher-text" id="stretcherText">🛏 两名救援队员用担架抬你下山…</div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js?v=20261230a"></script>
+  <script src="js/zodiac.js?v=20261230a"></script>
+  <script src="js/toon.js?v=20261230a"></script>
+  <script src="js/characters.js?v=20261230a"></script>
+  <script src="js/mountains.js?v=20261230a"></script>
+  <script src="js/mountains_cn.js?v=20261230a"></script>
+  <script src="js/calibration.js?v=20261230a"></script>
+  <script src="js/data.js?v=20261230a"></script>
+  <script src="js/state.js?v=20261230a"></script>
+  <script src="js/rank.js?v=20261230a"></script>
+  <script src="js/engine.js?v=20261230a"></script>
+  <script src="js/music.js?v=20261230a"></script>
+  <script src="js/audio.js?v=20261230a"></script>
+  <script src="js/world.js?v=20261230a"></script>
+  <script src="js/net.js?v=20261230a"></script>
+  <script src="js/render.js?v=20261230a"></script>
+  <script src="js/main.js?v=20261230a"></script>
 </body>
 </html>

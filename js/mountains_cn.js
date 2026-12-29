@@ -664,6 +664,28 @@
     var arr = PROVINCE_MOUNTAINS[pn];
     if (arr) arr.forEach(function (m) { M.LIST.push(m); });
   });
+
+  // 隐藏山（6 座，名称全部「待定」）：花费 20 金币开启后可选择攀登
+  var HIDDEN = [];
+  for (var hi = 0; hi < 6; hi++) {
+    var hm = buildProvinceMountain('隐藏山', 'hd', hi, '待定', 520 + hi * 160, 31 + hi);
+    hm.name = '待定';
+    hm.group = 'hidden';
+    hm.province = '隐藏';
+    hm.icon = '🗝';
+    hm.badge = '隐藏山 · 待定';
+    hm.tag = '隐藏山 · 20 金币开启';
+    hm.summary = '待定（花费 20 金币开启的隐藏山，具体内容敬请期待）。';
+    hm.safety = '隐藏山内容待定，请以正式版本为准。';
+    hm.introVoice = '这是一座隐藏山，内容待定。';
+    hm.summitVoice = '你登上了这座待定的隐藏山。';
+    hm.quote = '「隐藏山 · 待定」';
+    hm.levelMul = 0.96;
+    hm.diffMul = { easy: 0.72, hell: 1.2 };
+    HIDDEN.push(hm);
+    M.LIST.push(hm);
+  }
+  M.HIDDEN = HIDDEN;
   M.count = M.LIST.length;
   // 统一整理地形主题与雪山标记：之前北京 15 座 terrain 未写 theme（会被误判成红叶林），这里按山的真实主题补齐。
   // 只有 theme==='autumn' 的山（北京香山、西山、鹫峰、百望山、八达岭/慕田峪秋色）保留红叶；
@@ -696,6 +718,7 @@
   M.GROUPS = {
     beijing: { label: '北京 · 京郊名山', list: M.LIST.filter(function (m) { return m.group === 'beijing'; }) },
     sanyue: { label: '三山五岳 · 独立专区', list: SANYUE },
-    province: { label: '全国 31 省 · 名山', list: [] }
+    province: { label: '全国 31 省 · 名山', list: [] },
+    hidden: { label: '🗝 隐藏山 · 待定（20 金币）', list: HIDDEN }
   };
 })(window);

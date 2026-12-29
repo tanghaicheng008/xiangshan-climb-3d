@@ -232,6 +232,10 @@
     if (!state.gm) {
       var b = S.getZodiacBonus(state);
       state.supplies = Object.assign({}, kit.supplies);
+      // 新手首局超简单：选定出发装备后仍保留「四种随身补给各 +1」的额外奖励
+      if (state.easyFirst) {
+        ['water', 'snack', 'tea', 'bandage'].forEach(function (k) { state.supplies[k] = (state.supplies[k] || 0) + 1; });
+      }
       state.stamina = S.clamp(kit.startStats.stamina, 0, C.maxStat);
       state.water = S.clamp(kit.startStats.water, 0, C.maxStat);
       state.morale = S.clamp(kit.startStats.morale + (b.startMorale || 0) + (b.moraleBonus || 0), 0, C.maxStat);
@@ -484,7 +488,7 @@
       // 突发灾害：多人联机时由服务器统一广播；单人房间或离线时本地掷出（GM 账号无视所有灾害）
       // 长度 ×2 后按「等效步数」掷灾害（每 lengthMul 步掷一次、冷却 ×lengthMul），
       // 使灾害出现的里程间隔与全程总消耗与加长前保持一致，不因路程翻倍而让难度失控。
-      var canDisaster = !state.gm && (!state.online || state.soloRoom) && !state.disaster &&
+      var canDisaster = !state.gm && !state.easyFirst && (!state.online || state.soloRoom) && !state.disaster &&
         (state.steps - state.lastDisasterStep) >= C.disasterCooldown * lengthMul &&
         (state.steps % lengthMul === 0);
       if (canDisaster) {
@@ -669,6 +673,17 @@
     };
   }
 
+  // 山林遇虎（5% 概率）：无条件下山，直接以 tiger 结局结算（随后播放担架抬下山动画）
+  function tigerDescend(state) {
+    if (!state) return { ok: false, msg: '没有进行中的登山' };
+    state.tigerDown = true;
+    state.disaster = null;
+    state.status.injured = false;
+    state.downed = true;
+    S.addLog(state, '🐅 山林中突然窜出一只老虎！无条件下山，两位救援队员抬起担架把你送下山……', 'bad');
+    return { ok: true, result: settle(state, 'tiger') };
+  }
+
   function useSupply(state, id) {
     if (state.ended) return { ok: false, msg: '本局已结束' };
     if (!state.supplies[id]) return { ok: false, msg: '补给已用完' };
@@ -745,7 +760,9 @@
       gale_blown: '暴风卷落山道，紧急下撤',
       avalanche_buried: '雪崩掩埋，紧急下撤',
       slip_fall: '陡坡失足，滑坠受伤',
-      disaster_rush: '灾害中冒进，失控下撤'
+      disaster_rush: '灾害中冒进，失控下撤',
+      tiger: '遇见老虎，无条件紧急下山',
+      descend: '主动下山离开'
     };
     var descs = {
       summit: '海拔 ' + (mountain ? mountain.altTop : 575) + ' m 的「' + summitName + '」就在脚下，用时 ' +
@@ -762,7 +779,9 @@
       gale_blown: '暴风天气切忌迎风硬冲或直立快走，应压低重心抓住护栏背风慢行，或就近进补给站躲避。',
       avalanche_buried: '雪崩来临时切忌沿雪坡继续硬闯，应立即向侧方横切躲到岩石后，或冲进就近的营地补给站避险。',
       slip_fall: '陡坡、灾害持续或扭伤时严禁加快脚步，请改用慢行 / 稳步，先用补给处理伤势或进站休整。',
-      disaster_rush: '灾害持续期间强行加速极易滑坠，须先避险、休整或进补给站解除灾害再继续攀登。'
+      disaster_rush: '灾害持续期间强行加速极易滑坠，须先避险、休整或进补给站解除灾害再继续攀登。',
+      tiger: '山林里突然窜出一只老虎，按登山安全规则必须无条件立即下山——两位救援队员用担架把你抬回了山脚。',
+      descend: '你主动选择下山离开，救援队员用担架把你安全抬回山脚。'
     };
 
     return {
@@ -827,6 +846,7 @@
     rescueFee: rescueFee,
     rescueInfo: rescueInfo,
     planeRescue: planeRescue,
+    tigerDescend: tigerDescend,
     ALT_THRESHOLDS: ALT_THRESHOLDS,
     ALT_SERVICES: ALT_SERVICES
   };

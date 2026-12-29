@@ -12,11 +12,19 @@
   var scene = 'home', weather = 'sunny', disaster = null;
   var timer = null, step = 0, nextTime = 0, nextBird = 0, nextFire = 0;
   var unavailable = false;
-  // 配乐风格三选一：penta = 原五声音阶山野配乐（默认）；aotai = 受参考页《鳌太线》启发的新曲「松林奇趣」（林间晨曲 + 奇趣游行）；fresh = 新增「清新微风」（空灵玻璃铃音 + 竹笛 + 轻拨弦）
+  // 配乐风格：原三首（penta 山野五声 / aotai 松林奇趣 / fresh 清新微风）+ 十首钢琴与夜间曲目
+  // canon 卡农 / summer 菊次郎的夏天 / moonlight 月光奏鸣曲 / nocturne 夜曲 / kuozhan 搁浅 / dandelion 蒲公英的约定
+  // sunny 晴天 / qilixiang 七里香 / lovebefore 爱在西元前 / nightcruise 夜间巡航
+  var TRACK_NAMES = {
+    penta: '山野五声', aotai: '松林奇趣', fresh: '清新微风',
+    canon: '卡农', summer: '菊次郎的夏天', moonlight: '月光奏鸣曲', nocturne: '夜曲', kuozhan: '搁浅',
+    dandelion: '蒲公英的约定', sunny: '晴天', qilixiang: '七里香', lovebefore: '爱在西元前', nightcruise: '夜间巡航'
+  };
+  var TRACK_ORDER = ['penta', 'aotai', 'fresh', 'canon', 'summer', 'moonlight', 'nocturne', 'kuozhan', 'dandelion', 'sunny', 'qilixiang', 'lovebefore', 'nightcruise'];
   var track = 'penta';
   try {
     var savedTrack = global.localStorage && global.localStorage.getItem('xs_music_track_v1');
-    if (savedTrack === 'aotai' || savedTrack === 'penta' || savedTrack === 'fresh') track = savedTrack;
+    if (savedTrack && TRACK_NAMES[savedTrack]) track = savedTrack;
   } catch (e) { /* 隐私模式忽略 */ }
 
   var PENTA_MAJOR = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00, 987.77];
@@ -104,6 +112,13 @@
   }
 
   function beatDur() {
+    if (PIANO_TRACKS[track]) {
+      var pb = 60 / (PIANO_TRACKS[track].bpm || 72);
+      if (scene === 'disaster') return pb * 0.82;
+      if (scene === 'climb') return pb;
+      if (scene === 'summit') return pb * 0.92;
+      return pb * 1.12;
+    }
     if (track === 'fresh') {
       if (scene === 'disaster') return 0.36;
       if (scene === 'climb') return 0.40;
@@ -482,6 +497,179 @@
   var MELODY_CLIMB = [0, -1, 2, 3, -1, 4, 3, -1, 5, 4, -1, 3, 2, -1, 1, -1];
   var MELODY_SUMMIT = [0, 2, 4, 5, 7, 6, 8, 7, 9, 8, 7, 5, 4, 6, 8, 9];
 
+  // ===== 十首钢琴曲 / 夜间巡航：程序化钢琴音色 + 和弦分解 + 主题旋律（可循环） =====
+  // 每首：bpm / chords（4 小节和弦进行，MIDI 音高）/ melody（calm/climb/summit/danger 四场景 16 拍主题）/ synth（夜间巡航合成器 + 脉冲低音）
+  var PIANO_TRACKS = {
+    canon: {
+      bpm: 68,
+      chords: [[50, 54, 57], [45, 49, 52], [47, 50, 54], [42, 46, 49], [43, 47, 50], [50, 54, 57], [43, 47, 50], [45, 49, 52]],
+      melody: {
+        calm:   [66, 64, 62, 61, 64, 69, 66, 64, 62, 66, 69, 66, 64, 62, 61, 64],
+        climb:  [66, 69, 62, 66, 64, 69, 73, 69, 62, 66, 69, 74, 64, 62, 73, 69],
+        summit: [78, 76, 74, 73, 76, 81, 78, 76, 74, 78, 81, 78, 76, 74, 73, 76],
+        danger: [62, 61, 57, 59, 61, 62, 57, 54, 59, 57, 61, 62, 59, 57, 54, 57]
+      }
+    },
+    moonlight: {
+      bpm: 60,
+      chords: [[49, 52, 56], [49, 52, 56], [44, 47, 51], [44, 47, 51], [49, 52, 56], [42, 45, 49], [44, 47, 51], [49, 52, 56]],
+      melody: {
+        calm:   [56, 61, 64, 68, 64, 61, 56, 61, 64, 68, 73, 68, 64, 61, 56, 61],
+        climb:  [56, 61, 64, 68, 68, 64, 61, 64, 64, 68, 73, 76, 73, 68, 64, 61],
+        summit: [68, 73, 76, 80, 76, 73, 68, 73, 76, 80, 85, 80, 76, 73, 68, 73],
+        danger: [56, 55, 52, 55, 56, 59, 56, 52, 55, 56, 59, 61, 59, 55, 52, 55]
+      }
+    },
+    summer: {
+      bpm: 108,
+      chords: [[48, 52, 55], [48, 52, 55], [45, 48, 52], [47, 50, 55], [48, 52, 55], [52, 55, 59], [45, 48, 52], [47, 50, 55]],
+      melody: {
+        calm:   [67, 71, 74, 76, 74, 71, 67, 64, 67, 71, 74, 79, 76, 74, 71, 67],
+        climb:  [67, 71, 74, 76, 74, 76, 79, 76, 74, 71, 74, 76, 79, 81, 79, 76],
+        summit: [79, 83, 86, 88, 86, 83, 79, 76, 79, 83, 86, 91, 88, 86, 83, 79],
+        danger: [64, 67, 70, 69, 67, 64, 62, 64, 67, 70, 72, 70, 67, 64, 62, 60]
+      }
+    },
+    nocturne: {
+      bpm: 72,
+      chords: [[45, 48, 52], [41, 45, 48], [48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48], [43, 47, 50], [45, 48, 52]],
+      melody: {
+        calm:   [64, 69, 67, 64, 62, 64, 67, 69, 72, 69, 67, 64, 62, 64, 60, 64],
+        climb:  [64, 69, 72, 69, 67, 64, 69, 72, 76, 72, 69, 67, 64, 67, 72, 69],
+        summit: [76, 81, 79, 76, 74, 76, 79, 81, 84, 81, 79, 76, 74, 76, 72, 76],
+        danger: [57, 60, 64, 63, 60, 57, 55, 57, 60, 64, 66, 64, 60, 57, 55, 52]
+      }
+    },
+    kuozhan: {
+      bpm: 74,
+      chords: [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48], [48, 52, 55], [43, 47, 50], [41, 45, 48], [43, 47, 50]],
+      melody: {
+        calm:   [64, 62, 60, 62, 64, 67, 69, 67, 64, 62, 60, 62, 59, 60, 62, 64],
+        climb:  [64, 67, 69, 72, 69, 67, 64, 67, 72, 74, 72, 69, 67, 64, 62, 64],
+        summit: [76, 74, 72, 74, 76, 79, 81, 79, 76, 74, 72, 74, 71, 72, 74, 76],
+        danger: [60, 59, 57, 59, 60, 63, 62, 60, 59, 57, 55, 57, 59, 60, 59, 57]
+      }
+    },
+    dandelion: {
+      bpm: 88,
+      chords: [[41, 45, 48], [48, 52, 55], [38, 41, 45], [46, 50, 53], [41, 45, 48], [48, 52, 55], [43, 47, 50], [48, 52, 55]],
+      melody: {
+        calm:   [65, 69, 72, 74, 72, 69, 65, 69, 72, 74, 77, 74, 72, 69, 65, 67],
+        climb:  [65, 69, 72, 74, 72, 74, 77, 79, 77, 74, 72, 74, 77, 74, 72, 69],
+        summit: [77, 81, 84, 86, 84, 81, 77, 81, 84, 86, 89, 86, 84, 81, 77, 79],
+        danger: [62, 65, 68, 67, 65, 62, 60, 62, 65, 68, 70, 68, 65, 62, 60, 57]
+      }
+    },
+    sunny: {
+      bpm: 84,
+      chords: [[43, 47, 50], [50, 54, 57], [40, 43, 47], [48, 52, 55], [43, 47, 50], [50, 54, 57], [48, 52, 55], [50, 54, 57]],
+      melody: {
+        calm:   [67, 69, 71, 74, 71, 69, 67, 69, 71, 74, 76, 74, 71, 69, 67, 64],
+        climb:  [67, 69, 71, 74, 76, 74, 71, 74, 76, 79, 76, 74, 71, 69, 67, 69],
+        summit: [79, 81, 83, 86, 83, 81, 79, 81, 83, 86, 88, 86, 83, 81, 79, 76],
+        danger: [64, 67, 69, 71, 69, 67, 64, 62, 64, 67, 69, 67, 64, 62, 59, 62]
+      }
+    },
+    qilixiang: {
+      bpm: 76,
+      chords: [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50], [48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]],
+      melody: {
+        calm:   [64, 62, 64, 67, 69, 67, 64, 62, 60, 62, 64, 67, 69, 72, 69, 67],
+        climb:  [64, 67, 69, 72, 74, 72, 69, 67, 69, 72, 74, 76, 72, 69, 67, 64],
+        summit: [76, 74, 76, 79, 81, 79, 76, 74, 72, 74, 76, 79, 81, 84, 81, 79],
+        danger: [57, 55, 57, 60, 62, 60, 57, 55, 52, 55, 57, 60, 62, 60, 57, 55]
+      }
+    },
+    lovebefore: {
+      bpm: 78,
+      chords: [[40, 43, 47], [48, 52, 55], [43, 47, 50], [50, 54, 57], [40, 43, 47], [48, 52, 55], [43, 47, 50], [45, 49, 52]],
+      melody: {
+        calm:   [64, 67, 71, 69, 67, 64, 62, 64, 67, 71, 74, 71, 69, 67, 64, 62],
+        climb:  [64, 67, 71, 74, 76, 74, 71, 67, 69, 71, 74, 76, 79, 76, 74, 71],
+        summit: [76, 79, 83, 81, 79, 76, 74, 76, 79, 83, 86, 83, 81, 79, 76, 74],
+        danger: [55, 59, 62, 60, 59, 55, 52, 55, 59, 62, 64, 62, 59, 55, 52, 50]
+      }
+    },
+    nightcruise: {
+      bpm: 96, synth: true,
+      chords: [[45, 48, 52], [45, 48, 52], [41, 45, 48], [43, 47, 50], [45, 48, 52], [45, 48, 52], [38, 41, 45], [40, 43, 47]],
+      melody: {
+        calm:   [76, 79, 76, 72, 74, 76, 72, 69, 72, 76, 79, 76, 74, 72, 69, 72],
+        climb:  [76, 79, 84, 79, 76, 72, 76, 79, 81, 79, 76, 72, 74, 76, 79, 84],
+        summit: [88, 84, 88, 91, 88, 84, 81, 84, 86, 88, 91, 88, 84, 81, 79, 84],
+        danger: [64, 67, 64, 60, 62, 64, 60, 57, 60, 64, 67, 64, 62, 60, 57, 60]
+      }
+    }
+  };
+
+  // 钢琴音色：三角波基音 + 2/3 次泛音 + 快速锤击起音与长衰减
+  function piano(freq, t, dur, vol) {
+    if (!ac || !musicGain) return;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(vol * 0.42, t + Math.max(0.09, dur * 0.38));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    [[1, 'triangle', 1], [2, 'sine', 0.30], [3, 'sine', 0.12], [4.02, 'sine', 0.05]].forEach(function (h) {
+      var o = ac.createOscillator(), og = ac.createGain();
+      o.type = h[1];
+      o.frequency.setValueAtTime(freq * h[0], t);
+      o.detune && o.detune.setValueAtTime((Math.random() - 0.5) * 4, t);
+      og.gain.value = h[2];
+      o.connect(og); og.connect(g);
+      o.start(t); o.stop(t + dur + 0.08);
+    });
+    g.connect(musicGain); g.connect(reverb);
+  }
+
+  function playStepPiano(i, t) {
+    var tr = PIANO_TRACKS[track];
+    if (!tr) return;
+    var bd = beatDur();
+    var bar = Math.floor(i / 16), beat = i % 16;
+    var sc = scene === 'disaster' ? 'danger' : scene === 'summit' ? 'summit' : scene === 'climb' ? 'climb' : 'calm';
+    var chord = tr.chords[bar % tr.chords.length];
+    var mel = tr.melody[sc] || tr.melody.calm;
+    var note = mel[beat % mel.length];
+    var isCalm = sc === 'calm';
+    var isDanger = sc === 'danger';
+
+    // 和弦铺底与小节根音：每小节第 1 拍低音，随后分解和弦
+    if (beat === 0) {
+      piano(mf(chord[0] - 12), t, bd * 5.2, isCalm ? 0.085 : 0.095);
+      if (tr.synth) pad([mf(chord[0]), mf(chord[1]), mf(chord[2])], t, bd * 15.2, 0.026);
+      else pad([mf(chord[0]), mf(chord[1]), mf(chord[2])], t, bd * 15.2, 0.022);
+    }
+    // 分解和弦：每拍一个和弦音，上行琶音；灾难时改为低沉半音
+    var arp = chord[(beat % 3)] + (beat % 6 < 3 ? 12 : 24);
+    if (tr.synth) {
+      if (beat % 2 === 0) bassPizz(mf(chord[0] - 12 + ((beat / 2) % 2 ? 7 : 0)), t, bd * 1.35, 0.12);
+      if (beat % 2 === 0) glass(mf(arp + 12), t, bd * 1.6, 0.03);
+    } else {
+      if (!isDanger || beat % 2 === 0) piano(mf(arp), t, bd * 1.9, isDanger ? 0.036 : 0.048);
+      if (beat === 0 || beat === 8) piano(mf(chord[0] - 5), t, bd * 2.6, 0.055);
+    }
+    // 主题旋律
+    if (note > 0) {
+      if (isDanger) {
+        if (beat % 2 === 0) piano(mf(note - 12), t, bd * 2.2, 0.07);
+      } else if (isCalm) {
+        piano(mf(note), t, bd * 3.2, 0.085);
+        if (beat % 4 === 0) piano(mf(note + 12), t, bd * 2.4, 0.036);
+      } else if (sc === 'summit') {
+        piano(mf(note + 12), t, bd * 2.6, 0.092);
+        piano(mf(note), t, bd * 2.8, 0.06);
+        if (beat === 0) chime(mf(note + 24), t, 0.045);
+      } else {
+        piano(mf(note), t, bd * 2.4, 0.092);
+        if (beat % 4 === 0) piano(mf(note + 12), t, bd * 1.8, 0.035);
+      }
+    }
+    // 轻柔节拍：钢琴曲保持安静，夜间巡航与登顶更明显
+    if (tr.synth && beat % 4 === 0) drum(t, beat === 0 ? 0.10 : 0.065);
+    if (sc === 'summit' && beat % 4 === 0) drum(t, beat === 0 ? 0.07 : 0.045);
+  }
+
   function playStep(i, t) {
     var bar = Math.floor(i / 16), beat = i % 16;
     var bd = beatDur();
@@ -520,7 +708,8 @@
     if (!ac || ac.state !== 'running' || !enabled) return;
     var horizon = ac.currentTime + 0.9;
     while (nextTime < horizon) {
-      if (track === 'aotai') playStepParade(step, nextTime);
+      if (PIANO_TRACKS[track]) playStepPiano(step, nextTime);
+      else if (track === 'aotai') playStepParade(step, nextTime);
       else if (track === 'fresh') playStepFresh(step, nextTime);
       else playStep(step, nextTime);
       step++;
@@ -634,7 +823,7 @@
   }
 
   function setTrack(id) {
-    var next = id === 'aotai' ? 'aotai' : id === 'fresh' ? 'fresh' : 'penta';
+    var next = TRACK_NAMES[id] ? id : 'penta';
     if (next === track) return track;
     track = next;
     try { global.localStorage && global.localStorage.setItem('xs_music_track_v1', track); } catch (e) { /* 忽略 */ }
@@ -642,12 +831,28 @@
     applyScene();
     return track;
   }
-  function trackName() { return track === 'aotai' ? '松林奇趣' : track === 'fresh' ? '清新微风' : '山野五声'; }
+  function trackName() { return TRACK_NAMES[track] || '山野五声'; }
   function getTrack() { return track; }
 
   function preview() {
     if (!unlock() || !enabled) return false;
     var t = ac.currentTime + 0.08;
+    if (PIANO_TRACKS[track]) {
+      // 钢琴曲 / 夜间巡航试听：主题动机 + 分解和弦
+      var ptr = PIANO_TRACKS[track];
+      var motif = ptr.melody.calm.slice(0, 8);
+      var pbd = 60 / (ptr.bpm || 72);
+      motif.forEach(function (m, i) {
+        if (m > 0) piano(mf(m), t + i * pbd, pbd * 2.6, 0.1);
+      });
+      var chord = ptr.chords[0];
+      for (var ci = 0; ci < 8; ci++) {
+        piano(mf(chord[ci % 3] + (ci % 2 ? 12 : 0)), t + ci * pbd * 0.5, pbd * 1.6, 0.045);
+      }
+      pad([mf(chord[0]), mf(chord[1]), mf(chord[2])], t, pbd * 8, 0.026);
+      if (ptr.synth) { bassPizz(mf(chord[0] - 12), t, pbd * 2, 0.12); glass(mf(chord[2] + 24), t + pbd * 2, 1.4, 0.04); }
+      return true;
+    }
     if (track === 'aotai') {
       // 第二首「松林奇趣」试听：一段轻快俏皮的奇趣游行主题
       var motif = [69, 76, 74, 72, 71, 74, 72, 69];
@@ -686,6 +891,9 @@
     setTrack: setTrack,
     getTrack: getTrack,
     trackName: trackName,
+    TRACK_NAMES: TRACK_NAMES,
+    TRACK_ORDER: TRACK_ORDER,
+    PIANO_TRACKS: PIANO_TRACKS,
     isEnabled: function () { return enabled; },
     isAmbient: function () { return ambEnabled; },
     getVolume: function () { return volume; },

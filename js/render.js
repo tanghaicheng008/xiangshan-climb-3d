@@ -26,7 +26,8 @@
   var MOUNTAIN_GROUPS = [
     { id: 'beijing', label: '🏙 北京 · 15 座' },
     { id: 'sanyue', label: '⛩ 三山五岳 · 8 座' },
-    { id: 'province', label: '🗺 全国 31 省 · 315 座' }
+    { id: 'province', label: '🗺 全国 31 省 · 315 座' },
+    { id: 'hidden', label: '🗝 隐藏山 · 待定' }
   ];
 
   function buildMountains(selectedId, onPick, nav) {
@@ -39,8 +40,10 @@
     // 31 省雪山逐级解锁：未解锁时隐藏（0 次登顶 0 省，1 座 10 省，2 座 20 省，3 座 30 省，5 座 31 省含西藏）
     var unlockedProv = S.unlockedProvinces ? S.unlockedProvinces(S.loadTotalSummits ? S.loadTotalSummits() : 0) : (M.PROVINCES || []).slice();
     var totalSummits = S.loadTotalSummits ? S.loadTotalSummits() : 0;
+    var unlockedHidden = S.loadHiddenUnlocked ? S.loadHiddenUnlocked() : [];
+    var hiddenAll = (M.HIDDEN && M.HIDDEN.length) ? M.HIDDEN : M.LIST.filter(function (m) { return m.group === 'hidden'; });
 
-    // 分组标签：北京 / 三山五岳 / 全国 31 省
+    // 分组标签：北京 / 三山五岳 / 全国 31 省 / 隐藏山
     var tabs = $('mountainTabs');
     if (tabs) {
       tabs.innerHTML = '';
@@ -50,6 +53,8 @@
           label = unlockedProv.length
             ? '🗺 全国 31 省 · 已解锁 ' + unlockedProv.length + '/31'
             : '🗺 全国 31 省 · 🔒 待解锁';
+        } else if (g.id === 'hidden') {
+          label = '🗝 隐藏山 · ' + (unlockedHidden.length ? ('已开启 ' + unlockedHidden.length + '/' + hiddenAll.length) : '待定 🪙' + ((S.HIDDEN_COST) || 20));
         }
         var b = el('button', 'm-group-btn' + (g.id === group ? ' selected' : ''), label);
         b.type = 'button';
@@ -89,12 +94,19 @@
     if (!list.length && group === 'province') {
       var hint = el('div', 'grid-locked');
       hint.appendChild(el('b', '', '🔒 全国 31 省雪山尚未解锁'));
-      hint.appendChild(el('span', '', '目前累计登顶 ' + totalSummits + ' 座 · 已解锁 ' + unlockedProv.length + ' 个省份'));
+      hint.appendChild(el('span', '', '目前累计登顶 ' + totalSummits + ' 座 · 已解锁 ' + unlockedProv.length + ' 个省份（由北向南、由东向西依次解锁）'));
       hint.appendChild(el('span', '', '成功登顶 1 座解锁 10 个省份 · 2 座解锁 20 个 · 3 座解锁 30 个 · 5 座解锁最后的西藏（共 31 省）'));
       grid.appendChild(hint);
     }
+    if (group === 'hidden' && list.length) {
+      var hHint = el('div', 'grid-locked hidden-hint');
+      hHint.appendChild(el('b', '', '🗝 隐藏山 · 待定'));
+      hHint.appendChild(el('span', '', '每座隐藏山需花费 ' + ((S.HIDDEN_COST) || 20) + ' 枚金币开启；已开启 ' + unlockedHidden.length + '/' + list.length + ' 座'));
+      grid.appendChild(hHint);
+    }
     list.forEach(function (m) {
-      var btn = el('button', 'mountain-card' + (m.id === selectedId ? ' selected' : ''));
+      var hiddenLocked = group === 'hidden' && unlockedHidden.indexOf(m.id) < 0;
+      var btn = el('button', 'mountain-card' + (m.id === selectedId ? ' selected' : '') + (hiddenLocked ? ' hidden-locked' : ''));
       btn.type = 'button';
       btn.dataset.mountain = m.id;
       btn.style.setProperty('--sel', m.css || '#d05a3a');
@@ -104,11 +116,17 @@
       top.appendChild(el('span', 'mc-icon', m.icon));
       top.appendChild(el('b', '', m.name));
       btn.appendChild(top);
-      btn.appendChild(el('span', 'mc-alt', m.altTop + ' m'));
-      btn.appendChild(el('span', 'mc-tag', m.tag));
-      btn.appendChild(el('span', 'mc-diff', difficultyStars(m.difficulty)));
-      var fee = D.coinFeeFor ? D.coinFeeFor(m) : 0;
-      if (fee > 0) btn.appendChild(el('span', 'mc-fee', '🪙 进山 ' + fee));
+      if (hiddenLocked) {
+        btn.appendChild(el('span', 'mc-alt', '🔒 未开启'));
+        btn.appendChild(el('span', 'mc-tag', '🪙 ' + ((S.HIDDEN_COST) || 20) + ' 金币开启'));
+        btn.appendChild(el('span', 'mc-diff', '待定'));
+      } else {
+        btn.appendChild(el('span', 'mc-alt', m.altTop + ' m'));
+        btn.appendChild(el('span', 'mc-tag', m.tag));
+        btn.appendChild(el('span', 'mc-diff', difficultyStars(m.difficulty)));
+        var fee = D.coinFeeFor ? D.coinFeeFor(m) : 0;
+        if (fee > 0) btn.appendChild(el('span', 'mc-fee', '🪙 进山 ' + fee));
+      }
       btn.addEventListener('click', function () { onPick(m.id); });
       grid.appendChild(btn);
     });
@@ -176,7 +194,7 @@
     var grid = $('zodiacGrid');
     if (!grid) return;
     grid.innerHTML = '';
-    // 生肖解锁：开局只有一只（默认老虎），每成功登顶一座山解锁一只；未解锁的卡片显示 🔒 不可选
+    // 生肖解锁：开局只有一只（默认机灵鼠），每成功登顶一座山解锁一只；未解锁的卡片显示 🔒 不可选
     var lockedIds = [];
     if (unlocked && Z && Z.ZODIACS) {
       Z.ZODIACS.forEach(function (z) { if (unlocked.indexOf(z.id) < 0) lockedIds.push(z.id); });
@@ -535,8 +553,8 @@
       }
       var zodiacCount = 0;
       for (var zc = 0; zc < shown.length; zc++) if (shown[zc].id !== 'me') zodiacCount++;
-      $('teamCount').textContent = zodiacCount + ' 生肖同行' + (hasGm ? ' · 👑 特权账号加入' : '') +
-        (offDown ? ' · ' + offDown + ' 生肖倒地' : '');
+      $('teamCount').textContent = zodiacCount + ' 位生肖队友同行（随机名）' + (hasGm ? ' · 👑 特权账号加入' : '') +
+        (offDown ? ' · ' + offDown + ' 位倒地' : '');
     }
     $('teamTools').hidden = !online;
   }
@@ -719,8 +737,10 @@
     (cfg.choices || []).forEach(function (c, idx) {
       var btn = el('button', 'choice-btn' + (c.safeChoice ? ' safe-choice' : '') +
         (c.fatalChoice ? ' fatal-choice' : '') + (c.diffClass ? ' diff-' + c.diffClass : '') +
-        (c.retreatChoice ? ' retreat-choice' : '') + (c.descendChoice ? ' descend-choice' : ''));
+        (c.retreatChoice ? ' retreat-choice' : '') + (c.descendChoice ? ' descend-choice' : '') +
+        (c.disabled ? ' disabled' : ''));
       btn.type = 'button';
+      if (c.disabled) btn.setAttribute('aria-disabled', 'true');
       var head = el('div', 'choice-head');
       head.appendChild(el('span', 'choice-num', String(idx + 1)));
       head.appendChild(el('b', '', c.label));
@@ -763,8 +783,8 @@
 
   function renderResult(result, record) {
     var summit = result.outcome === 'summit';
-    var rank = result.rank || 12;
-    var total = result.rankTotal || 12;
+    var rank = result.rank || 24;
+    var total = result.rankTotal || 24;
     var medalEmoji = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '🎖';
     $('resultBadge').textContent = summit ? '登顶领奖台 · 结算' : '操作失误 · 行程结束';
     $('resultBadge').className = 'result-badge ' + (summit ? 'win' : 'lose');
@@ -783,7 +803,7 @@
     if (stageCaption) stageCaption.textContent = summit ? '🏆 站上第 ' + rank + ' 名登讲台' : '⚠ 未登顶 · 已下撤';
     var stageNote = $('stageNote');
     if (stageNote) stageNote.textContent = summit
-      ? '用时 ' + result.minutes + ' 分钟 · ' + result.score + ' 分 · 12 位登山者同台合影'
+      ? '用时 ' + result.minutes + ' 分钟 · ' + result.score + ' 分 · 24 位登山者同台合影'
       : (result.failReason || '调整节奏与操作，再冲一次顶峰');
 
     var items = [
@@ -794,7 +814,8 @@
       ['攀登山峰', (result.mountainName || '香山') + ' · ' + result.altitude + ' m'],
       ['本局难度', result.gm ? ((result.zodiacId === 'hiker' ? '🥾 超级徒步大佬' : '👑 GM 模式') + '（全满 · 无视灾害）') : ((result.difficultyIcon || '🟡') + ' ' + (result.difficultyName || '中等'))],
       ['金币', result.coinsEarned ? ('🪙 +' + result.coinsEarned + '（现有 ' + (result.coinsTotal || 0) + ' 枚）') : ('🪙 现有 ' + (result.coinsTotal || 0) + ' 枚')],
-      ['卡通生肖', result.zodiacName || '山林虎'],
+      ['金币积分', '🏅 ' + (result.coinPoints !== undefined ? result.coinPoints : (result.coinsTotal || 0)) + ' 分'],
+      ['卡通生肖', result.zodiacName || '机灵鼠'],
       ['完成进度', result.progress + '%'],
       ['补给站休整', (result.safeHouses || 0) + ' 次'],
       ['文明值', result.merit],
@@ -839,6 +860,21 @@
             ? (r.minutes + ' 分 · ' + r.score + ' 分') : ('进度 ' + r.progress + '%')));
           board.appendChild(line);
         });
+        // 金币积分排行榜（金币即积分，记录本机历史登顶的金币积分）
+        var boardRows = result.leaderboard || [];
+        if (boardRows.length) {
+          var lbTitle = el('div', 'board-title');
+          lbTitle.appendChild(el('span', '', '🏅 金币积分排行榜'));
+          lbTitle.appendChild(el('small', '', '金币即积分 · 前 ' + Math.min(5, boardRows.length) + ' 名'));
+          board.appendChild(lbTitle);
+          boardRows.slice(0, 5).forEach(function (r, bi) {
+            var line = el('div', 'board-row' + (r.name === result.playerName && r.points === (result.coinPoints !== undefined ? result.coinPoints : result.coinsTotal) ? ' me' : ''));
+            line.appendChild(el('span', 'board-pos', (bi === 0 ? '🥇' : bi === 1 ? '🥈' : bi === 2 ? '🥉' : String(bi + 1))));
+            line.appendChild(el('span', 'board-name', r.name + (r.mountain ? '（' + r.mountain + '）' : '')));
+            line.appendChild(el('span', 'board-meta', '🪙 ' + r.points + ' 分' + (r.minutes ? ' · ' + r.minutes + ' 分' : '')));
+            board.appendChild(line);
+          });
+        }
         board.hidden = false;
       } else board.hidden = true;
     }

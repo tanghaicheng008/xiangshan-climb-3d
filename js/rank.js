@@ -1,4 +1,4 @@
-/* 登顶排名（离线 24 只生肖对手 + 玩家 / 联机成绩排序） */
+/* 登顶排名（离线 23 位随机昵称生肖队友 + 玩家 / 联机成绩排序） */
 (function (global) {
   'use strict';
 
@@ -23,31 +23,35 @@
     return 325 + diff * 10 + Math.max(0, alt - 575) * 0.04;
   }
 
-  // 为 24 只离线生肖同伴（12 生肖各 2 只）生成可复现的预计完赛时间/分数
+  // 为 23 位离线组队生肖队友生成可复现的预计完赛时间/分数；优先采用本局随机昵称与生肖
   function companionPlans(mountain, myZodiacId, seed) {
     var Z = global.XS_ZODIAC;
     var list = Z ? (Z.LIST || Z.ZODIACS || []) : [];
     var base = baseMinutes(mountain);
     var seedNum = hash((mountain && mountain.id ? mountain.id : 'xiangshan') + ':' + (seed || ''));
+    var live = [];
+    try {
+      var N = global.XS_NET;
+      if (N && N.isOnline && !N.isOnline() && N.getPlayers) live = N.getPlayers() || [];
+    } catch (e) { live = []; }
     var plans = [];
     var seq = 0;
-    for (var i = 0; i < list.length; i++) {
-      var z = list[i];
-      for (var copy = 0; copy < 2; copy++) {
-        seq += 1;
-        var jitter = ((hash(z.id + ':' + copy + ':' + seedNum) % 29) - 14) / 100; // ±14%
-        var factor = (SPEED[z.id] || 1.0) + jitter + copy * 0.02;
-        var minutes = Math.max(45, Math.round(base * factor));
-        var score = Math.max(55, Math.min(96, Math.round(96 - (minutes - base * 0.82) * 0.19)));
-        plans.push({
-          id: 'ai_' + z.id + '_' + (copy + 1),
-          name: '登山小白' + seq,
-          zodiacId: z.id,
-          isAI: true,
-          finishMin: minutes,
-          score: score
-        });
-      }
+    for (var i = 0; i < 23; i++) {
+      seq += 1;
+      var comp = live[i] || null;
+      var zid = (comp && comp.zodiacId) || (list[i % Math.max(1, list.length)] || { id: 'rat' }).id;
+      var jitter = ((hash(zid + ':' + i + ':' + seedNum) % 29) - 14) / 100; // ±14%
+      var factor = (SPEED[zid] || 1.0) + jitter + (i % 3) * 0.02;
+      var minutes = Math.max(45, Math.round(base * factor));
+      var score = Math.max(55, Math.min(96, Math.round(96 - (minutes - base * 0.82) * 0.19)));
+      plans.push({
+        id: (comp && comp.id) || ('ai_' + i + '_' + zid),
+        name: (comp && comp.name) || ('山友' + seq),
+        zodiacId: zid,
+        isAI: true,
+        finishMin: minutes,
+        score: score
+      });
     }
     return plans;
   }
@@ -56,14 +60,14 @@
   function buildRanking(result, state, roster) {
     var Z = global.XS_ZODIAC;
     var mountain = global.XS_DATA && global.XS_DATA.current ? global.XS_DATA.current() : null;
-    var myZodiac = state && state.zodiacId ? state.zodiacId : 'tiger';
+    var myZodiac = state && state.zodiacId ? state.zodiacId : 'rat';
     var rows = [];
     var online = !!(state && state.online && !state.soloRoom && roster && roster.length > 1);
 
     rows.push({
       id: 'me',
       name: (result && result.playerName) || '登山者',
-      zodiacName: (result && result.zodiacName) || (Z && Z.byId(myZodiac) ? Z.byId(myZodiac).name : '山林虎'),
+      zodiacName: (result && result.zodiacName) || (Z && Z.byId(myZodiac) ? Z.byId(myZodiac).name : '机灵鼠'),
       isMe: true,
       outcome: result ? result.outcome : 'exhausted',
       minutes: result ? Math.round(result.minutes) : 0,

@@ -17,7 +17,7 @@
     var mountain = D.current ? D.current() : null;
     if (mountainId && mountain && mountain.id !== mountainId) mountain = D.setMountain(mountainId);
     var kit = D.KITS.filter(function (k) { return k.id === kitId; })[0] || D.KITS[1];
-    var zodiac = global.XS_ZODIAC ? global.XS_ZODIAC.byId(zodiacId || 'tiger') : null;
+    var zodiac = global.XS_ZODIAC ? global.XS_ZODIAC.byId(zodiacId || 'rat') : null;
     var b = zodiac ? zodiac.bonus : {};
     var startMorale = clamp(kit.startStats.morale + (b.startMorale || 0) + (b.moraleBonus || 0), 0, C.maxStat);
     // 3% 概率在山腰随机出现「美食嘉年华」：按 F 进入，体力 / 水分 / 兴致全满
@@ -54,8 +54,8 @@
       kitId: kit.id,
       kitName: kit.name,
       kitChosen: isGm,          // 开局是否已在弹窗里选择装备方案（轻装速登 / 稳妥登山 / 重装周全）
-      zodiacId: zodiac ? zodiac.id : 'tiger',
-      zodiacName: zodiac ? zodiac.name : '山林虎',
+      zodiacId: zodiac ? zodiac.id : 'rat',
+      zodiacName: zodiac ? zodiac.name : '机灵鼠',
       gm: isGm,                  // GM / 超级徒步大佬账号：全参数全满、无视灾害、体力 / 水分 / 时间锁定、免费直接上缆车
       playerName: isGm ? gmName : (playerName || '登山小白'),
       online: !!isOnline,
@@ -79,6 +79,8 @@
       rescueUsed: false,        // 本局是否已使用飞机救援（每局限 1 次）
       freeRescueUsed: false,    // 6000 m 以上雪山每局 1 次免费飞机救援是否已用
       rescued: false,           // 本局是否通过飞机救援登顶
+      easyFirst: !isGm && loadTotalSummits() === 0, // 新手第一次玩尽量简单：首局无灾害 / 无老虎 / 额外补给与休整次数
+      easyUsed: false,          // 本局是否已把「简单难度」计入跨局 3 次上限
       supplies: isGm ? { water: 99, snack: 99, tea: 99, bandage: 99 } : Object.assign({}, kit.supplies),
       status: { injured: false },
       disaster: null,           // { id, stepsLeft }
@@ -123,7 +125,8 @@
   // 本山「原地休整」次数上限（按山道长短设定）与剩余次数
   function restLimitOf(state) {
     var m = D.current ? D.current() : null;
-    return m && m.restLimit !== undefined ? m.restLimit : 0;
+    var base = m && m.restLimit !== undefined ? m.restLimit : 0;
+    return base + (state && state.easyFirst ? 2 : 0); // 新手首局额外 +2 次原地休整
   }
   function restsLeft(state) {
     if (!state) return 0;
@@ -273,11 +276,11 @@
   // ===== 累计登顶次数 / 生肖解锁 / 省份解锁 =====
   var TOTAL_SUMMITS_KEY = 'bj_climb_total_summits_v1';
   var ZODIAC_KEY = 'xs_zodiac_unlocked_v1';
-  // 省份解锁顺序：先 25 个非雪山省份 → 再 5 个有雪山的省份（川/滇/甘/青/新）→ 最后西藏（第 5 次登顶解锁）
+  // 省份解锁顺序：从中国北部向南、同纬度带由东向西依次解锁；西藏始终最后（第 5 次登顶解锁）
   var PROVINCE_ORDER = [
-    '北京', '天津', '河北', '山西', '内蒙古', '辽宁', '吉林', '黑龙江', '上海', '江苏',
-    '浙江', '安徽', '福建', '江西', '山东', '河南', '湖北', '湖南', '广东', '广西',
-    '海南', '重庆', '贵州', '陕西', '宁夏', '四川', '云南', '甘肃', '青海', '新疆', '西藏'
+    '黑龙江', '吉林', '内蒙古', '辽宁', '新疆', '北京', '天津', '河北', '山西', '宁夏',
+    '青海', '山东', '甘肃', '陕西', '河南', '江苏', '安徽', '上海', '湖北', '四川',
+    '浙江', '重庆', '江西', '湖南', '贵州', '福建', '云南', '广西', '广东', '海南', '西藏'
   ];
   function unlockedProvinceCount(total) {
     var n = Number(total) || 0;
@@ -319,7 +322,7 @@
     try { global.localStorage.setItem(TOTAL_SUMMITS_KEY, String(v)); } catch (e) { /* 忽略 */ }
     return v;
   }
-  // 生肖解锁：开局只有 1 个（默认山林虎），每登顶一座山解锁 1 个
+  // 生肖解锁：开局只有 1 个（默认机灵鼠），每登顶一座山解锁 1 个
   function loadUnlockedZodiacs() {
     try {
       var raw = global.localStorage.getItem(ZODIAC_KEY);
@@ -328,11 +331,11 @@
         if (Object.prototype.toString.call(arr) === '[object Array]' && arr.length) return arr;
       }
     } catch (e) { /* 忽略 */ }
-    return ['tiger'];
+    return ['rat'];
   }
   function saveUnlockedZodiacs(arr) {
-    try { global.localStorage.setItem(ZODIAC_KEY, JSON.stringify(arr || ['tiger'])); } catch (e) { /* 忽略 */ }
-    return arr || ['tiger'];
+    try { global.localStorage.setItem(ZODIAC_KEY, JSON.stringify(arr || ['rat'])); } catch (e) { /* 忽略 */ }
+    return arr || ['rat'];
   }
   function unlockNextZodiac() {
     var list = loadUnlockedZodiacs().slice();
@@ -347,6 +350,71 @@
     return null;
   }
 
+  // ===== 简单模式最多可选 3 次（跨局记录） =====
+  var SIMPLE_KEY = 'xs_simple_used_v1';
+  var SIMPLE_MAX = 3;
+  function loadSimpleUsed() {
+    try { var v = parseInt(global.localStorage.getItem(SIMPLE_KEY), 10); return (isNaN(v) || v < 0) ? 0 : v; } catch (e) { return 0; }
+  }
+  function addSimpleUse() {
+    var v = Math.min(SIMPLE_MAX, loadSimpleUsed() + 1);
+    try { global.localStorage.setItem(SIMPLE_KEY, String(v)); } catch (e) { /* 忽略 */ }
+    return v;
+  }
+  function simpleLeft() { return Math.max(0, SIMPLE_MAX - loadSimpleUsed()); }
+
+  // ===== 隐藏山：每座 20 金币开启（名称待定） =====
+  var HIDDEN_KEY = 'xs_hidden_unlocked_v1';
+  var HIDDEN_COST = 20;
+  function loadHiddenUnlocked() {
+    try {
+      var raw = global.localStorage.getItem(HIDDEN_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Object.prototype.toString.call(arr) === '[object Array]' ? arr : [];
+    } catch (e) { return []; }
+  }
+  function unlockHidden(id) {
+    var list = loadHiddenUnlocked();
+    if (list.indexOf(id) >= 0) return { ok: true, already: true, list: list };
+    if (loadCoins() < HIDDEN_COST) return { ok: false, msg: '🪙 金币不足：开启隐藏山需要 ' + HIDDEN_COST + ' 枚金币（现有 ' + loadCoins() + ' 枚）' };
+    if (!spendCoins(HIDDEN_COST)) return { ok: false, msg: '🪙 金币不足' };
+    list.push(id);
+    try { global.localStorage.setItem(HIDDEN_KEY, JSON.stringify(list)); } catch (e) { /* 忽略 */ }
+    return { ok: true, list: list };
+  }
+
+  // ===== 排行榜积分（金币积分）：每局登顶后记录玩家金币积分 =====
+  var BOARD_KEY = 'xs_leaderboard_v1';
+  function loadLeaderboard() {
+    try {
+      var raw = global.localStorage.getItem(BOARD_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Object.prototype.toString.call(arr) === '[object Array]' ? arr : [];
+    } catch (e) { return []; }
+  }
+  function recordLeaderboard(entry) {
+    if (!entry) return loadLeaderboard();
+    var list = loadLeaderboard();
+    list.push({
+      name: entry.name || '登山小白',
+      points: Math.max(0, Math.floor(Number(entry.points) || 0)),
+      coins: Math.max(0, Math.floor(Number(entry.coins) || 0)),
+      mountain: entry.mountain || '',
+      minutes: Math.round(Number(entry.minutes) || 0),
+      zodiac: entry.zodiac || '',
+      at: entry.at || ((typeof Date !== 'undefined' && Date.now) ? new Date().toISOString().slice(0, 10) : ''),
+      ts: (typeof Date !== 'undefined' && Date.now) ? Date.now() : 0
+    });
+    list.sort(function (a, b) {
+      if (b.points !== a.points) return b.points - a.points;
+      if (a.minutes !== b.minutes) return a.minutes - b.minutes;
+      return (b.ts || 0) - (a.ts || 0);
+    });
+    if (list.length > 20) list.length = 20;
+    try { global.localStorage.setItem(BOARD_KEY, JSON.stringify(list)); } catch (e) { /* 忽略 */ }
+    return list;
+  }
+
   function normalizeState(s) {
     if (!s) return s;
     if (!s.difficulty) s.difficulty = 'normal';
@@ -358,6 +426,9 @@
     if (s.rescueUsed === undefined) s.rescueUsed = false;
     if (s.freeRescueUsed === undefined) s.freeRescueUsed = false;
     if (s.rescued === undefined) s.rescued = false;
+    if (s.easyFirst === undefined) s.easyFirst = false;
+    if (s.easyUsed === undefined) s.easyUsed = false;
+    if (s.tigerDown === undefined) s.tigerDown = false;
     if (s.kitChosen === undefined) s.kitChosen = true;
     if (s.gm === undefined) s.gm = s.zodiacId === 'gm' || s.zodiacId === 'hiker';
     if (!s.closedHouses) s.closedHouses = {};
@@ -454,6 +525,18 @@
     addTotalSummits: addTotalSummits,
     loadUnlockedZodiacs: loadUnlockedZodiacs,
     saveUnlockedZodiacs: saveUnlockedZodiacs,
-    unlockNextZodiac: unlockNextZodiac
+    unlockNextZodiac: unlockNextZodiac,
+    SIMPLE_KEY: SIMPLE_KEY,
+    SIMPLE_MAX: SIMPLE_MAX,
+    loadSimpleUsed: loadSimpleUsed,
+    addSimpleUse: addSimpleUse,
+    simpleLeft: simpleLeft,
+    HIDDEN_KEY: HIDDEN_KEY,
+    HIDDEN_COST: HIDDEN_COST,
+    loadHiddenUnlocked: loadHiddenUnlocked,
+    unlockHidden: unlockHidden,
+    BOARD_KEY: BOARD_KEY,
+    loadLeaderboard: loadLeaderboard,
+    recordLeaderboard: recordLeaderboard
   };
 })(window);

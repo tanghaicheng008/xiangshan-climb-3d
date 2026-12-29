@@ -1,4 +1,4 @@
-/* 香山登顶记 3D — 联机客户端（SSE，每房间最多 500 人同时在线）与离线 24 只生肖同伴（12 生肖各 2 只）模拟 */
+/* 香山登顶记 3D — 联机客户端（SSE，每房间最多 500 人同时在线）与离线 23 位随机昵称生肖队友模拟（连同玩家共 24 人） */
 (function (global) {
   'use strict';
 
@@ -11,11 +11,23 @@
   var players = [];
   var lastStatePush = 0;
 
-  var AI_NAMES = {
-    rat: '机灵阿鼠', ox: '稳山老牛', tiger: '山林小虎', rabbit: '蹦蹦阿兔',
-    dragon: '云游小龙', snake: '青谷小蛇', horse: '追风阿马', goat: '温绵小羊',
-    monkey: '顽皮阿猴', rooster: '报晓小鸡', dog: '忠伴阿犬', pig: '乐天福猪'
-  };
+  // 23 位组队生肖队友的随机昵称池（每局随机抽取 23 个，不重复）
+  var AI_NAMES = [
+    '山野清风', '云海漫步', '松间小鹿', '背包客阿杰', '晨雾行者', '石阶小跳蛙', '红叶信使', '雪线向导',
+    '峰顶等风', '苔藓小径', '溪畔听松', '岩羊轻步', '竹影行者', '越野小满', '拾光旅人', '野径琴声',
+    '云端漫步', '林间小鹿', '风铃旅人', '月下登山客', '草甸牧云', '山雀与风', '石上清泉', '北纬行者',
+    '徒步阿木', '小满上山', '鹿鸣山涧', '雾里看松', '雪松旅人', '快乐登山家', '山腰烤肠王', '冲锋小分队',
+    '慢慢爬的蜗牛', '野花收集者', '指南针小北', '松果收藏家', '清晨第一缕', '落日山脊线', '溪谷踏歌', '背包里的猫',
+    '板栗小松鼠', '观云小站', '拾级而上', '山风快递员', '不迷路小羊', '峰回路转'
+  ];
+  var COMPANION_COUNT = 23; // 组队生肖队友数量（加上玩家共 24 人）
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
 
   function on(evt, fn) {
     (listeners[evt] = listeners[evt] || []).push(fn);
@@ -59,7 +71,7 @@
     return post('/api/join', {
       room: cfg.room || DEFAULT_ROOM,
       name: cfg.name || DEFAULT_NAME,
-      zodiacId: cfg.zodiacId || 'tiger',
+      zodiacId: cfg.zodiacId || 'rat',
       kitId: cfg.kitId || 'balanced',
       mountainId: cfg.mountainId || 'xiangshan'
     }).then(function (res) {
@@ -127,38 +139,44 @@
     emit('status', { online: false });
   }
 
-  // 离线模式：12 生肖各 2 只，共 24 只卡通生肖 AI 伙伴同行（昵称默认「登山小白」+ 编号）
+  // 离线模式：23 位组队生肖队友同行（连同玩家共 24 人）；昵称每局从昵称池随机抽取，生肖随机（12 生肖至少各 1 位）
   // 规则：每局必抽 1 位生肖在中途倒地（歇几回合再爬起），并在终点前随机抽 2 位生肖倒地（一直躺在冲顶路旁）
   var companions = [];
   var offlinePlan = null;
   function startOfflineCompanions(myZodiacId, mountainId) {
     var Z = global.XS_ZODIAC;
     companions = [];
-    var seq = 0;
-    Z.ZODIACS.forEach(function (z, idx) {
-      for (var copy = 0; copy < 2; copy++) {
-        seq += 1;
-        var pace = 0.62 + ((idx + copy) % 5) * 0.14;
-        companions.push({
-          id: 'ai_' + z.id + '_' + (copy + 1),
-          name: DEFAULT_NAME + seq,
-          zodiacId: z.id,
-          mountainId: mountainId || (global.XS_DATA && global.XS_DATA.current && global.XS_DATA.current().id) || 'xiangshan',
-          progress: 0, // 与玩家统一起跑线：所有生肖都从山脚 0% 出发
-          stamina: 100,
-          water: 100,
-          morale: 100,
-          pace: pace,
-          inSafeHouse: null,
-          ended: false,
-          downed: false,
-          downTicks: 0,
-          downHold: false,
-          downReason: '',
-          online: true
-        });
-      }
-    });
+    var zids = Z.ZODIACS.map(function (z) { return z.id; });
+    var zodiacPool = zids.slice();
+    while (zodiacPool.length < COMPANION_COUNT) zodiacPool.push(zids[Math.floor(Math.random() * zids.length)]);
+    shuffle(zodiacPool);
+    var namePool = shuffle(AI_NAMES.slice());
+    var used = {};
+    for (var idx = 0; idx < COMPANION_COUNT; idx++) {
+      var nm = namePool[idx % namePool.length];
+      if (used[nm]) nm = nm + (idx + 1);
+      used[nm] = true;
+      var zid = zodiacPool[idx];
+      var pace = 0.62 + (idx % 5) * 0.14;
+      companions.push({
+        id: 'ai_' + idx + '_' + zid,
+        name: nm,
+        zodiacId: zid,
+        mountainId: mountainId || (global.XS_DATA && global.XS_DATA.current && global.XS_DATA.current().id) || 'xiangshan',
+        progress: 0, // 与玩家统一起跑线：所有生肖都从山脚 0% 出发
+        stamina: 100,
+        water: 100,
+        morale: 100,
+        pace: pace,
+        inSafeHouse: null,
+        ended: false,
+        downed: false,
+        downTicks: 0,
+        downHold: false,
+        downReason: '',
+        online: true
+      });
+    }
     // 预先随机抽取：第 1 位「中途必倒」，第 2、3 位「终点前随机倒地」
     var ids = companions.map(function (c) { return c.id; });
     for (var i = ids.length - 1; i > 0; i--) {
@@ -307,6 +325,8 @@
 
   global.XS_NET = {
     MAX_PLAYERS: MAX_PLAYERS,
+    COMPANION_COUNT: COMPANION_COUNT,
+    AI_NAMES: AI_NAMES,
     DEFAULT_ROOM: DEFAULT_ROOM,
     DEFAULT_NAME: DEFAULT_NAME,
     probe: probe,

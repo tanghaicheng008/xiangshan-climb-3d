@@ -89,7 +89,8 @@
   var orbitYaw = 0, orbitPitch = 0.14, chaseDistance = 12.0;
   var dragging = false, lastX = 0, lastY = 0;
   var weatherId = 'cloudy', timeMinutes = 0, disasterId = null, weatherBg = 0xd4d9d6;
-  var lightningMesh = null, lightningTimer = 0, flashLight = null, shake = 0;
+  var lightningMesh = null, lightningTimer = 0, flashLight = null, shake = 0, lightningStrikes = 0;
+  var lightningNextAt = 0, lightningUntil = 0; // 用累计时间驱动落雷，避免帧循环被节流时闪电不触发
   var teammateGroup = null, teammates = [], showcase = false, showcaseYaw = 0;
   var fallenGroup = null; // 山道旁倒地的生肖（累倒歇息的路人 + 动态倒地的同行者）
   var cablewayGroup = null, cableCars = []; // 山场索道钢索 / 支架 / 吊椅或吊箱
@@ -101,8 +102,14 @@
   var carnivalGroup = null, carnivalInfo = null, carnivalBalloons = []; // 3% 概率出现的美食嘉年华
   var podiumGroup = null, podiumOn = false, podiumRank = 1, podiumBase = null, podiumSnap = false;
   var landmarkSigns = [];
-  var playerZodiac = 'tiger', playerLabel = '', playerMood = 'normal';
+  var playerZodiac = 'rat', playerLabel = '', playerMood = 'normal';
   var ready = false;
+  // 本轮新增：夜间模式 / 野生动物 / 瀑布 / 吊桥与山洞
+  var baseSun = 1.46, baseHemi = 0.55, baseFog = 0.0058, baseBg = 0x68a4dc, baseGlow = 0.72;
+  var nightOverride = null; // null=按本机时间自动（16:00 后夜间），true/false 供测试强制
+  var wildlifeGroup = null, wildlifeList = [];
+  var waterfallGroup = null, waterfallTex = null, waterfallMist = null;
+  var trailBridgeGroup = null, trailCaveGroup = null, trailFeatures = { bridge: false, cave: false };
 
   // 程序化材质纹理：无需外部图片，给地形、石阶、木屋与云雾增加真实微观细节
   function makeTex(kind, repX, repY) {
@@ -217,7 +224,7 @@
 
     birdGroup = new T.Group();
     var wingMat = new T.MeshBasicMaterial({ color: 0x3d4b42, side: T.DoubleSide, fog: true });
-    for (var b = 0; b < 7; b++) {
+    for (var b = 0; b < 12; b++) {
       var bird = new T.Group();
       var lw = new T.Mesh(new T.PlaneGeometry(0.95, 0.20), wingMat);
       lw.position.x = -0.48; lw.rotation.z = 0.22;
@@ -1446,7 +1453,7 @@
       p.visible = false; scene.add(p); return p;
     }
     weatherParticles.rain = points(950, 0xc6dce8, 0.38, 0.72);
-    weatherParticles.snow = points(1200, 0xf7fbff, 0.48, 0.95);
+    weatherParticles.snow = points(1500, 0xf7fbff, 0.52, 0.96);
     weatherParticles.rocks = points(120, 0x8a7866, 0.82, 0.92);
     weatherParticles.gale = points(680, 0xeadfc8, 0.34, 0.62); // 暴风：横飞的砂尘与碎叶
 
@@ -1542,6 +1549,314 @@
     scene.add(scenicGroup);
   }
 
+  // ===== 夜间模式：每天 16:00 以后环境变黑变暗（月亮、冷色天光、暗蓝雾） =====
+  function isNightNow() {
+    if (nightOverride !== null) return !!nightOverride;
+    try { return new Date().getHours() >= 16; } catch (e) { return false; }
+  }
+  function setNightMode(v) {
+    nightOverride = (v === null || v === undefined) ? null : !!v;
+    if (ready) { applyWeather(weatherId); applyTime(timeMinutes); }
+    return isNightNow();
+  }
+
+  // ===== 山上可爱的野生动物：野猪 / 兔子 / 羚羊 / 鹿 / 老虎 / 熊猫 / 猴子 =====
+  function animalMat(color, emissive) {
+    return new T.MeshStandardMaterial({ color: color, roughness: 0.9, metalness: 0, emissive: emissive || 0x000000, emissiveIntensity: emissive ? 0.35 : 0 });
+  }
+  function addPart(parent, geo, mat, x, y, z, rx, ry, rz, sx, sy, sz) {
+    var m = new T.Mesh(geo, mat);
+    m.position.set(x || 0, y || 0, z || 0);
+    if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+    if (sx !== undefined) m.scale.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  }
+  function makeAnimal(kind) {
+    var g = new T.Group();
+    var bodyGeo = new T.SphereGeometry(1, 10, 8);
+    var legGeo = new T.CylinderGeometry(0.12, 0.14, 0.62, 6);
+    var eyeGeo = new T.SphereGeometry(0.075, 6, 5);
+    var eyeMat = animalMat(0x1c1714);
+    function legs(mat) {
+      [[-0.34, 0.62], [0.34, 0.62], [-0.34, -0.62], [0.34, -0.62]].forEach(function (p) {
+        addPart(g, legGeo, mat, p[0], 0.32, p[1]);
+      });
+    }
+    if (kind === 'rabbit') {
+      var w = animalMat(0xf4f1ea), pk = animalMat(0xf2a7b8);
+      addPart(g, bodyGeo, w, 0, 0.72, 0, 0, 0, 0, 0.52, 0.5, 0.66);
+      addPart(g, bodyGeo, w, 0, 1.18, 0.52, 0, 0, 0, 0.38, 0.36, 0.38);
+      addPart(g, new T.SphereGeometry(1, 8, 6), w, 0.16, 1.75, 0.46, 0.1, 0, -0.15, 0.13, 0.5, 0.1);
+      addPart(g, new T.SphereGeometry(1, 8, 6), w, -0.16, 1.75, 0.46, 0.1, 0, 0.15, 0.13, 0.5, 0.1);
+      addPart(g, new T.SphereGeometry(1, 8, 6), pk, 0.16, 1.72, 0.52, 0.1, 0, -0.15, 0.06, 0.38, 0.06);
+      addPart(g, new T.SphereGeometry(1, 8, 6), pk, -0.16, 1.72, 0.52, 0.1, 0, 0.15, 0.06, 0.38, 0.06);
+      addPart(g, eyeGeo, eyeMat, 0.17, 1.22, 0.86); addPart(g, eyeGeo, eyeMat, -0.17, 1.22, 0.86);
+      addPart(g, new T.SphereGeometry(0.12, 6, 5), pk, 0, 1.12, 0.9);
+      addPart(g, bodyGeo, w, 0, 0.68, -0.66, 0, 0, 0, 0.2, 0.2, 0.2);
+    } else if (kind === 'boar') {
+      var br = animalMat(0x7a5236), sn = animalMat(0x9a6f4e), tw = animalMat(0xfff6e6);
+      addPart(g, bodyGeo, br, 0, 0.82, 0, 0, 0, 0, 0.62, 0.58, 0.95);
+      addPart(g, bodyGeo, br, 0, 0.92, 0.86, 0, 0, 0, 0.42, 0.4, 0.42);
+      addPart(g, new T.CylinderGeometry(0.2, 0.24, 0.34, 8), sn, 0, 0.84, 1.22, Math.PI / 2, 0, 0);
+      addPart(g, new T.ConeGeometry(0.08, 0.28, 6), tw, 0.22, 0.72, 1.18, 0.4, 0, -0.3);
+      addPart(g, new T.ConeGeometry(0.08, 0.28, 6), tw, -0.22, 0.72, 1.18, 0.4, 0, 0.3);
+      addPart(g, new T.ConeGeometry(0.16, 0.3, 6), br, 0.3, 1.28, 0.72, 0, 0, -0.35);
+      addPart(g, new T.ConeGeometry(0.16, 0.3, 6), br, -0.3, 1.28, 0.72, 0, 0, 0.35);
+      addPart(g, eyeGeo, eyeMat, 0.3, 1.02, 1.02); addPart(g, eyeGeo, eyeMat, -0.3, 1.02, 1.02);
+      legs(br);
+    } else if (kind === 'antelope') {
+      var tn = animalMat(0xd8b078), hn = animalMat(0x6f5238), wh = animalMat(0xf8efe0);
+      addPart(g, bodyGeo, tn, 0, 0.98, 0, 0, 0, 0, 0.46, 0.44, 0.82);
+      addPart(g, new T.CylinderGeometry(0.16, 0.18, 0.72, 7), tn, 0, 1.44, 0.55, -0.25, 0, 0);
+      addPart(g, bodyGeo, tn, 0, 1.86, 0.72, 0, 0, 0, 0.28, 0.26, 0.36);
+      addPart(g, new T.ConeGeometry(0.07, 0.62, 6), hn, 0.16, 2.32, 0.68, 0.15, 0, -0.28);
+      addPart(g, new T.ConeGeometry(0.07, 0.62, 6), hn, -0.16, 2.32, 0.68, 0.15, 0, 0.28);
+      addPart(g, new T.ConeGeometry(0.1, 0.2, 6), tn, 0.3, 1.98, 0.74, 0, 0, -0.8);
+      addPart(g, new T.ConeGeometry(0.1, 0.2, 6), tn, -0.3, 1.98, 0.74, 0, 0, 0.8);
+      addPart(g, eyeGeo, eyeMat, 0.17, 1.92, 1.0); addPart(g, eyeGeo, eyeMat, -0.17, 1.92, 1.0);
+      addPart(g, bodyGeo, wh, 0, 1.1, 0.8, 0, 0, 0, 0.16, 0.16, 0.06);
+      legs(tn);
+    } else if (kind === 'deer') {
+      var dr = animalMat(0xa86b3c), sp = animalMat(0xf7ead2), an = animalMat(0x6b4a2e);
+      addPart(g, bodyGeo, dr, 0, 1.1, 0, 0, 0, 0, 0.48, 0.46, 0.84);
+      addPart(g, new T.CylinderGeometry(0.16, 0.2, 0.76, 7), dr, 0, 1.62, 0.58, -0.25, 0, 0);
+      addPart(g, bodyGeo, dr, 0, 2.06, 0.76, 0, 0, 0, 0.3, 0.28, 0.38);
+      addPart(g, new T.CylinderGeometry(0.045, 0.055, 0.55, 5), an, 0.18, 2.52, 0.72, 0.1, 0, -0.3);
+      addPart(g, new T.CylinderGeometry(0.045, 0.055, 0.55, 5), an, -0.18, 2.52, 0.72, 0.1, 0, 0.3);
+      addPart(g, new T.CylinderGeometry(0.035, 0.04, 0.32, 5), an, 0.3, 2.74, 0.72, 0, 0, -0.95);
+      addPart(g, new T.CylinderGeometry(0.035, 0.04, 0.32, 5), an, -0.3, 2.74, 0.72, 0, 0, 0.95);
+      addPart(g, new T.ConeGeometry(0.11, 0.22, 6), dr, 0.34, 2.18, 0.78, 0, 0, -0.85);
+      addPart(g, new T.ConeGeometry(0.11, 0.22, 6), dr, -0.34, 2.18, 0.78, 0, 0, 0.85);
+      addPart(g, eyeGeo, eyeMat, 0.18, 2.12, 1.04); addPart(g, eyeGeo, eyeMat, -0.18, 2.12, 1.04);
+      [[0.28, 1.36, 0.3], [-0.25, 1.32, -0.2], [0.18, 1.42, -0.42], [-0.3, 1.3, 0.5]].forEach(function (p) {
+        addPart(g, new T.SphereGeometry(0.07, 5, 4), sp, p[0], p[1], p[2], 0, 0, 0, 1, 1, 0.5);
+      });
+      legs(dr);
+    } else if (kind === 'tiger') {
+      var og = animalMat(0xf08a24), bk = animalMat(0x2a211c), wt = animalMat(0xfff3e2);
+      addPart(g, bodyGeo, og, 0, 0.86, 0, 0, 0, 0, 0.5, 0.48, 0.92);
+      addPart(g, bodyGeo, og, 0, 1.02, 0.92, 0, 0, 0, 0.4, 0.38, 0.4);
+      addPart(g, bodyGeo, wt, 0, 0.92, 1.16, 0, 0, 0, 0.22, 0.18, 0.2);
+      [-0.3, -0.05, 0.2].forEach(function (z) {
+        addPart(g, new T.BoxGeometry(0.94, 0.09, 0.12), bk, 0, 1.28, z, 0, 0, 0, 1, 1, 0.5);
+      });
+      addPart(g, new T.ConeGeometry(0.13, 0.22, 5), og, 0.28, 1.38, 0.98, 0, 0, -0.3);
+      addPart(g, new T.ConeGeometry(0.13, 0.22, 5), og, -0.28, 1.38, 0.98, 0, 0, 0.3);
+      addPart(g, eyeGeo, eyeMat, 0.19, 1.1, 1.26); addPart(g, eyeGeo, eyeMat, -0.19, 1.1, 1.26);
+      addPart(g, new T.CylinderGeometry(0.09, 0.11, 0.95, 6), og, 0, 1.12, -1.12, Math.PI / 2.4, 0, 0);
+      addPart(g, new T.SphereGeometry(0.14, 6, 5), bk, 0, 1.42, -1.48);
+      legs(og);
+    } else if (kind === 'panda') {
+      var wh2 = animalMat(0xf7f4ec), bl = animalMat(0x262322);
+      addPart(g, bodyGeo, wh2, 0, 0.94, 0, 0, 0, 0, 0.6, 0.56, 0.72);
+      addPart(g, bodyGeo, bl, 0, 1.18, 0, 0, 0, 0, 0.7, 0.18, 0.72);
+      addPart(g, bodyGeo, wh2, 0, 1.42, 0.5, 0, 0, 0, 0.42, 0.4, 0.4);
+      addPart(g, bodyGeo, bl, 0.32, 1.78, 0.44, 0, 0, 0, 0.16, 0.16, 0.14);
+      addPart(g, bodyGeo, bl, -0.32, 1.78, 0.44, 0, 0, 0, 0.16, 0.16, 0.14);
+      addPart(g, bodyGeo, bl, 0.17, 1.46, 0.84, 0, 0, 0.35, 0.13, 0.11, 0.06);
+      addPart(g, bodyGeo, bl, -0.17, 1.46, 0.84, 0, 0, -0.35, 0.13, 0.11, 0.06);
+      addPart(g, eyeGeo, wh2, 0.17, 1.47, 0.9); addPart(g, eyeGeo, wh2, -0.17, 1.47, 0.9);
+      addPart(g, new T.SphereGeometry(0.07, 6, 5), bl, 0, 1.34, 0.9);
+      legs(bl);
+    } else { // monkey
+      var mb = animalMat(0x8a5a36), fc = animalMat(0xe4b68d);
+      addPart(g, bodyGeo, mb, 0, 0.76, 0, 0, 0, 0, 0.44, 0.5, 0.5);
+      addPart(g, bodyGeo, mb, 0, 1.34, 0.1, 0, 0, 0, 0.36, 0.35, 0.36);
+      addPart(g, bodyGeo, fc, 0, 1.3, 0.34, 0, 0, 0, 0.26, 0.24, 0.2);
+      addPart(g, bodyGeo, mb, 0.36, 1.36, 0.08, 0, 0, 0, 0.12, 0.14, 0.08);
+      addPart(g, bodyGeo, mb, -0.36, 1.36, 0.08, 0, 0, 0, 0.12, 0.14, 0.08);
+      addPart(g, new T.CylinderGeometry(0.08, 0.09, 0.7, 6), mb, 0.42, 0.98, 0.2, 0.25, 0, -0.55);
+      addPart(g, new T.CylinderGeometry(0.08, 0.09, 0.7, 6), mb, -0.42, 0.98, 0.2, 0.25, 0, 0.55);
+      addPart(g, eyeGeo, eyeMat, 0.13, 1.38, 0.53); addPart(g, eyeGeo, eyeMat, -0.13, 1.38, 0.53);
+      // 长尾巴
+      for (var tq = 0; tq < 5; tq++) {
+        addPart(g, new T.SphereGeometry(0.1, 6, 5), mb, 0, 0.72 + tq * 0.12, -0.42 - tq * 0.16 - tq * tq * 0.02);
+      }
+      legs(mb);
+    }
+    g.userData.kind = kind;
+    return g;
+  }
+  function buildWildlife() {
+    wildlifeGroup = null;
+    wildlifeList = [];
+    if (!trailCurve || !scene) return;
+    wildlifeGroup = new T.Group();
+    // 7 种可爱动物沿山道错落分布（每座山都有）
+    var plan = [
+      { kind: 'rabbit', t: 0.10, side: 1 }, { kind: 'deer', t: 0.22, side: -1 },
+      { kind: 'boar', t: 0.34, side: 1 }, { kind: 'monkey', t: 0.46, side: 1 },
+      { kind: 'panda', t: 0.58, side: -1 }, { kind: 'antelope', t: 0.70, side: 1 },
+      { kind: 'tiger', t: 0.82, side: -1 }
+    ];
+    var mt = mountain || {};
+    var seed = 0;
+    var key = String(mt.id || 'xiangshan');
+    for (var kk = 0; kk < key.length; kk++) seed = (seed * 31 + key.charCodeAt(kk)) % 9973;
+    plan.forEach(function (pl, i) {
+      var t = clamp(pl.t + ((seed + i * 17) % 9 - 4) * 0.004, 0.04, 0.94);
+      var pt = trailCurve.getPointAt(t);
+      var tan = trailCurve.getTangentAt(t);
+      var ln = Math.hypot(tan.x, tan.z) || 1;
+      var nx = -tan.z / ln, nz = tan.x / ln;
+      var off = 3.2 + ((seed + i * 7) % 5) * 0.45;
+      var px = pt.x + nx * pl.side * off, pz = pt.z + nz * pl.side * off;
+      var obj = makeAnimal(pl.kind);
+      var sc = pl.kind === 'tiger' ? 0.95 : (pl.kind === 'rabbit' ? 0.9 : 1.0);
+      obj.scale.setScalar(sc);
+      obj.position.set(px, heightAt(px, pz) + 0.06, pz);
+      obj.rotation.y = Math.atan2(tan.x, tan.z) + (pl.side > 0 ? -1.1 : 1.1);
+      wildlifeGroup.add(obj);
+      wildlifeList.push({ obj: obj, kind: pl.kind, baseY: obj.position.y, phase: i * 1.37, t: t, side: pl.side });
+    });
+    scene.add(wildlifeGroup);
+  }
+
+  // ===== 瀑布：部分名山（瀑布名山 + 约 1/3 山场）山腰有飞瀑与水雾 =====
+  function strHash(str) {
+    var h = 2166136261;
+    for (var i = 0; i < String(str).length; i++) { h ^= String(str).charCodeAt(i); h = (h * 16777619) >>> 0; }
+    return h;
+  }
+  function mountainHasWaterfall(m) {
+    if (!m) return false;
+    var n = m.name || '';
+    if (n.indexOf('瀑布') >= 0) return true;
+    var famous = ['庐山', '长白山', '黄山', '武夷山', '雁荡山', '云台山', '天目山', '九华山', '三清山', '四姑娘山', '玉龙雪山', '梅里雪山', '贡嘎山', '香山', '峨眉山', '崂山'];
+    if (famous.indexOf(n) >= 0) return true;
+    return (strHash(String(m.id || 'xiangshan')) % 3) === 0;
+  }
+  function makeWaterfallTex() {
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    var cv = document.createElement('canvas'); cv.width = 64; cv.height = 256;
+    var cx = cv.getContext('2d'); if (!cx) return null;
+    cx.clearRect(0, 0, 64, 256);
+    var grd = cx.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0, 'rgba(225,244,255,0.92)'); grd.addColorStop(0.55, 'rgba(158,214,247,0.82)'); grd.addColorStop(1, 'rgba(240,252,255,0.95)');
+    cx.fillStyle = grd;
+    cx.beginPath(); cx.moveTo(18, 0); cx.lineTo(46, 0); cx.lineTo(54, 256); cx.lineTo(10, 256); cx.closePath(); cx.fill();
+    for (var i = 0; i < 26; i++) {
+      cx.strokeStyle = 'rgba(255,255,255,' + (0.25 + Math.random() * 0.5) + ')';
+      cx.lineWidth = 1 + Math.random() * 2.4;
+      var x = 12 + Math.random() * 40, y = Math.random() * 256;
+      cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + (Math.random() - 0.5) * 5, y + 26 + Math.random() * 40); cx.stroke();
+    }
+    var tex = new T.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    return tex;
+  }
+  function buildWaterfall() {
+    waterfallGroup = null; waterfallMist = null; waterfallTex = null;
+    if (!mountain || !mountainHasWaterfall(mountain) || !trailCurve || !scene) return;
+    var seed = strHash(String(mountain.id || 'xiangshan') + ':wf');
+    var t = 0.36 + (seed % 17) * 0.01;
+    var pt = trailCurve.getPointAt(t);
+    var tan = trailCurve.getTangentAt(t);
+    var ln = Math.hypot(tan.x, tan.z) || 1;
+    var nx = -tan.z / ln, nz = tan.x / ln;
+    var side = (seed % 2) ? 1 : -1;
+    var off = 10.5;
+    var bx = pt.x + nx * side * off, bz = pt.z + nz * side * off;
+    var by = heightAt(bx, bz);
+    waterfallGroup = new T.Group();
+    // 岩壁
+    var rockMat = animalMat(0x6f757a);
+    var cliff = new T.Mesh(new T.DodecahedronGeometry(4.2, 0), rockMat);
+    cliff.scale.set(1.15, 1.7, 0.85); cliff.position.set(bx, by + 3.4, bz); waterfallGroup.add(cliff);
+    // 飞瀑水帘
+    waterfallTex = makeWaterfallTex();
+    var wfGeo = new T.PlaneGeometry(3.0, 11.5, 4, 12);
+    var wfMat = new T.MeshBasicMaterial({ map: waterfallTex, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false, color: 0xdff2ff });
+    if (!waterfallTex) wfMat.color = new T.Color(0xbfe4ff);
+    var fall = new T.Mesh(wfGeo, wfMat);
+    fall.position.set(bx - nx * side * 1.2, by + 5.2, bz - nz * side * 1.2);
+    fall.rotation.y = Math.atan2(nx, nz);
+    fall.rotation.x = 0.08;
+    waterfallGroup.add(fall);
+    // 底部水潭与白雾
+    var pool = new T.Mesh(new T.CircleGeometry(2.6, 16), new T.MeshBasicMaterial({ color: 0x5aa7d6, transparent: true, opacity: 0.75 }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(bx - nx * side * 1.4, by + 0.25, bz - nz * side * 1.4);
+    waterfallGroup.add(pool);
+    var n = 45, arr = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) {
+      arr[i * 3] = bx - nx * side * 1.4 + (Math.random() - 0.5) * 4.2;
+      arr[i * 3 + 1] = by + 0.4 + Math.random() * 3.8;
+      arr[i * 3 + 2] = bz - nz * side * 1.4 + (Math.random() - 0.5) * 4.2;
+    }
+    var mg = new T.BufferGeometry(); mg.setAttribute('position', new T.BufferAttribute(arr, 3));
+    waterfallMist = new T.Points(mg, new T.PointsMaterial({ color: 0xf2fbff, size: 0.6, transparent: true, opacity: 0.6, depthWrite: false }));
+    waterfallGroup.add(waterfallMist);
+    waterfallGroup.userData = { fall: fall, pool: pool, bx: bx, bz: bz, by: by };
+    scene.add(waterfallGroup);
+  }
+
+  // ===== 随机加入山道的吊桥与山洞（按山 id 固定） =====
+  function mountainHasBridge(m) { return (strHash(String((m && m.id) || 'x') + ':bridge') % 100) < 45; }
+  function mountainHasCave(m) { return (strHash(String((m && m.id) || 'x') + ':cave') % 100) < 50; }
+  function buildTrailFeatures() {
+    trailBridgeGroup = null; trailCaveGroup = null;
+    trailFeatures = { bridge: mountainHasBridge(mountain), cave: mountainHasCave(mountain) };
+    if (!trailCurve || !scene) return;
+    if (trailFeatures.bridge) {
+      var t = 0.30;
+      var pt = trailCurve.getPointAt(t), tan = trailCurve.getTangentAt(t);
+      var ln = Math.hypot(tan.x, tan.z) || 1, nx = -tan.z / ln, nz = tan.x / ln;
+      var cx = pt.x + nx * 6.5, cz = pt.z + nz * 6.5;
+      var g = new T.Group();
+      var woodMat = animalMat(0x9c6b3e), ropeMat = animalMat(0xd9c08e), postMat = animalMat(0x6b4526);
+      var len = 11, seg = 11;
+      for (var i = 0; i <= seg; i++) {
+        var u = i / seg, along = (u - 0.5) * len;
+        var sag = -Math.sin(u * Math.PI) * 0.65;
+        var px = cx + tan.x / ln * along + nx * 0, pz = cz + tan.z / ln * along;
+        var gy = heightAt(cx, cz);
+        var plank = new T.Mesh(new T.BoxGeometry(1.05, 0.12, 0.86), woodMat);
+        plank.position.set(px, gy + 1.7 + sag, pz);
+        plank.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI / 2;
+        g.add(plank);
+        if (i % 5 === 0) {
+          [-1, 1].forEach(function (sd) {
+            var post = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 2.6, 6), postMat);
+            post.position.set(px - tan.z / ln * sd * 0.85, gy + 2.9, pz + tan.x / ln * sd * 0.85);
+            g.add(post);
+          });
+        }
+      }
+      [-0.85, 0.85].forEach(function (sd) {
+        var pts = [];
+        for (var k = 0; k <= 10; k++) {
+          var u2 = k / 10, along2 = (u2 - 0.5) * len;
+          pts.push(new T.Vector3(cx + tan.x / ln * along2 - tan.z / ln * sd, heightAt(cx, cz) + 3.8 - Math.sin(u2 * Math.PI) * 0.75, cz + tan.z / ln * along2 + tan.x / ln * sd));
+        }
+        var curve = new T.CatmullRomCurve3(pts);
+        var rope = new T.Mesh(new T.TubeGeometry(curve, 18, 0.055, 5, false), ropeMat);
+        g.add(rope);
+      });
+      trailBridgeGroup = g;
+      scene.add(g);
+    }
+    if (trailFeatures.cave) {
+      var t2 = 0.55;
+      var pt2 = trailCurve.getPointAt(t2), tan2 = trailCurve.getTangentAt(t2);
+      var ln2 = Math.hypot(tan2.x, tan2.z) || 1, nx2 = -tan2.z / ln2, nz2 = tan2.x / ln2;
+      var cx2 = pt2.x + nx2 * 6.0, cz2 = pt2.z + nz2 * 6.0;
+      var cg = new T.Group();
+      var rock = animalMat(0x777b74);
+      var arch = new T.Mesh(new T.TorusGeometry(2.6, 0.95, 8, 14, Math.PI), rock);
+      arch.position.set(cx2, heightAt(cx2, cz2) + 0.5, cz2);
+      arch.rotation.y = Math.atan2(nx2, nz2) + Math.PI / 2;
+      cg.add(arch);
+      var hole = new T.Mesh(new T.CircleGeometry(2.05, 18), new T.MeshBasicMaterial({ color: 0x14110e }));
+      hole.position.set(cx2 - nx2 * 0.2, heightAt(cx2, cz2) + 1.25, cz2 - nz2 * 0.2);
+      hole.rotation.y = Math.atan2(nx2, nz2);
+      cg.add(hole);
+      trailCaveGroup = cg;
+      scene.add(cg);
+    }
+  }
+
   function applyWeather(id) {
     weatherId = id || 'cloudy';
     // WoW 光照：强太阳 + 弱环境补光（阴影更蓝更深）+ 天蓝雾色（参考 world-of-claudecraft 的户外光比）
@@ -1560,6 +1875,7 @@
     else if (disasterId === 'avalanche') cfg = { fog: 0.044, bg: 0xd6e2ee, sun: 0.82, hemi: 0.88, rain: false, leaf: 0.06, glow: 0.26 };
     else if (disasterId === 'gale') cfg = { fog: 0.020, bg: 0x7b8890, sun: 0.80, hemi: 0.58, rain: false, leaf: 1.0, glow: 0.24 };
 
+    baseSun = cfg.sun; baseHemi = cfg.hemi; baseFog = cfg.fog; baseBg = cfg.bg; baseGlow = cfg.glow;
     scene.fog.density = cfg.fog;
     weatherBg = cfg.bg;
     scene.fog.color.setHex(cfg.bg);
@@ -1576,7 +1892,8 @@
     if (weatherParticles.gale) weatherParticles.gale.visible = disasterId === 'gale';
     if (cloudGroup) cloudGroup.visible = disasterId !== 'blizzard' && disasterId !== 'avalanche';
     if (birdGroup) birdGroup.visible = !disasterId && weatherId !== 'rain';
-    if (disasterId !== 'lightning') { lightningMesh.visible = false; lightningMesh.branch.visible = false; }
+    // 暴雨与雷电天气都会打雷闪电（暴雨带打雷）
+    if (disasterId !== 'lightning' && disasterId !== 'downpour') { lightningMesh.visible = false; lightningMesh.branch.visible = false; }
   }
 
   function applyDisaster(id) {
@@ -1585,7 +1902,7 @@
     if (disasterId === 'gale') shake = 0.9;
     if (disasterId === 'avalanche') shake = 2.4;
     if (disasterId === 'blizzard') shake = 0.5;
-    if (disasterId === 'lightning') lightningTimer = 0.4;
+    if (disasterId === 'lightning' || disasterId === 'downpour') { lightningTimer = 0.4; lightningNextAt = 0; lightningUntil = 0; }
     if (CH && hiker) CH.setMood(hiker, disasterId ? 'scared' : playerMood);
     if (ready) applyWeather(weatherId);
   }
@@ -1628,6 +1945,33 @@
     }
     var sunDir = sunDisc.position.clone().sub(hp).normalize();
     var warmAmt = smoothstep(0.62, 1.0, t);
+    // ===== 每天 16:00 后夜间模式：环境变黑变暗 =====
+    var night = isNightNow();
+    if (night) {
+      topC.lerp(new T.Color(0x06101f), 0.86);
+      midC.lerp(new T.Color(0x0d1930), 0.84);
+      horC.lerp(new T.Color(0x18263f), 0.76);
+      skyMat.uniforms.topColor.value.copy(topC);
+      skyMat.uniforms.midColor.value.copy(midC);
+      skyMat.uniforms.horizonColor.value.copy(horC);
+      skyMat.uniforms.lowColor.value.copy(new T.Color(0x14213a));
+      skyMat.uniforms.glow.value = 0.30;
+      skyMat.uniforms.sunColor.value.setHex(0xcfe0ff);
+      if (scene && scene.fog) {
+        scene.fog.color.setHex(0x14213a).lerp(horC, 0.25);
+        scene.background.copy(scene.fog.color);
+        scene.fog.density = Math.min(0.06, baseFog * 1.3);
+      }
+      sunLight.intensity = baseSun * 0.42;
+      sunLight.color.setHex(0xa9c0ee);
+      hemiLight.intensity = baseHemi * 0.62;
+      fillLight.intensity = baseSun * 0.06;
+      fillLight.color.setHex(0x7f9bd6);
+      if (sunDisc && sunDisc.material) { sunDisc.material.color.setHex(0xdfe8ff); sunDisc.material.opacity = 0.9; }
+      warmAmt = 0;
+    }
+    try { if (document.body) document.body.classList.toggle('night-mode', night); } catch (e) { /* 忽略 */ }
+    try { var np = document.getElementById('nightPill'); if (np) np.hidden = !night; } catch (e) { /* 忽略 */ }
     if (TOON) TOON.setSun(sunDir, warmAmt);
     if (toonCloudMat && toonCloudMat.uniforms && toonCloudMat.uniforms.uWarm) {
       toonCloudMat.uniforms.uWarm.value = warmAmt;
@@ -1718,10 +2062,10 @@
       kp.needsUpdate = true;
     }
 
-    if (disasterId === 'lightning') {
-      lightningTimer -= dt;
-      if (lightningTimer <= 0) {
-        lightningTimer = 1.4 + Math.random() * 2.6;
+    if (disasterId === 'lightning' || disasterId === 'downpour') {
+      if (!lightningNextAt) lightningNextAt = elapsed + 0.4;
+      if (elapsed >= lightningNextAt) {
+        lightningNextAt = elapsed + (disasterId === 'downpour' ? (1.3 + Math.random() * 2.4) : (1.4 + Math.random() * 2.6));
         var lp2 = lightningMesh.geometry.attributes.position;
         var bx = anchor.x + (Math.random() - 0.5) * 45;
         var bz = anchor.z - 25 - Math.random() * 28;
@@ -1734,16 +2078,23 @@
         for (var br = 0; br < 5; br++) bp.setXYZ(br, bx + (br - 1) * 2, by - 22 - br * 5.2, bz + (Math.random() - 0.5) * 6);
         bp.needsUpdate = true;
         lightningMesh.visible = true; lightningMesh.branch.visible = true;
+        lightningUntil = elapsed + 1.15;
         flashLight.position.set(bx, by - 18, bz);
         flashLight.intensity = 5.2;
         shake = Math.max(shake, 0.55);
+        lightningStrikes += 1;
         if (global.XS_AUDIO) global.XS_AUDIO.play('thunder');
-      } else if (lightningTimer < 1.15) {
+      }
+      if (elapsed < lightningUntil) {
+        lightningMesh.visible = true; lightningMesh.branch.visible = true;
+      } else {
         lightningMesh.visible = false; lightningMesh.branch.visible = false;
-        flashLight.intensity = 0;
+        if (flashLight) flashLight.intensity = 0;
       }
     } else if (flashLight) {
       flashLight.intensity = 0;
+      lightningUntil = 0;
+      lightningNextAt = 0;
     }
 
     // 炊烟上升
@@ -1865,6 +2216,35 @@
     }
     if (waterMesh && waterMesh.material && waterMesh.material.map) {
       waterMesh.material.map.offset.y -= dt * 0.045;
+    }
+    // 野生动物：兔子蹦跳、其他动物轻轻摆头 / 呼吸
+    for (var wi = 0; wi < wildlifeList.length; wi++) {
+      var wl = wildlifeList[wi];
+      var wobj = wl.obj;
+      if (wl.kind === 'rabbit') {
+        var hop = Math.max(0, Math.sin(elapsed * 3.1 + wl.phase));
+        wobj.position.y = wl.baseY + hop * 0.36;
+        wobj.rotation.z = -hop * 0.12;
+      } else if (wl.kind === 'tiger') {
+        wobj.position.y = wl.baseY + Math.sin(elapsed * 1.6 + wl.phase) * 0.04;
+        wobj.rotation.y += Math.sin(elapsed * 0.6 + wl.phase) * dt * 0.25;
+      } else {
+        wobj.position.y = wl.baseY + Math.sin(elapsed * 1.9 + wl.phase) * 0.035;
+        wobj.rotation.z = Math.sin(elapsed * 1.2 + wl.phase) * 0.035;
+      }
+    }
+    // 瀑布：水帘纹理下滑 + 白雾翻涌 + 水面微光
+    if (waterfallGroup) {
+      if (waterfallTex && waterfallTex.offset) waterfallTex.offset.y -= dt * 0.85;
+      if (waterfallMist) {
+        var wmp = waterfallMist.geometry.attributes.position;
+        for (var wm = 0; wm < wmp.count; wm++) {
+          var wy = wmp.getY(wm) + dt * (1.2 + (wm % 3) * 0.5);
+          if (wy > waterfallGroup.userData.by + 4.6) wy = waterfallGroup.userData.by + 0.3;
+          wmp.setXYZ(wm, wmp.getX(wm) + Math.sin(elapsed * 2 + wm) * dt * 0.4, wy, wmp.getZ(wm) + Math.cos(elapsed * 1.7 + wm) * dt * 0.4);
+        }
+        wmp.needsUpdate = true;
+      }
     }
     if (scenicGroup && scenicGroup.visible) {
       for (var i = 0; i < scenicFlames.length; i++) {
@@ -2130,6 +2510,14 @@
     carnivalGroup = null;
     carnivalInfo = null;
     landmarkSigns = [];
+    wildlifeGroup = null;
+    wildlifeList = [];
+    waterfallGroup = null;
+    waterfallTex = null;
+    waterfallMist = null;
+    trailBridgeGroup = null;
+    trailCaveGroup = null;
+    trailFeatures = { bridge: false, cave: false };
     scene = new T.Scene();
     scene.fog = new T.FogExp2(0xd4d9d6, 0.0088);
     scene.background = new T.Color(0xd4d9d6);
@@ -2157,6 +2545,9 @@
     buildRestrooms();
     buildWowProps();
     buildFallenZodiacs();
+    buildWildlife();
+    buildWaterfall();
+    buildTrailFeatures();
     buildPodium();
     buildHiker();
     buildTravelVehicles();
@@ -2346,9 +2737,25 @@
         restrooms: restroomGroup ? restroomGroup.children.length : 0,
         carnival: !!carnivalGroup,
         balloons: carnivalBalloons.length,
-        wheel: !!(carnivalGroup && carnivalGroup.userData.wheel)
+        wheel: !!(carnivalGroup && carnivalGroup.userData.wheel),
+        wildlife: wildlifeList.length,
+        animals: wildlifeList.map(function (w) { return w.kind; }),
+        waterfall: !!waterfallGroup,
+        bridge: !!trailBridgeGroup,
+        cave: !!trailCaveGroup,
+        birds: birdGroup ? birdGroup.children.length : 0,
+        snowVisible: !!(weatherParticles.snow && weatherParticles.snow.visible),
+        lightningActive: disasterId === 'lightning' || disasterId === 'downpour',
+        lightningStrip: !!(lightningMesh && lightningMesh.visible),
+        lightningStrikes: lightningStrikes,
+        birdVisible: !!(birdGroup && birdGroup.visible)
       };
     },
+    isNightMode: isNightNow,
+    setNightMode: setNightMode,
+    hasWaterfall: function () { return mountainHasWaterfall(mountain); },
+    features: function () { return { bridge: trailFeatures.bridge, cave: trailFeatures.cave }; },
+    setPlayerZodiac: function (id) { playerZodiac = id || playerZodiac; },
     setShowcase: function (on) { showcase = !!on; },
     setTime: function (m) { timeMinutes = m; },
     setTravel: setTravel,
