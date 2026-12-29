@@ -428,3 +428,69 @@ js/
 - 本地 `xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 确认一致，排除 `.git` / `.workbuddy`）。
 - **GitHub**：功能提交 `b397a96`（`feat: 提示框去下山离开与随机后退10%、开局装备三选一、难度不写通过率、飞机救援（6000m+首免/7000m+1币）、超级徒步大佬账号、默认登山小白与dust2、2币改房名、离线24生肖、500人房间、首页介绍折叠`，13 个文件）已推送 `origin/main`（`git ls-remote origin HEAD` 核对为 `b397a96`；推送过程中代理多次 502，重试第 5 次成功）。
 - **线上**：用户确认后已用 `workbuddy_sites_deploy` 重新部署 `xiangshan-climb-3d/` 成功（`verified:true`，`sandboxId: itsu7r6mxynowvtuvasjwf7q5zypzst3a3iytxx7`）；分享链接不变：`https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`。curl 核对线上 `index.html` 含 19 处 `?v=20261229b`，带 `sharecode` 拉取线上 `js/main.js`（111484 字节）确认含 `callPlaneRescue / activateHiker / RETREAT_CHANCE / 超级徒步大佬`，线上已更新为第二十一轮版本。
+
+## 二十二、31 省由北向南解锁 · 机灵鼠起 · 23 随机生肖队友 · 简单 80% 限 3 次 · 金币积分榜 · 隐藏山 20 金币待定 · 16 点夜间模式 · 遇虎 5% 无条件下山 · 担架下山动画 · 动物/瀑布/吊桥/山洞 · 13 首配乐 · 原版/仿苹果双界面（2026-12-29）
+
+### 1. 需求
+- 31 省名山初始全部上锁：登顶 1 座解锁 10 省、2 座 20 省、3 座 30 省、5 座解锁西藏最后 1 省；解锁顺序按中国「由北向南、由东向西」。
+- 上来只有一个生肖「机灵鼠」，每登顶一座山解锁一个生肖；离线 23 位组队生肖的昵称随机。
+- 简单难度通关率 80%，跨局最多可选 3 次简单模式。
+- 记录排行榜积分（金币积分）；金币可开启隐藏山，暂定 20 金币一座，隐藏山名称为「待定」。
+- 每天 16:00 以后开启夜间模式（环境变黑变暗）；暴雨要打雷；暴雪要下雪。
+- 下山时要有动画：两位救援队员用担架把玩家抬下山后再进入结算画面。
+- 山上有可爱的野猪、兔子、羚羊、鹿、老虎、熊猫、猴子，天空有鸟；有的山有瀑布、吊桥和山洞。
+- 遇见老虎无条件下山，老虎出现概率 5%；随机在山上加入吊桥和山洞。
+- 新手第一次玩尽量简单。
+- 右上角设计两个 UI：原版 / 仿苹果界面，可随时选择（存档记住）。
+- 背景音乐加入钢琴曲：卡农、菊次郎的夏天、月光奏鸣曲、夜曲、搁浅、蒲公英的约定、晴天、七里香、爱在西元前，以及「夜间巡航」。
+- 保存本地 + 同步 GitHub + 更新线上分享链接。
+
+### 2. 数据与状态（`js/mountains_cn.js` / `js/state.js` / `js/zodiac.js`）
+- `mountains_cn.js`：新增 `HIDDEN` 隐藏山 6 座（`buildProvinceMountain('隐藏山','hd',hi,'待定', 520+hi*160, 31+hi)`），`name = '待定'`、`group = 'hidden'`、`province = '隐藏'`、`icon = '🗝'`、`badge = '隐藏山 · 待定'`、`tag = '隐藏山 · 20 金币开启'`、`summary/safety/introVoice/summitVoice/quote` 均以待定文案，`levelMul 0.96 / diffMul {easy:0.72, hell:1.2}`；`M.HIDDEN = HIDDEN` 并 `push` 进 `M.LIST`（总 329 座）；分组元信息新增 `hidden: { label: '🗝 隐藏山 · 待定（20 金币）', list: HIDDEN }`。
+- `state.js`：
+  - `PROVINCE_ORDER` 31 省顺序：黑龙江、吉林、内蒙古、辽宁、新疆、北京、天津、河北、山西、宁夏、青海、山东、甘肃、陕西、河南、江苏、安徽、上海、湖北、四川、浙江、重庆、江西、湖南、贵州、福建、云南、广西、广东、海南、**西藏**（`unlockedProvinceCount`：0→0，≥5→31，否则 `min(30, n*10)`）。
+  - 简单模式：`SIMPLE_KEY='xs_simple_used_v1'`、`SIMPLE_MAX=3`、`loadSimpleUsed()`、`addSimpleUse()`、`simpleLeft()`。
+  - 隐藏山：`HIDDEN_KEY='xs_hidden_unlocked_v1'`、`HIDDEN_COST=20`、`loadHiddenUnlocked()`、`unlockHidden(id)` → `{ok, already?, list|msg}`（不足 20 币返回「🪙 金币不足：开启隐藏山需要 20 枚金币（现有 N 枚）」；已开启幂等返回 `already:true`）。
+  - 排行榜：`BOARD_KEY='xs_leaderboard_v1'`、`loadLeaderboard()`、`recordLeaderboard(entry)`（字段 `name/points/coins/mountain/minutes/zodiac/at/ts`，按积分降序 → 用时升序 → 时间降序，保留前 20）。
+  - `createState` 新增 `easyUsed:false`（本局是否已计一次简单模式），`restLimitOf(state)` 对 `easyFirst` 额外 +2 次原地休整；`normalizeState` 补齐 `easyUsed`。
+- `zodiac.js`：默认选中 `rat`，`ZODIACS` 12 生肖完整列表不变（`selectedZodiac` 默认值为 `'rat'`）。
+- 存档键总览：`bj_climb_coins_v1`、`bj_climb_total_summits_v1`、`xs_zodiac_unlocked_v1`、`xs_room_name_v1`、`xs_tutorial_v1`、`xs_music_track_v1`、`xs_simple_used_v1`、`xs_hidden_unlocked_v1`、`xs_leaderboard_v1`、`xs_ui_v1`。
+
+### 3. 引擎与 3D 世界（`js/engine.js` / `js/music.js` / `js/world.js`）
+- `engine.js`：`chooseKit` 对 `state.easyFirst` 在非 GM 重置补给后额外给 `water/snack/tea/bandage` 各 +1（与 `startGame` 的首局奖励叠加不丢失）；`canDisaster` 增加 `!state.easyFirst`（新手首局无灾害）；新增 `tigerDescend(state)`（置 `tigerDown = true`、`settle(state, 'tiger')`，结局文案「遇见老虎，无条件紧急下山」与详情「山林里突然窜出一只老虎，按登山安全规则必须无条件立即下山——两位救援队员用担架把你抬回了山脚。」）。
+- `music.js`：新增 `PIANO_TRACKS`（`canon / summer / moonlight / nocturne / kuozhan / dandelion / sunny / qilixiang / lovebefore / nightcruise`）+ 原三首（`penta / aotai / fresh`）共 13 首；`TRACK_NAMES` 中文名、`TRACK_ORDER`；程序化钢琴音色 + 4 小节和弦分解 + 四场景（calm/climb/summit/danger）主题旋律，播完自动循环；`nightcruise` 额外带合成器铺底与脉冲低音；`XS_MUSIC` 导出 `TRACK_ORDER / PIANO_TRACKS`。试听与播放都支持新曲。
+- `world.js`：
+  - 动物：`buildWildlife` 沿山道放置 7 种可爱动物 `rabbit / deer / boar / monkey / panda / antelope / tiger`（`counts().animals` 暴露种类、`wildlife` 为数量），带待机 / 跳动小动画；天空飞鸟 `birdGroup` 12 只；`counts()` 暴露 `birds / birdVisible / wildlife / animals`。
+  - 瀑布：`buildWaterfall` 纹理流动 + 水雾粒子（`counts().waterfall`）；部分山有瀑布（`mountainHasWaterfall` 类哈希判定）。
+  - 吊桥 / 山洞：`mountainHasBridge`（哈希 <45）、`mountainHasCave`（哈希 <50）生成 `trailBridgeGroup / trailCaveGroup`，`counts().bridge / cave` 暴露。
+  - 夜间：`isNightNow()`（本机时间 ≥16:00 视为夜间，支持 `setNightMode(v)` 覆盖供测试），`applyTime` 夜间分支压暗天空 / 雾 / 灯光，切 `document.body.classList.toggle('night-mode', night)` 并直接同步 `#nightPill.hidden`；`XS_WORLD` 导出 `isNightMode / setNightMode / setTime`。
+  - 暴雨 / 雷电：`applyDisaster('downpour' | 'lightning')` 激活降雨水滴与 `lightningActive`；落雷改为**按累计时间 `clock.elapsedTime` 驱动**（`lightningNextAt` 间隔 1.3–3.7 s 暴雨 / 1.4–4.0 s 雷电，`lightningUntil = elapsed + 1.15` 控制闪电折线可见窗口），落雷时 `flashLight.intensity = 5.2`、`shake ≥ 0.55`、`lightningStrikes += 1`、播放 `thunder` 音效；`counts()` 新增 `lightningActive / lightningStrip / lightningStrikes`。暴雪 `snowVisible` 下雪粒子已有。
+  - 性能 / 清理：`buildWildlife / buildWaterfall / buildTrailFeatures` 在山切换时移除旧对象（`wildlifeList / waterfallGroup / trailBridgeGroup / trailCaveGroup` 重置）。
+
+### 4. 界面与控制器（`index.html` / `styles.css` / `js/render.js` / `js/net.js` / `js/main.js`）
+- **版本与结构**：`index.html` 全部 19 处资源升为 `?v=20261230a`；右上角新增 `.ui-switch`（「原版 | 仿苹果」两按钮 `#uiSwitch .ui-switch-btn[data-ui]`）、`#nightPill` 夜间胶囊；声音面板 `#musicTrackBtns` 扩为 13 首；新增 `#stretcherOverlay`（SVG 两位救援队员抬担架下山动画遮罩：`stretcher-stage / svg / text`，`@keyframes stretcherDescend / stretcherSway / rescuerStep`）。
+- **界面皮肤（原版 / 仿苹果）**：`loadUiSkin() / setUiSkin(skin, silent) / getUiSkin()`，写 `document.body.dataset.ui`、存 `xs_ui_v1`、切按钮 `selected / aria-pressed`，`bind()` 启动时恢复并绑定 click；`styles.css` 新增 `body[data-ui="apple"]` 仿苹果皮肤（SF 字体栈、`--maple:#0a84ff`、`--radius:22px`、毛玻璃 `backdrop-filter`、蓝色主按钮、卡片 / 生肖 / 选项 / 难度按钮统一圆角风格）与移动端适配。
+- **夜间模式**：`syncNightUI()` 读 `W.isNightMode()` 切 `body.night-mode` 与 `#nightPill.hidden`，`bind()` 中立即调用并每 20 s `setInterval` 轮询（`nightWatchTimer`），`W.init` 后再次同步；`body.night-mode` 样式压暗 `#world`（`filter: brightness(.78) saturate(.9)`）与顶栏 / 胶囊 / 按钮 / toast。
+- **难度与简单 3 次上限**：`showDifficultyModal` 简单项加「（通关率约 80% · 跨局剩余 N/3 次）」，用尽时加「· 已用完」+ `disabled`；`chooseDifficulty` 在 `easy` 且 `simpleLeft()<=0` 时拒绝并提示、用尽弹窗；选 `easy` 且本局 `!state.easyUsed` → 置 `easyUsed=true` 并 `addSimpleUse()`，日志与 toast 追加「（简单模式剩余 N/3 次）」；`renderModal` 的 `choice-btn` 支持 `disabled` 类与 `aria-disabled`（仍可点击以弹提示）。
+- **新手首局超简单**：`startGame` 建 state 后若 `easyFirst`（非 GM 且总登顶 0）：四种补给各 +1、可用 `easy` 时默认 `difficulty='easy'`、`easyUsed=false`；日志与 toast「🌱 新手首局超简单：本局无灾害、不遇老虎，四种随身补给各 +1，原地休整额外 +2 次，默认按简单难度计费。」`resumeGame` 补齐 `easyUsed / easyFirst / tigerDown` 默认值。
+- **遇虎 5% 无条件下山**：`doAdvance` 在推进结算后、若 `!state.ended && res.kind !== 'result' && paceId !== 'rest' && !state.gm && !state.easyFirst && !state.tigerDown && Math.random() < TIGER_CHANCE(0.05)` 且 `E.tigerDescend` 存在 → 调 `E.tigerDescend(state)`、清灾害、toast「🐅 山林里突然窜出一只老虎！无条件下山…」、`handleResult(tigerRes.result)`；`handleResult` 对 `outcome === 'tiger'` 直接进结算（不提供飞机 / 免死救援）。
+- **担架下山动画 → 结算**：`playStretcher(text, done)` 显示 `#stretcherOverlay`（两位救援队员抬担架下行）、`W.playLocomotion('walk')`、`W.setMood('scared')`、`A.play('step')`，`STRETCHER_MS = 2600` 后隐藏并回调；`finish(result)` 在非登顶且非虎的 `outcome`（`descend` / `fail` 等）先播担架再 `finalize()`，虎结局用专属文案「🐅 山林遇虎 · 无条件下山：两位救援队员用担架把你抬下山…」，主动下山「⛰ 主动下山离开：两位救援队员用担架把你抬下山，随后进入结算…」；`showHome / startGame` 开头 `hideStretcher()`；`descendMountain` 改为 `E.settle(state,'descend',...)` → `finish(res)`（不再直接回首页）；`isFinishing` 改为 `!!finishTimer || stretcherActive`。
+- **金币 = 排行榜积分**：`finish` 设 `result.coinPoints = result.coinsTotal`，登顶时 `S.recordLeaderboard({name, points: coinsTotal, coins: coinsTotal, mountain, minutes, zodiac})` 存入 `result.leaderboard`（未登顶则读取现有榜单）；`updateCoinUI` 文案重写：金币即排行榜积分、每通关 +1、可开启隐藏山（20 枚）/ 免死 / 缆车或飞机救援（1 枚）/ 改房号（2 枚）/ 更换超级徒步大佬（5 枚）。
+- **隐藏山**：`pickMountainGroup('hidden')` 若已有开启的隐藏山直接选中第一座，否则仅重绘卡片；`selectMountain(id, keepGroup)` 对 `group === 'hidden'` 且未开启的调用 `S.unlockHidden`，失败 toast 并返回，成功 `updateCoinUI()` + toast「🗝 已消耗 20 枚金币开启隐藏山「待定（待定）」，剩余 N 枚」；`render` 山卡 `.mountain-card.hidden-locked`、网格提示 `.grid-locked.hidden-hint` 显示已开启数量。
+- **23 位随机生肖队友**：`net.js` 离线生成 23 位队友（随机昵称取自 `N.AI_NAMES` 去重、随机生肖可重复），共 24 人；`render.renderTeam` `#teamCount` 文案「23 位生肖队友同行（随机名）」+ 倒地数；`goOffline / updateNetLabels / selectMountain` 等的在线退出与开局 toast 统一「23 位随机队友 / 23 位随机昵称 / 24 人同行」。
+- **配乐**：`MUSIC_TRACKS` 13 首、`randomizeMusic()` 从 `MU.TRACK_ORDER` 随机；`bindSoundPanel` 对钢琴曲 toast「（钢琴曲 · N BPM · 夜间巡逻合成器铺底）」等；声音面板 `.sound-panel` 限高滚动、`.sp-modes--many` 两列排布 13 首。
+- **文案**：`TUTORIAL_STEPS`、`showHelp`（「✨ 第 22 轮新玩法」11 条 + 配乐 13 首 / 生肖 / 隐藏山 / 简单 3 次 / 担架 / 动物瀑布吊桥山洞 / 5% 遇虎 / 16:00 夜间 / 23 队友 / 双界面）、`home-note`、`index.html` 说明全部同步重写；`README.md` 整篇重写为第二十二轮版。
+- `XS_MAIN` 新增导出：`setUiSkin / getUiSkin / loadUiSkin / playStretcher / hideStretcher / syncNightUI / finish / handleResult / pickMountainGroup / isStretcherActive / getTigerChance / getStretcherMs / getSelectedZodiac / getMusicTracks`；`XS_WORLD.counts()` 新增 `lightningActive / lightningStrip / lightningStrikes`。
+
+### 5. 验证
+- **语法**：全部 JS `node --check` 通过。
+- **单测（临时脚本）**：新增 `xs_round22_test.js` **57/57**（31 省顺序与西藏最后、0/1/2/3/5 座 → 0/10/20/30/31 省、默认机灵鼠、简单 80% 与 `hd1=0.662`、简单 3 次上限、6 座隐藏山「待定 / 20 币 / 幂等」、排行榜排序与保留 20、`easyFirst` 无灾害 + 休整 +2 + GM 非首局、普通局可触发灾害、`normalizeState` 字段、`tigerDescend` 结局 / 担架 / 清灾害、`descend` 结算、23 队友随机名 / 12 生肖可选、23 组队计划、静态检查 `index.html` 19 处 `?v=20261230a`、13 曲目按钮、钢琴曲、CSS 与 main 关键符号）；回归 `xs_difficulty_test.js` 22/22、`xs_round19_test.js` 41/41、`xs_round20_test.js` 46/46、`xs_round21_test.js` 43/43（chooseKit 用例补 `ks.easyFirst=false` 以对齐首局 +1 补给）、`xs_gm_coin_test.js` 39/39。
+- **无头 Edge `cdp-wow-v8-r22.js`（1360×900 + 390×844）** **46/46**，`CONSOLE_ERRORS []`：版本 `?v=20261230a`、4 个分组含「🗝 隐藏山 · 待定 🪙20」、仅机灵鼠可选其余 5 张锁定、金币文案含「金币即排行榜积分 & 隐藏山 20」、24 人 / 23 位生肖队友同行（随机名）且队伍 24 行、首页折叠介绍覆盖新玩法、右上角原版 / 仿苹果切换与持久化、仿苹果皮肤、6 张隐藏山卡片 0/6 与 20 币开启、隐藏山开启后进入 520 m 山、简单 3 次用尽置灰「已用完」、简单 80% 提示、13 首配乐按钮与钢琴曲播放、雨 / 雷 / 雪 / 落雷计数增长（`lightningStrikes` 增量 ≥1）、7 种动物 + 12 只飞鸟 + 瀑布 + 吊桥 + 山洞、遇虎 5% 触发担架动画与 tiger 结算、主动下山担架 → descend 结算、登顶金币积分榜与解锁稳力牛、10 省、夜间模式（`body.night-mode` + `#nightPill`）、手机端 390×844 首页 / 仿苹果 / 装备弹窗 / 游戏中排版正常。
+- **截图目检**：`r22_home_classic / r22_home_apple / r22_night_home / r22_home_hidden_locked / r22_home_hidden_unlocked / r22_difficulty_limit / r22_game_desktop / r22_stretcher_tiger / r22_result_tiger / r22_result_summit / r22_result_descend / r22_mobile_home / r22_mobile_home_apple / r22_mobile_loadout / r22_mobile_game_apple` 均正常；仿苹果蓝色毛玻璃与原版米色纸质风格区分明显；担架遮罩显示两位救援队员抬担架下行与文案；结算页含金币积分 / 解锁生肖 / 解锁 10 省列表。
+- **修复的缺陷**：① `E.chooseKit` 重置补给覆盖了首局 +1 奖励 → 在 `chooseKit` 内重新追加；② `W.setNightMode` 后首页 `#nightPill` 未显示 → `applyTime` 直接同步 `#nightPill.hidden` 并新增 `syncNightUI` + 20 s 轮询；③ 无头环境下 rAF 被节流，原按 `dt` 递减的 `lightningTimer`（dt 上限 0.05）6 秒内累积不足导致落雷不触发 → 改为按 `clock.elapsedTime` 驱动的 `lightningNextAt / lightningUntil`，并新增 `counts().lightningStrikes` 持久计数便于断言。
+
+### 6. 保存（2026-12-29）
+- 本地 `xiangshan-climb-wow/` 为完整开发版；已整目录同步到 GitHub 绑定目录 `xiangshan-climb-3d/`（`diff -rq` 确认一致，排除 `.git` / `.workbuddy`）。
+- **GitHub**：功能提交 `47b86f1`（`feat: 31省由北向南解锁、机灵鼠起、23随机队友、简单80%限3次、金币积分榜、隐藏山20金币待定、16点夜间模式、遇虎5%无条件下山、担架下山动画、动物瀑布吊桥山洞、13首配乐、原版仿苹果双界面`，14 个文件，+1473 / −246）已推送 `origin/main`（`7a032d8..47b86f1  main -> main`，`git ls-remote origin HEAD` 核对为 `47b86f1`）。
+- **线上**：等待用户确认后重新部署 `xiangshan-climb-3d/`（`workbuddy_sites_deploy`），分享链接不变：`https://beijing-mountain-climb-3d.app.workbuddy.host/?sharecode=OH7GEQEE2S`。
+
