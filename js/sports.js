@@ -12,6 +12,13 @@
   var TR = global.XS_TRACKS;
   var RACE_LAPS = 1;
   var MAX_RACERS = 12;
+  // 第三十四轮：所有车手（玩家 + 11 生肖）速度都控制在基准速度的 90%–110%；每辆车每局 10% 概率中途撞车坏在路上；
+  // GM 账号赛车速度 = 其他车的 200%（取其他车中最快者的 2 倍）
+  var RACE_BASE_SPEED = 40;            // 基准速度（显示约 128 km/h）
+  var RACE_SPEED_MIN_MUL = 0.9;        // 90%
+  var RACE_SPEED_MAX_MUL = 1.1;        // 110%
+  var RACE_CRASH_CHANCE = 0.10;        // 每辆车每局 10% 撞车坏在路上的概率
+  var RACE_GM_MUL = 2.0;               // GM 速度 = 其他车的 200%
   var BOXING_SECONDS = 20;
   var CAMERA_MODES = ['chase', 'fpv', 'far'];
   var raceState = null, boxState = null;
@@ -293,36 +300,48 @@
     var racers = [];
     // 最多 12 名选手同场：玩家车 + 11 位生肖车
     var aiCount = Math.max(0, Math.min(MAX_RACERS - 1, 11));
+    // 每辆车本局的撞车计划：10% 概率在赛程 18%–73% 之间的某个位置撞车并坏在路上（GM 玩家车不撞车）
+    var crashChance = (typeof opts.crashChance === 'number') ? opts.crashChance : RACE_CRASH_CHANCE;
+    var isGm = !!opts.gm;
+    function rollCrash() { return Math.random() < crashChance ? (0.18 + Math.random() * 0.55) : 0; }
     var pCar = makeRacer(opts.zodiac || 'rat', 0xe6392f, '1', true);
     built.scene.add(pCar);
-    racers.push({ obj: pCar, u: 0.002, speed: 36, lateral: 0, ai: false, finished: false, finishTime: 0, zodiac: opts.zodiac || 'rat', color: 0xe6392f });
+    racers.push({ obj: pCar, u: 0.002, speed: RACE_BASE_SPEED, baseSpeed: RACE_BASE_SPEED, lateral: 0, ai: false, finished: false, finishTime: 0, zodiac: opts.zodiac || 'rat', color: 0xe6392f, number: '1', name: '你', crashed: false, crashAt: isGm ? 0 : rollCrash() });
     for (var i = 0; i < aiCount; i++) {
       var zid = zodiacs[i % zodiacs.length].id;
       var c = palette[i % palette.length];
       var car = makeRacer(zid, c, String(i + 2), false);
       built.scene.add(car);
       var lane = ((i % 4) - 1.5) * 1.7;
-      var spd = 34 + (i % 7) * 1.4;
+      // 每位生肖车手速度在基准的 90%–110% 之间随机（行驶中每一刻也限制在这个区间内）
+      var spd = RACE_BASE_SPEED * (RACE_SPEED_MIN_MUL + Math.random() * (RACE_SPEED_MAX_MUL - RACE_SPEED_MIN_MUL));
+      var zinfo = (Z && Z.byId) ? Z.byId(zid) : null;
       racers.push({
         obj: car, u: 0.006 + i * 0.0022,
         speed: spd, lateral: lane,
         ai: true, finished: false, finishTime: 0, baseSpeed: spd,
-        lane: lane, phase: i * 0.9, zodiac: zid, color: c
+        lane: lane, phase: i * 0.9, zodiac: zid, color: c,
+        number: String(i + 2), name: zinfo ? zinfo.name : zid,
+        crashed: false, crashAt: rollCrash()
       });
     }
+    var aiMaxSpeed = Math.max.apply(null, racers.slice(1).map(function (v) { return v.baseSpeed; }));
+    var aiMinSpeed = Math.min.apply(null, racers.slice(1).map(function (v) { return v.baseSpeed; }));
     raceState = {
       track: tr, scene: built.scene, curve: built.curve, length: built.length,
       rainbow: built.rainbow, sunDisc: built.sunDisc,
       trees: built.trees, stands: built.stands,
       camera: camera, racers: racers, player: racers[0], lamps: built.lamps,
-      gm: !!opts.gm,
+      gm: isGm, gmSpeed: RACE_GM_MUL * aiMaxSpeed, aiMaxSpeed: aiMaxSpeed, aiMinSpeed: aiMinSpeed,
+      crashCount: 0,
       countdown: 4.2, lightPhase: 'red',
       cameraMode: CAMERA_MODES.indexOf(opts.cameraMode) >= 0 ? opts.cameraMode : 'chase',
       driveMode: opts.driveMode === 'manual' ? 'manual' : 'cruise',
       input: { throttle: false, brake: false, reverse: false, left: false, right: false },
       elapsed: 0, collisions: 0, collisionCooldown: 0, shake: 0,
       done: typeof opts.done === 'function' ? opts.done : null,
-      onTick: typeof opts.onTick === 'function' ? opts.onTick : null
+      onTick: typeof opts.onTick === 'function' ? opts.onTick : null,
+      onEvent: typeof opts.onEvent === 'function' ? opts.onEvent : null
     };
     updateRaceTransforms(0);
     return true;
@@ -357,6 +376,9 @@
   function getRaceStatus() {
     if (!raceState) return null;
     var r = raceState;
+    var ais = r.racers.slice(1);
+    var aiMax = Math.max.apply(null, ais.map(function (v) { return v.baseSpeed || 0; }));
+    var aiMin = Math.min.apply(null, ais.map(function (v) { return v.baseSpeed || 0; }));
     return {
       track: r.track.name, province: r.track.province, lengthKm: r.track.lengthKm,
       progress: Math.round(clamp(r.player.u, 0, 1) * 1000) / 10,
@@ -367,9 +389,28 @@
       countdown: r.countdown > 0 ? Math.ceil(r.countdown - 0.2) : 0,
       lightPhase: r.lightPhase, gm: !!r.gm,
       trees: r.trees || 0, stands: r.stands || 0, lamps: r.lamps ? r.lamps.length : 0,
-      aiSpeedMax: Math.max.apply(null, r.racers.slice(1).map(function (v) { return v.baseSpeed || 0; })),
+      // 速度区间信息（供 HUD / 测试核对）：基准 40，其他车与普通玩家 90%–110%（36–44），GM = 其他车的 200%
+      baseSpeed: RACE_BASE_SPEED, speedMin: RACE_BASE_SPEED * RACE_SPEED_MIN_MUL, speedMax: RACE_BASE_SPEED * RACE_SPEED_MAX_MUL,
+      gmSpeed: r.gmSpeed || 0,
+      gmRatio: r.gmSpeed && aiMax ? Math.round(r.gmSpeed / aiMax * 1000) / 10 : 0,
+      playerSpeedMul: Math.round((r.player.speed / RACE_BASE_SPEED) * 1000) / 1000,
+      aiSpeedMin: aiMin, aiSpeedMax: aiMax,
+      aiSpeeds: ais.map(function (v) { return Math.round(v.speed * 100) / 100; }),
+      crashChance: RACE_CRASH_CHANCE, crashCount: r.crashCount || 0,
+      plannedCrashes: r.racers.filter(function (v) { return v.crashAt > 0; }).length,
+      crashableCount: r.racers.filter(function (v) { return !(v === r.player && r.gm); }).length,
+      crashed: r.racers.filter(function (v) { return v.crashed; }).map(function (v) { return { number: v.number, isPlayer: v === r.player, u: Math.round(v.u * 1000) / 1000 }; }),
+      playerCrashed: !!r.player.crashed,
       rainbowVisible: !!(r.rainbow && r.rainbow.visible)
     };
+  }
+  // 撞车特效：车顶冒出一朵 💥（挂在车身上，随车一起停在原地）
+  function attachCrashFx(v) {
+    try {
+      var sp = labelSprite('💥', '#7a1a12', 2.8, 2.8);
+      sp.position.set(0, 2.9, 0);
+      v.obj.add(sp);
+    } catch (e) { /* 忽略 */ }
   }
   function updateRaceTransforms(dt) {
     var r = raceState;
@@ -382,9 +423,16 @@
       var tg = r.curve.getTangentAt(u).normalize();
       var rt = new T.Vector3().crossVectors(tg, up).normalize();
       v.obj.position.copy(p).addScaledVector(rt, v.lateral);
-      v.obj.position.y = 0.05;
-      v.obj.rotation.y = Math.atan2(-tg.z, tg.x);
-      v.obj.rotation.z = v.ai ? Math.sin(r.elapsed * 2 + v.phase) * 0.018 : 0;
+      if (v.crashed) {
+        // 撞坏在路上的车：歪斜停在赛道上，不再前进
+        v.obj.position.y = 0.02;
+        v.obj.rotation.y = Math.atan2(-tg.z, tg.x) + 0.55;
+        v.obj.rotation.z = 0.26;
+      } else {
+        v.obj.position.y = 0.05;
+        v.obj.rotation.y = Math.atan2(-tg.z, tg.x);
+        v.obj.rotation.z = v.ai ? Math.sin(r.elapsed * 2 + v.phase) * 0.018 : 0;
+      }
     }
     // 相机三视角
     var pl = r.player, pu = clamp(pl.u, 0, 0.99999);
@@ -428,37 +476,61 @@
     r.elapsed += dt;
     r.collisionCooldown = Math.max(0, r.collisionCooldown - dt);
     var pl = r.player;
-    // 玩家速度：GM 恰好是其他车（最快约 42 km/h）的 2 倍 = 100% 更快；刹车 / 后退对 GM 同样管用；普通玩家定速巡航 / 手动油门刹车
-    var target = r.driveMode === 'cruise'
-      ? (r.input.brake ? 0 : (r.gm ? 85 : 50))
-      : (r.gm ? (r.input.brake ? 0 : (r.input.reverse ? -20 : (r.input.throttle ? 85 : 40)))
-        : (r.input.throttle ? 62 : (r.input.reverse ? -14 : (r.input.brake ? 8 : 34))));
-    pl.speed += (target - pl.speed) * Math.min(1, dt * 2.8);
-    var steer = (r.input.right ? 1 : 0) - (r.input.left ? 1 : 0);
+    var base = RACE_BASE_SPEED, lo = base * RACE_SPEED_MIN_MUL, hi = base * RACE_SPEED_MAX_MUL;
+    // 玩家速度：普通玩家定速巡航 100%（40）／手动油门 110%／松油门 90%／刹车 0／后退 -14，全部落在基准 90%–110% 区间；
+    // GM 账号：速度 = 其他车（最快 AI）的 200%；刹车 / 后退对 GM 同样管用
+    var gmTop = r.gmSpeed || hi * RACE_GM_MUL;
+    var target;
     if (r.driveMode === 'cruise') {
-      var tg = r.curve.getTangentAt(clamp(pl.u, 0, 0.99999));
-      // 巡航自动沿赛道中心线微调
-      pl.lateral += (0 - pl.lateral) * Math.min(1, dt * 1.4);
-      void tg;
+      target = r.input.brake ? 0 : (r.gm ? gmTop : base);
+    } else if (r.gm) {
+      target = r.input.brake ? 0 : (r.input.reverse ? -20 : (r.input.throttle ? gmTop : gmTop * 0.8));
     } else {
-      pl.lateral = clamp(pl.lateral + steer * dt * 6.0, -3.6, 3.6);
+      target = r.input.throttle ? hi : (r.input.reverse ? -14 : (r.input.brake ? 0 : lo));
     }
-    if (!pl.finished) {
-      pl.u = clamp(pl.u + (pl.speed * dt) / r.length, 0, 1);
-      if (pl.u >= 1) { pl.finished = true; pl.finishTime = r.elapsed; }
+    var steer = (r.input.right ? 1 : 0) - (r.input.left ? 1 : 0);
+    if (!pl.crashed) {
+      pl.speed += (target - pl.speed) * Math.min(1, dt * 2.8);
+      if (!r.gm && target > 0 && pl.speed > 0) pl.speed = clamp(pl.speed, lo, hi); // 普通玩家行驶速度始终控制在基准 90%–110%
+      if (r.driveMode === 'cruise') {
+        var tg = r.curve.getTangentAt(clamp(pl.u, 0, 0.99999));
+        // 巡航自动沿赛道中心线微调
+        pl.lateral += (0 - pl.lateral) * Math.min(1, dt * 1.4);
+        void tg;
+      } else {
+        pl.lateral = clamp(pl.lateral + steer * dt * 6.0, -3.6, 3.6);
+      }
+      if (!pl.finished) {
+        pl.u = clamp(pl.u + (pl.speed * dt) / r.length, 0, 1);
+        if (pl.u >= 1) { pl.finished = true; pl.finishTime = r.elapsed; }
+      }
     }
-    // 11 位生肖 AI 沿正式赛道跑一圈
+    // 11 位生肖 AI 沿正式赛道跑一圈（速度限制在基准 90%–110%）
     for (var i = 1; i < r.racers.length; i++) {
       var v = r.racers[i];
-      if (v.finished) continue;
+      if (v.finished || v.crashed) continue;
       var wobble = Math.sin(r.elapsed * 0.8 + v.phase) * 0.6;
-      v.speed += (v.baseSpeed + wobble * 3 - v.speed) * Math.min(1, dt * 1.8);
+      v.speed += (clamp(v.baseSpeed + wobble * 3, lo, hi) - v.speed) * Math.min(1, dt * 1.8);
+      v.speed = clamp(v.speed, lo, hi);
       v.u += (v.speed * dt) / r.length;
       v.lateral = clamp(v.lane + Math.sin(r.elapsed * 0.6 + v.phase) * 0.35, -3.6, 3.6);
       if (v.u >= 1) { v.u = 1; v.finished = true; v.finishTime = r.elapsed; }
     }
-    // 车辆碰撞（同圈近距：弹开 + 减速 + 计数；GM 无视碰撞）
-    if (!r.gm && r.collisionCooldown <= 0 && !pl.finished) {
+    // 撞车判定：每辆车到达自己的 crashAt 位置时撞车（每局 10% 概率），坏在路上不再前进（GM 玩家车不撞车）
+    var playerCrashedNow = false;
+    for (var ci = 0; ci < r.racers.length; ci++) {
+      var cv = r.racers[ci];
+      if (cv.crashed || !cv.crashAt || cv.finished) continue;
+      if (cv.u >= cv.crashAt) {
+        cv.crashed = true; cv.u = cv.crashAt; cv.speed = 0;
+        r.crashCount = (r.crashCount || 0) + 1;
+        attachCrashFx(cv);
+        if (r.onEvent) { try { r.onEvent({ type: 'crash', isPlayer: cv === pl, number: cv.number, name: cv.name || (cv === pl ? '你' : ''), zodiac: cv.zodiac, u: Math.round(cv.u * 1000) / 1000 }); } catch (e) { /* 忽略 */ } }
+        if (cv === pl) playerCrashedNow = true;
+      }
+    }
+    // 车辆碰撞（同圈近距：弹开 + 减速 + 计数；GM 无视碰撞；坏在路上的车也挡路）
+    if (!r.gm && r.collisionCooldown <= 0 && !pl.finished && !pl.crashed) {
       for (var j = 1; j < r.racers.length; j++) {
         var o = r.racers[j];
         if (Math.abs(o.u - pl.u) < 0.008 && Math.abs(o.lateral - pl.lateral) < 1.9) {
@@ -466,7 +538,8 @@
           r.collisionCooldown = 0.45;
           r.shake = 0.85;
           pl.speed *= 0.92;
-          o.speed *= 0.88;
+          if (!r.gm && pl.speed > 0) pl.speed = clamp(pl.speed, lo, hi); // 碰撞后普通玩家速度仍不低于基准 90%
+          o.speed = o.crashed ? 0 : clamp(o.speed * 0.88, lo, hi);
           var dir = pl.lateral >= o.lateral ? 1 : -1;
           pl.lateral = clamp(pl.lateral + dir * 0.7, -3.6, 3.6);
           o.lateral = clamp(o.lateral - dir * 0.7, -3.6, 3.6);
@@ -477,10 +550,12 @@
     updateRaceTransforms(dt);
     var status = getRaceStatus();
     if (r.onTick) { try { r.onTick(status); } catch (e) { /* 忽略 */ } }
-    if (pl.finished) {
-      var result = { rank: status.rank, total: status.total, coins: 0,
+    if (pl.finished || playerCrashedNow) {
+      var crashed = !!pl.crashed;
+      var result = { rank: crashed ? r.racers.length : status.rank, total: status.total, coins: 0,
         collisions: r.collisions, seconds: Math.round(r.elapsed * 10) / 10,
-        first: status.rank === 1, track: r.track.name, province: r.track.province, laps: RACE_LAPS };
+        first: !crashed && status.rank === 1, crashed: crashed, crashCount: r.crashCount || 0,
+        track: r.track.name, province: r.track.province, laps: RACE_LAPS };
       var done = r.done;
       cancelRace();
       if (done) done(result);
@@ -683,6 +758,11 @@
   global.XS_SPORTS = {
     RACE_LAPS: RACE_LAPS,
     MAX_RACERS: MAX_RACERS,
+    RACE_BASE_SPEED: RACE_BASE_SPEED,
+    RACE_SPEED_MIN_MUL: RACE_SPEED_MIN_MUL,
+    RACE_SPEED_MAX_MUL: RACE_SPEED_MAX_MUL,
+    RACE_CRASH_CHANCE: RACE_CRASH_CHANCE,
+    RACE_GM_MUL: RACE_GM_MUL,
     BOXING_SECONDS: BOXING_SECONDS,
     CAMERA_MODES: CAMERA_MODES.slice(),
     isActive: function () { return !!(raceState || boxState); },

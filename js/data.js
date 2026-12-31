@@ -45,12 +45,19 @@
     rest:   { label: '原地休整', progress: 0,  stamina: 18, water: -3, morale: 4, minutes: 16 }
   };
 
-  // 三档难度（儿童版）：内部目标通关率 简单 90% / 中等 50% / 地狱 5%（界面不显示百分比）
+  // 三档难度（儿童版）：内部目标通关率 简单 90%（第一次进入游戏）/ 中等 60% / 地狱 5%（界面不显示百分比）
   var DIFFICULTIES = [
     { id: 'easy', name: '简单', icon: '🟢', rate: 90, desc: '体力、水分与时间消耗明显更轻，适合小朋友轻松登山。', tone: 'easy' },
-    { id: 'normal', name: '中等', icon: '🟡', rate: 50, desc: '标准山道消耗，记得及时补给和休息。', tone: 'normal' },
+    { id: 'normal', name: '中等', icon: '🟡', rate: 60, desc: '标准山道消耗，记得及时补给和休息。', tone: 'normal' },
     { id: 'hell', name: '地狱', icon: '🔴', rate: 5, desc: '消耗陡增、容错极低，是勇气大挑战。', tone: 'hell' }
   ];
+  // 儿童版难度系数：直接作为每步体力 / 水分 / 耗时倍率（不叠加山体 levelMul / diffMul）
+  // 以默认香山大样本模拟标定：第一次进入游戏（简单·首局）约 90%、之后简单约 90%、中等约 60%、地狱约 5%
+  var KIDS_DIFF = { easyFirst: 0.87, easy: 0.805, normal: 0.882, hell: 1.032 };
+  function kidsDiffMul(id, easyFirst) {
+    if (id === 'easy' && easyFirst) return KIDS_DIFF.easyFirst; // 第一次进入游戏的「简单」档（首局无灾害等新手保护）
+    return KIDS_DIFF[id] !== undefined ? KIDS_DIFF[id] : KIDS_DIFF.normal;
+  }
   // 难度系数：乘在每座山的 levelMul 上（简单 / 困难系数由模拟标定；单山可用 m.diffMul 覆盖）
   var DIFF_MUL = { easy: 0.78, normal: 0.86, hell: 1.3 };
   function difficultyById(id) {
@@ -63,19 +70,31 @@
       ? mountain.diffMul[k]
       : (DIFF_MUL[k] !== undefined ? DIFF_MUL[k] : 1);
     if (kidsModeOn()) {
-      // 儿童版按目标通关率重新标定（以默认香山模拟标定）：简单约 90%、中等约 50%、地狱约 5%
-      if (k === 'easy') return base * 0.78;
-      if (k === 'normal') return base * 0.905; // 有效系数 ≈0.778
-      if (k === 'hell') return base * 0.70; // 有效系数 ≈0.843
+      // 儿童版引擎直接使用 KIDS_DIFF（见 engine.advance）；这里兜底保证 levelMul × diffFactor 仍等于同一档倍率
+      var lm = (mountain && mountain.levelMul) ? mountain.levelMul : 1;
+      return kidsDiffMul(k) / lm;
     }
     return base;
   }
-  // 儿童版路线长度：第一次爬山路线缩短 30%（约 7 步通关），之后约 10 步通关
+  // 儿童版路线步数：只按山峰海拔分档（稳步攀登恰好走完）——
+  // 3000 米以下 7 步、4000 米以下 8 步、5000 米以下 10 步、6000 米以下 12 步、7000 米以下 14 步、8000 米以下 16 步、8000 米以上 18 步
+  function kidsTargetSteps(mountain) {
+    var m = mountain || (typeof current !== 'undefined' ? current : null);
+    var alt = (m && m.altTop !== undefined) ? m.altTop : 575;
+    if (alt < 3000) return 7;
+    if (alt < 4000) return 8;
+    if (alt < 5000) return 10;
+    if (alt < 6000) return 12;
+    if (alt < 7000) return 14;
+    if (alt < 8000) return 16;
+    return 18;
+  }
+  // 每步进度倍率 = 100 / (稳步每步进度 9 × 目标步数)：稳步恰好目标步数登顶；单步体力 / 水分 / 耗时同倍率放大缩小，全程总预算不变
   function kidsProgressMul() {
     if (!kidsModeOn()) return 1;
-    var S2 = global.XS_STATE;
-    var total = (S2 && S2.loadTotalSummits) ? S2.loadTotalSummits() : 0;
-    return total < 1 ? 1.6 : 1.12;
+    var base = (PACES && PACES.steady && PACES.steady.progress) || 9;
+    // ×(1+1e-9) 消除浮点累加误差：走满目标步数时进度恰好 ≥100（少一步仍差 5%–14%，不会提前登顶）
+    return (100 / (base * kidsTargetSteps())) * (1 + 1e-9);
   }
   // 儿童版：前 2 座山默认只能选简单；登顶 2 座山后开放简单 / 中等 / 地狱
   function kidsModeOn() {
@@ -553,6 +572,10 @@
     DIFFICULTIES: DIFFICULTIES,
     DIFF_MUL: DIFF_MUL,
     kidsProgressMul: kidsProgressMul,
+    kidsTargetSteps: kidsTargetSteps,
+    kidsModeOn: kidsModeOn,
+    KIDS_DIFF: KIDS_DIFF,
+    kidsDiffMul: kidsDiffMul,
     difficultyById: difficultyById,
     diffFactor: diffFactor,
     allowedDifficulties: allowedDifficulties,

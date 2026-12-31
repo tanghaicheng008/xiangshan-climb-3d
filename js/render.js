@@ -315,7 +315,8 @@
     if (b.timeMul) out.push('用时 ' + Math.round((1 - b.timeMul) * 100) + '%');
     if (b.restBonus) out.push('休整 +' + Math.round((b.restBonus - 1) * 100) + '%');
     if (b.disasterResist) out.push('灾害抗性 +' + Math.round(b.disasterResist * 100) + '%');
-    if (b.progressBonus) out.push('每步进度 +' + b.progressBonus);
+    // 儿童版步数固定（按海拔 7–18 步），生肖不再提供每步进度加成，这里也不展示
+    if (b.progressBonus && !(document.body && document.body.classList.contains('kids'))) out.push('每步进度 +' + b.progressBonus);
     if (b.moraleBonus) out.push('初始兴致 +' + b.moraleBonus);
     if (b.safeHouseBonus) out.push('安全屋恢复 +' + Math.round((b.safeHouseBonus - 1) * 100) + '%');
     return out.join(' · ') || '均衡天赋';

@@ -21,7 +21,8 @@
   }
 
   // 统一结算事件 / 分岔 / 补给 / 灾害选项的数值影响
-  function applyEffects(state, effects) {
+  // stepCall=true 表示这是「行走按钮」本身带来的推进（儿童版只有它能改变进度，事件 / 分岔的进度增减不改变总步数）
+  function applyEffects(state, effects, stepCall) {
     if (!effects) return [];
     var messages = [];
     var e = effects;
@@ -30,9 +31,10 @@
     var resist = b.disasterResist || 0;
 
     // 路线长度按 CONFIG.lengthMul 缩放（第二十三轮起为 1 = 原距离的 50%）：事件 / 分岔带来的进度增减同步按比例缩放
-    // 儿童版：第一次爬山路线缩短 30%（约 7 步通关），之后约 10 步通关
+    // 儿童版：每座山步数按海拔分档（7–18 步），进度只由行走按钮（稳步 / 快走 / 慢行）推进
     var kidsMul = (D.kidsProgressMul ? D.kidsProgressMul() : 1);
-    if (e.progress) state.progress = S.clamp(state.progress + e.progress * kidsMul / (C.lengthMul || 1), 0, 100);
+    var kidsNoEventProgress = !!(D.kidsModeOn && D.kidsModeOn()) && !stepCall;
+    if (e.progress && !kidsNoEventProgress) state.progress = S.clamp(state.progress + e.progress * kidsMul / (C.lengthMul || 1), 0, 100);
     // GM 账号：体力 / 水分 / 兴致 / 时间全部锁定，不增不减
     if (e.stamina && !gm) state.stamina = S.clamp(state.stamina + e.stamina, 0, C.maxStat);
     if (e.water && !gm) state.water = S.clamp(state.water + e.water, 0, C.maxStat);
@@ -320,7 +322,8 @@
 
     var mountain = D.current ? D.current() : null;
     // 原地休整次数上限（按山道长短设定，每座山不同）：用尽后不能再休整
-    var restLimit = mountain && mountain.restLimit !== undefined ? mountain.restLimit : 0;
+    // 与状态模块保持同一口径（S.restLimitOf 会加上新手首局额外 +2 次）
+    var restLimit = (S.restLimitOf ? S.restLimitOf(state) : (mountain && mountain.restLimit !== undefined ? mountain.restLimit : 0));
     if (paceId === 'rest' && !state.gm && (state.restUsed || 0) >= restLimit) {
       return { kind: 'noop', blocked: 'restLimit', restLimit: restLimit };
     }
@@ -329,14 +332,23 @@
     // 全国极高海拔名山（>2303 m）在游戏内按北京最高峰同档计算体力消耗，避免 7000–8800 m 峰不可通关
     var effTopAlt = Math.min(topAlt, 2303);
     // 每座山独立难度系数（中等档）+ 所选难度系数（简单 / 地狱）
-    var levelMul = mountain && mountain.levelMul ? mountain.levelMul : 1;
-    if (D.diffFactor) levelMul *= D.diffFactor(mountain, state.difficulty || 'normal');
+    // 儿童版：同一档难度所有名山使用同一消耗倍率（香山大样本标定：第一次简单 90% / 中等 60% / 地狱 5%），不再叠加旧的山体标定
+    var kidsMode = !!(D.kidsModeOn && D.kidsModeOn());
+    var levelMul;
+    if (kidsMode) {
+      levelMul = D.kidsDiffMul ? D.kidsDiffMul(state.difficulty || 'easy', !!state.easyFirst) : 1;
+    } else {
+      levelMul = mountain && mountain.levelMul ? mountain.levelMul : 1;
+      if (D.diffFactor) levelMul *= D.diffFactor(mountain, state.difficulty || 'normal');
+    }
     var heightMul = 1 + Math.log(Math.max(1, effTopAlt / 575)) * 0.07 + Math.max(0, diff - 2) * 0.025;
     var lengthMul = C.lengthMul || 1; // 路线长度系数（第二十三轮起 = 1：所有爬山距离为原来的 50%）
     var crossed = [], passed = [];
     function done(res) { res.landmarks = crossed; res.stations = passed; return res; }
 
-    state.steps += 1;
+    // 儿童版：原地休整不算「一步」（结算里的步数 = 实际攀登步数，按海拔档位 7–18 步走完）
+    var kidsRestOnly = paceId === 'rest' && kidsMode;
+    if (!kidsRestOnly) state.steps += 1;
     if (paceId !== 'rest') state.walkSteps = (state.walkSteps || 0) + 1;
     var seg = S.currentSegment(state);
     var kit = D.KITS.filter(function (k) { return k.id === state.kitId; })[0] || D.KITS[1];
@@ -345,6 +357,7 @@
     var df = C.difficulty || {};
     var gainAlt = Math.min(1400, Math.max(0, seg.to.altitude - (mountain ? mountain.altStart : 150)));
     var altitudeFactor = Math.min(2.5, (1 + gainAlt / 1300) * heightMul);
+    if (kidsMode) altitudeFactor = 1 + (altitudeFactor - 1) * 0.25; // 儿童版海拔差异温和：高山略难一点，简单档每座山都能爬
     var injureMul = state.status.injured ? 1.35 : 1;
     var groupMul = state.groupBonus ? 0.85 : 1;
     state.groupBonus = false;
@@ -371,25 +384,29 @@
         '（本山原地休整 ' + state.restUsed + '/' + restLimit + ' 次）。', 'good');
     } else {
       // 长度系数 lengthMul：每步进度与单步体力 / 水分消耗同比例缩放（总预算不变）；第二十三轮起 lengthMul = 1，距离为原来 50%、时限同步缩短
+      // 儿童版路线步数按海拔分档（7–18 步）：步数越少单步消耗越大、步数越多单步消耗越小，走完全程的总消耗与基准保持一致
+      var kidsStepMul = (D.kidsProgressMul ? D.kidsProgressMul() : 1);
       var svc = state.services || {};
       var svcStamina = (svc.tent ? 0.95 : 1) * (svc.guide ? 0.92 : 1) * (svc.sherpa ? 0.85 : 1) * (svc.team ? 0.80 : 1);
       var svcWater = (svc.guide ? 0.92 : 1) * (svc.sherpa ? 0.85 : 1) * (svc.team ? 0.80 : 1);
       var staminaCost = (5.6 + seg.to.grade * 3.1) * altitudeFactor * pace.staminaMul * w.stamina *
-        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1) * levelMul / lengthMul * svcStamina;
+        kit.staminaMul * injureMul * (b.staminaMul || 1) * groupMul * (df.staminaMul || 1) * levelMul / lengthMul * svcStamina * kidsStepMul * (state.kidsForm || 1);
       var waterCost = (3.4 + seg.to.grade * 1.05) * pace.waterMul * w.water * (b.waterMul || 1) *
-        groupMul * (df.waterMul || 1) * levelMul / lengthMul * svcWater;
+        groupMul * (df.waterMul || 1) * levelMul / lengthMul * svcWater * kidsStepMul;
       var timeCost = (10 + seg.to.grade * 3.2) * pace.timeMul * w.time * kit.timeMul *
-        (b.timeMul || 1) * (df.timeMul || 1) * levelMul;
+        (b.timeMul || 1) * (df.timeMul || 1) * levelMul * kidsStepMul;
 
       var before = state.progress;
       // 进度同样在 applyEffects 内按 lengthMul 缩放，这里传原始值即可（避免重复除）
+      // 儿童版步数固定：忽略生肖的每步进度加成，严格按 9 / 14 / 6 × kidsMul 推进
+      var kidsFixedSteps = !!(D.kidsModeOn && D.kidsModeOn());
       applyEffects(state, {
-        progress: pace.progress + (b.progressBonus || 0),
+        progress: pace.progress + (kidsFixedSteps ? 0 : (b.progressBonus || 0)),
         stamina: -staminaCost,
         water: -waterCost,
         morale: pace.morale + w.morale * 0.35,
         minutes: timeCost
-      });
+      }, true);
       S.addLog(
         state,
         state.gm

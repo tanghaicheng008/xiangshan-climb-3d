@@ -682,6 +682,11 @@
     var ok = SP.startRace(tr, {
       zodiac: selectedZodiac, cameraMode: 'chase', driveMode: 'cruise', gm: isGm,
       onTick: updateRaceHud,
+      onEvent: function (ev) {
+        if (!ev || ev.type !== 'crash') return;
+        if (ev.isPlayer) R.toast('💥 撞车了！你的车撞到护栏坏在路上了…');
+        else R.toast('💥 ' + (ev.name || '生肖小伙伴') + ' 的车撞到护栏，坏在路上了！');
+      },
       done: function (res) { onRaceDone(res); }
     });
     if (!ok) { if ($('raceSetup')) $('raceSetup').hidden = false; if ($('raceLive')) $('raceLive').hidden = true; return; }
@@ -692,12 +697,20 @@
     document.body.dataset.racing = 'done';
     if ($('raceLive')) $('raceLive').hidden = true;
     if ($('raceResult')) $('raceResult').hidden = false;
-    var top3 = res.rank <= 3;
+    var top3 = res.rank <= 3 && !res.crashed;
     var gm = isGmSession();
     if (!isKids() && top3) S.unlockBoxing();
     if (isKids() && gm) S.unlockBoxing();
-    if (res.first) S.addRaceWin();
-    if (top3) {
+    if (res.first && !res.crashed) S.addRaceWin();
+    if (res.crashed) {
+      // 中途撞车：车坏在路上，本局没有跑完
+      if ($('raceResultBadge')) $('raceResultBadge').textContent = '💥 撞车了';
+      if ($('raceResultTitle')) $('raceResultTitle').textContent = '车坏在路上了…';
+      if ($('raceResultDesc')) $('raceResultDesc').textContent = isKids()
+        ? (res.track + ' 一圈赛中撞到了护栏，车坏在路上没能跑完（用时 ' + res.seconds + ' 秒）。别灰心，再来一次一定更棒！')
+        : (res.track + ' 一圈赛中撞到了护栏，车坏在路上未能完赛（用时 ' + res.seconds + ' 秒）。再来一次吧！');
+      if ($('raceToBoxingBtn')) $('raceToBoxingBtn').hidden = isKids() ? !((S.isBoxingUnlocked && S.isBoxingUnlocked()) || gm) : !(S.isBoxingUnlocked && S.isBoxingUnlocked());
+    } else if (top3) {
       if ($('raceResultBadge')) $('raceResultBadge').textContent = res.first ? '🥇 赛车第一名' : '🥉 赛车前三名';
       if ($('raceResultTitle')) $('raceResultTitle').textContent = res.first ? '冠军！第 1 名' : '第 ' + res.rank + ' 名！';
       if ($('raceResultDesc')) $('raceResultDesc').textContent = isKids()

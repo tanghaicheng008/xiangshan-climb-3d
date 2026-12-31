@@ -58,3 +58,20 @@
 - 验证：`Temp/r33_final_verify.js`（390×844 `mobile:false` + 1440×900）：手机首页 4 个按钮同宽 326 对齐、配乐 `penta`（山野无声）、zodiac 常驻；手机普通 4×86×40 对齐无溢出、GM 节奏 86×40 与交通 85×40 对齐无溢出、全屏 `kids-climb-full` 生效；桌面路线子项 0 个可见、8 按钮 4×147×44 同列对齐、全屏生效；`ERRS 0`。另 `r33_e2e.js` 验证休整即时 / 缆车只提示一次 / 补给站无卡顿，`r33_sim2.js` 验证通关率。
 - 资源版本 `?v=kids4`（index.html 20 处）。
 - 发布与保存：本地提交 `2e3535e`；`git push origin main` 因 `tanghaicheng008/china-mountain-kids-3d` 仓库不存在失败（GitHub 连接器建仓 403 无权限），已改用已有仓库 `tanghaicheng008/xiangshan-climb-3d` 的独立分支 `kids-shan-climb` 保存一份（本地已加远端别名 `gh-xiangshan`，后续可 `git push gh-xiangshan main:kids-shan-climb`）；备份 `backups/kids-shan-climb-backup-20261231-2310.zip`；线上已覆盖部署 `https://kids-shan-climb.app.workbuddy.host/?sharecode=VJXHAB4IEA`，线上 index/main/data 字节数与本地一致，线上无头冒烟 0 报错（`?v=kids4` 20 处、山野无声、换山入口、赛车场/拳击馆、4×86×40 对齐、全屏爬山生效）。
+
+
+## 第三十四轮 · 海拔分档步数 / 难度 90·60·5 校准 / 补给站 50% / 下山离开缩小 / 赛车限速与撞车（2026-12-31）
+
+- 步数按海拔固定（data.js `kidsTargetSteps(m)`）：<3000m → 7 步、<4000m → 8 步、<5000m → 10 步、<6000m → 12 步、<7000m → 14 步、<8000m → 16 步、≥8000m → 18 步；`kidsProgressMul()` 改为 `100 / (9 * 目标步数) * (1+1e-9)`，儿童版忽略生肖 `progressBonus`（`render.js` 隐藏该条），事件 / 分岔的进度增减在儿童版不生效（`engine.applyEffects` `stepCall` 标记），只由行走按钮推进 → 各海拔档样本 `min==max==目标步数`。
+- 难度统一模型（data.js）：`KIDS_DIFF = { easyFirst: 0.87, easy: 0.805, normal: 0.882, hell: 1.032 }`；儿童版 `levelMul = D.kidsDiffMul(difficulty, easyFirst)`（不再叠加山体 `levelMul/diffMul`），`diffFactor` 兜底 `kidsDiffMul / levelMul`；`altitudeFactor` 儿童版压缩 `1 + (af-1)*0.25`；`state.kidsForm = 0.92–1.08` 每局随机起伏做平滑（旧 7 步下系数 0.745/0.746 之间通关率 100%→83% 的跃迁已消除）。`DIFFICULTIES.normal.rate` 50→60。
+- 模拟（`Temp/r34_sim.js all`，香山 300–400 局，策略：体力/水分<45 补给、受伤贴、兴致<35 喝茶、体力<38 且可休整则休整、否则稳步）：首局简单 90.7%、之后简单 89%、中等 61.3%、地狱 5.5%；步数 7/8/10/12/14/16/18 全部精确；修复 `engine.advance` 休整上限用 `mountain.restLimit` 而非 `S.restLimitOf(state)` 的 bug。
+- 补给站：`CONFIG.stationClosedChance: 0.5`（已是 50% 关门 = 50% 开门，核对未改）。
+- 爬山界面「⛰ 下山离开」`#kidsDescendBtn` 缩小约 10%（styles.css 末尾）：桌面 128×46 → 115×41（min-width 115 / min-height 41 / padding 9 16 / 字号 14.5）；手机 118×44 → 106×40（min-width 101 / padding 8 12 / 字号 14），实测无溢出、不压 HUD。
+- 赛车模式（sports.js）：
+  - 常量 `RACE_BASE_SPEED=40`、`RACE_SPEED_MIN_MUL=0.9`、`RACE_SPEED_MAX_MUL=1.1`、`RACE_CRASH_CHANCE=0.10`、`RACE_GM_MUL=2.0`，并从 `XS_SPORTS` 导出。
+  - 普通玩家巡航 100%（40）／手动油门 110%（44）、松油 90%（36）、刹车 0、后退 -14，行驶中与碰撞后都 `clamp` 在 36–44；11 位 AI 车手 `baseSpeed = 40×(0.9+rand×0.2)`，行驶中 `clamp(...,36,44)`；GM 账号 `gmSpeed = 2 × aiMaxSpeed`，巡航 / 油门 / 松油均 ≈ 其他车 200%，刹车与后退同样有效，且 GM 不撞车、无视车辆碰撞。
+  - 撞车：每辆车开局 `rollCrash()`（10% 概率，撞车位置 `0.18–0.73` 赛程随机），到达后歪斜停在路上（`attachCrashFx` 车顶 💥，`updateRaceTransforms` 倾斜姿态，不再前进）；`onEvent({type:'crash'})` → `main.js` toast 提示；玩家撞车立即结束，`result.crashed=true / rank=total / first=false`，结算卡显示「💥 撞车了 / 车坏在路上了…」（儿童版激励文案）。
+  - `getRaceStatus()` 新增 `baseSpeed/speedMin/speedMax/gmSpeed/gmRatio/playerSpeedMul/aiSpeedMin/aiSpeedMax/aiSpeeds/crashChance/crashCount/plannedCrashes/crashableCount/crashed/playerCrashed`。
+- 验证（`Temp/r34_race2.js`，无头页面内同步 tick + 关闭渲染加速）：常量 40/0.9/1.1/0.1/2；普通巡航玩家 0.90–1.00、AI 全程 36–44 越界 0 次；GM `gmRatio=200`、巡航 2.00×（1.00–2.19）、手动油门 2.18×；普通手动 松油 0.90 / 油门 1.084 / 刹车 0；撞车样本 150 局 1800 辆 174 辆（9.7%）、GM 40 局 440 辆 45 辆（10.2%），平均每局约 1.1 辆；玩家撞车 `crashed:true rank 12/12 first:false`、7 次撞车事件含 1 次 `isPlayer`；GM 在 `crashChance=1` 下不撞车且第 1；撞坏的车 `u` 冻结不再变化。
+- 验证（`Temp/r34_verify2.js`，390×844 + 1440×900 `mobile:false`）：`?v=kids5` 20 处、`?v=kids4` 0 处；手机下山离开 106.2×40、桌面 115×41，均无溢出 `overAll:0`；首页 / 爬山正常、总步数 7、走一步 steps=1 进度 14% 左右；`ERRS 0`。
+- 资源版本 `?v=kids5`（index.html 20 处）；赛车规则文案改为「💥 可碰撞 · 偶尔有车撞坏在路上」。

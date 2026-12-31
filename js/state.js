@@ -81,6 +81,8 @@
       freeRescueUsed: false,    // 6000 m 以上雪山每局 1 次免费飞机救援是否已用
       rescued: false,           // 本局是否通过飞机救援登顶
       easyFirst: !isGm && loadTotalSummits() === 0, // 新手第一次玩尽量简单：首局无灾害 / 无老虎 / 额外补给与休整次数
+      // 儿童版每局「小状态」起伏：体力消耗在 92%–108% 之间随机，让三档通关率（90% / 60% / 5%）平滑可控
+      kidsForm: (D.kidsModeOn && D.kidsModeOn()) ? (0.92 + global.Math.random() * 0.16) : 1,
       easyUsed: false,          // 本局是否已把「简单难度」计入跨局 3 次上限
       supplies: isGm ? { water: 99, snack: 99, tea: 99, bandage: 99 } : Object.assign({}, kit.supplies),
       status: { injured: false },

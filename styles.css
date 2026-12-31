@@ -2809,3 +2809,19 @@ body.kids .result-actions { margin: 8px 0 4px !important; }
 /* 隐藏态优先：GM 交通栏 / 补给与节奏网格在非 GM 或隐藏时绝不显示 */
 body.kids .action-card .gm-travel-bar[hidden] { display: none !important; }
 body.kids .action-card .supply-grid[hidden] { display: none !important; }
+
+/* ============================================================
+   第三十四轮：爬山时右上角「下山离开」缩小 10%
+   桌面 128×46 → 115×41（字号 16 → 14.5）；手机 112×44 → 101×40（字号 15.5 → 14）
+   ============================================================ */
+#kidsDescendBtn {
+  min-width: 115px !important; min-height: 41px !important;
+  padding: 9px 16px !important; font-size: 14.5px !important;
+  border-radius: 11px !important;
+}
+@media (max-width: 720px) {
+  #kidsDescendBtn {
+    min-width: 101px !important; min-height: 40px !important;
+    padding: 8px 12px !important; font-size: 14px !important;
+  }
+}
