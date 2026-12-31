@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#243328">
   <title>中国名山登山记 · 儿童版 3D · Q版卡通登山</title>
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-  <link rel="stylesheet" href="styles.css?v=kids1">
+  <link rel="stylesheet" href="styles.css?v=kids2">
 </head>
 <body data-screen="home" data-weather="sunny" data-disaster="" class="kids">
   <!-- 全屏 3D 山景 -->
@@ -33,10 +33,6 @@
         <div class="ui-switch" id="uiSwitch" role="group" aria-label="界面皮肤">
           <button type="button" class="ui-switch-btn selected" data-ui="classic" title="原版界面">原版</button>
         </div>
-        <a class="kids-credit" id="kidsCredit" data-only="home" title="Kevin Tang · 扫码打开游戏">
-          <img src="qr-kids.svg" alt="扫码打开中国名山登山记儿童版" width="46" height="46">
-          <span>Kevin Tang</span>
-        </a>
         <span class="weather-pill" id="weatherPill">☀ 晴朗</span>
         <span class="clock-pill" id="clockPill">08:00</span>
         <button class="icon-btn" id="audioBtn" type="button" title="声音设置 · P" aria-label="声音设置">🎧</button>
@@ -100,8 +96,7 @@
       <div class="home-card home-card-wide">
         <div class="home-title-row">
           <div class="home-title-main">
-            <div class="eyebrow" id="homeEyebrow">专为 3–6 岁小朋友打造的 Q 版卡通登山</div>
-            <h1>中国名山登山记 <small>儿童版 · 3D</small></h1>
+            <h1>中国名山登山记</h1>
           </div>
           <div class="home-credit">
             <a class="credit-qr" id="creditQr" title="扫码打开儿童版">
@@ -129,23 +124,25 @@
             <button class="btn btn-ghost btn-lg" id="boxingEntryBtn" type="button" title="卡通拳击馆">🥊 卡通拳击馆 <small id="boxingEntryHint">和生肖小伙伴比一比</small></button>
           </div>
           <div class="boxing-gate" id="boxingGate" hidden>
-            <span>🥊 进入卡通拳击馆 · 和小伙伴比一比</span>
+            <span>🥊 用 2 枚金币开启卡通拳击馆</span>
             <div class="boxing-gate-btns">
-              <button class="btn btn-primary btn-sm" id="boxUnlockBtn" type="button">🪙5 永久解锁并进入</button>
-              <button class="btn btn-ghost btn-sm" id="boxTryBtn" type="button">🪙3 体验一场</button>
+              <button class="btn btn-primary btn-sm" id="boxUnlockBtn" type="button">🪙2 开启卡通拳击馆</button>
               <button class="btn btn-ghost btn-sm" id="boxGateCancelBtn" type="button">取消</button>
             </div>
+            <small>登顶 2 座山获得 2 枚金币就能开启啦</small>
           </div>
+          <div class="kids-current-mountain" id="kidsCurrentMountain">今天要爬：🌿 北京 · 香山</div>
+          <button class="btn btn-ghost btn-lg kids-pick-btn" id="kidsPickBtn" type="button" hidden>⛰ 换一座山 · 🐰 生肖伙伴 · 👑 GM</button>
           <div class="kids-star-line" id="kidsStarLine">⭐ 小星星 × 0</div>
           <div class="best-line" id="bestLine">还没有登顶记录，去留下第一份吧</div>
-          <div class="coin-line" id="coinLine">🪙 金币 × 0</div>
-          <div class="save-line" id="resumeLine" hidden></div>
-          <button class="btn btn-ghost btn-lg" id="resumeBtn" type="button" hidden>📂 继续上次攀登</button>
         </div>
 
         <!-- 儿童版第二步：选一座山 + 选一只生肖 -->
         <div id="kidsPick" hidden>
-          <p class="kids-pick-tip">👇 选一座今天要爬的山，再选一只陪你爬山的小动物</p>
+          <div class="kids-pick-bar">
+            <button class="btn btn-ghost btn-sm" id="kidsPickBackBtn" type="button">⬅ 返回</button>
+            <span class="kids-pick-title">👇 选一座今天要爬的山，再选一只陪你爬山的小动物</span>
+          </div>
 
           <div class="mountain-section">
           <div class="section-head">
@@ -174,6 +171,9 @@
           </div>
         </div>
 
+          <div class="kids-pick-go">
+            <button class="btn btn-primary btn-lg" id="kidsPickGoBtn" type="button">🚀 就爬这座山，出发！</button>
+          </div>
         </div>
 
         <!-- 儿童版隐藏兼容容器：默认离线，联机相关控件仅保留供脚本兼容，不显示 -->
@@ -198,6 +198,7 @@
 
     <!-- 游戏主界面：3D 视口上的 HUD 覆盖层 -->
     <main class="screen screen-play" id="playScreen" hidden>
+      <button class="btn btn-ghost quit-competition kids-descend-btn" id="kidsDescendBtn" type="button">⛰ 下山离开</button>
       <div class="hud-left">
         <section class="card route-panel">
           <div class="panel-head">
@@ -269,10 +270,8 @@
           </div>
           <div class="action-extra">
             <button class="btn btn-ghost btn-sm oxygen-btn" id="oxygenBtn" type="button" hidden>🫁 吸氧休息 <kbd>O</kbd></button>
-            <button class="btn btn-ghost btn-sm descend-btn" id="descendBtn" type="button">⛰ 下山离开</button>
           </div>
           <button class="btn btn-ghost btn-sm gm-back-btn" id="backBtn" type="button" hidden>⬅ 往后倒退 · GM 无提示 <kbd>←</kbd></button>
-          <button class="btn btn-ghost btn-sm gm-back-btn gm-descend-btn" id="gmDescendBtn" type="button" hidden>⛰ 离开 · 下山</button>
           <div class="gm-travel-bar" id="gmTravelBar" hidden>
             <span class="gm-travel-title">👑 GM 直达山顶</span>
             <button class="btn btn-ghost btn-sm gm-travel-btn" data-travel="train" type="button">🚄 火车</button>
@@ -405,10 +404,10 @@
               <span>👥 最多 12 位选手同场（玩家 + 11 生肖）</span>
               <span>💥 可碰撞其他车辆</span>
               <span>🔁 只跑 1 圈</span>
-              <span>🥇 前三名免费解锁拳击馆</span>
+              <span>🪙 登顶得金币 · 2 枚开启卡通拳击馆</span>
             </div>
-            <button class="btn btn-primary btn-lg" id="raceStartBtn" type="button">🏁 花 🪙2 与 11 生肖开赛</button>
-            <div class="race-fee-note" id="raceFeeNote">体验赛与正式赛使用完全相同的赛道；GM / 徒步大佬免金币</div>
+            <button class="btn btn-primary btn-lg" id="raceStartBtn" type="button">🏁 和 11 位生肖小伙伴开赛</button>
+            <div class="race-fee-note" id="raceFeeNote">和最多 11 位生肖小伙伴一起比赛；比赛时点右上角「退出比赛」随时离开</div>
           </div>
         </div>
         <div class="race-live" id="raceLive" hidden>
@@ -568,7 +567,7 @@
       <div class="descent-head">🏆 登顶第一名奖励 · 选择下山方式</div>
       <div class="descent-choices" id="descentVehicleBtns">
         <button type="button" class="descent-vehicle selected" data-kind="plane"><b>✈ 坐飞机下山</b><small>凌空俯瞰群山 · 自动飞行</small></button>
-        <button type="button" class="descent-vehicle" data-kind="jeep"><b>🚙 开越野车下山</b><small>定速巡航或手动开下去 · 三种视角</small></button>
+        <button type="button" class="descent-vehicle" data-kind="jeep"><b>🚗 开汽车下山</b><small>定速巡航或手动开下去 · 三种视角</small></button>
       </div>
       <div class="descent-controls" id="descentControls" hidden>
         <div class="descent-btn-row" id="descentCamBtns">
@@ -644,24 +643,24 @@
     </div>
   </div>
 
-  <script src="vendor/three.min.js?v=kids1"></script>
-  <script src="js/zodiac.js?v=kids1"></script>
-  <script src="js/toon.js?v=kids1"></script>
-  <script src="js/characters.js?v=kids1"></script>
-  <script src="js/mountains.js?v=kids1"></script>
-  <script src="js/mountains_cn.js?v=kids1"></script>
-  <script src="js/calibration.js?v=kids1"></script>
-  <script src="js/data.js?v=kids1"></script>
-  <script src="js/state.js?v=kids1"></script>
-  <script src="js/rank.js?v=kids1"></script>
-  <script src="js/engine.js?v=kids1"></script>
-  <script src="js/music.js?v=kids1"></script>
-  <script src="js/audio.js?v=kids1"></script>
-  <script src="js/world.js?v=kids1"></script>
-  <script src="js/tracks.js?v=kids1"></script>
-  <script src="js/sports.js?v=kids1"></script>
-  <script src="js/net.js?v=kids1"></script>
-  <script src="js/render.js?v=kids1"></script>
-  <script src="js/main.js?v=kids1"></script>
+  <script src="vendor/three.min.js?v=kids2"></script>
+  <script src="js/zodiac.js?v=kids2"></script>
+  <script src="js/toon.js?v=kids2"></script>
+  <script src="js/characters.js?v=kids2"></script>
+  <script src="js/mountains.js?v=kids2"></script>
+  <script src="js/mountains_cn.js?v=kids2"></script>
+  <script src="js/calibration.js?v=kids2"></script>
+  <script src="js/data.js?v=kids2"></script>
+  <script src="js/state.js?v=kids2"></script>
+  <script src="js/rank.js?v=kids2"></script>
+  <script src="js/engine.js?v=kids2"></script>
+  <script src="js/music.js?v=kids2"></script>
+  <script src="js/audio.js?v=kids2"></script>
+  <script src="js/world.js?v=kids2"></script>
+  <script src="js/tracks.js?v=kids2"></script>
+  <script src="js/sports.js?v=kids2"></script>
+  <script src="js/net.js?v=kids2"></script>
+  <script src="js/render.js?v=kids2"></script>
+  <script src="js/main.js?v=kids2"></script>
 </body>
 </html>

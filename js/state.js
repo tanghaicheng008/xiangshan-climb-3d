@@ -321,11 +321,11 @@
   ];
   function unlockedProvinceCount(total) {
     var n = Number(total) || 0;
-    if (n <= 0) return 0;
-    if (n >= 5) return 31;
-    return Math.min(30, n * 10);
+    if (n < 2) return 0;   // 儿童版：登顶 2 座山后开启 31 省全部名山
+    return 31;
   }
   function unlockedProvinces(total) {
+    if (isGmActive()) return PROVINCE_ORDER.slice(); // GM 可登录任何山峰
     var t = total === undefined ? loadTotalSummits() : total;
     return PROVINCE_ORDER.slice(0, unlockedProvinceCount(t));
   }
@@ -484,16 +484,21 @@
     return tier;
   }
 
-  // ===== 赛车场与拳击馆：登顶 2 座解锁赛车场，2 金币开赛；赛车前三 / 5 金币永久解锁拳击馆，3 金币体验一场 =====
-  var RACE_COST = 2;                      // 与 23 生肖同场跑一圈的体验金币
-  var BOXING_UNLOCK_COST = 5;             // 5 金币永久解锁拳击馆
-  var BOXING_TRY_COST = 3;                // 3 金币体验拳击馆一场
-  var BOXING_KEY = 'xs_boxing_unlocked_v1'; // 赛车前三或 5 金币解锁拳击模式
+  // ===== 儿童版解锁：登顶 1 座 → 1 金币开启卡通赛车场 + 北京全部名山 + 三山五岳；登顶 2 座 → 2 金币开启卡通拳击馆 + 31 省全部名山 =====
+  var RACE_COST = 0;                      // 儿童版赛车场解锁后免费畅玩
+  var BOXING_UNLOCK_COST = 2;             // 2 金币开启卡通拳击馆
+  var BOXING_TRY_COST = 2;                // 儿童版不再区分体验场，统一 2 金币开启
+  var BOXING_KEY = 'xs_boxing_unlocked_v1';
   var RACE_WIN_KEY = 'xs_race_wins_v1';     // 赛车第一名次数
   var BOXING_WIN_KEY = 'xs_boxing_wins_v1'; // 拳击获胜次数
+  var KIDS_BEIJING_TOTAL = 1;             // 登顶 1 座解锁北京全部名山 + 三山五岳
   function raceUnlocked(total) {
     var t = total === undefined ? loadTotalSummits() : (Number(total) || 0);
-    return t >= 2;
+    return t >= 1;
+  }
+  function kidsBeijingUnlocked(total) {
+    var t = total === undefined ? loadTotalSummits() : (Number(total) || 0);
+    return t >= KIDS_BEIJING_TOTAL;
   }
   function isBoxingUnlocked() {
     try { return global.localStorage.getItem(BOXING_KEY) === '1'; } catch (e) { return false; }
@@ -663,6 +668,8 @@
     RACE_WIN_KEY: RACE_WIN_KEY,
     BOXING_WIN_KEY: BOXING_WIN_KEY,
     raceUnlocked: raceUnlocked,
+    kidsBeijingUnlocked: kidsBeijingUnlocked,
+    KIDS_BEIJING_TOTAL: KIDS_BEIJING_TOTAL,
     isBoxingUnlocked: isBoxingUnlocked,
     unlockBoxing: unlockBoxing,
     loadRaceWins: loadRaceWins,

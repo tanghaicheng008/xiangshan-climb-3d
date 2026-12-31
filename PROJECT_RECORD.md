@@ -1,0 +1,33 @@
+
+## 第三十轮 · 儿童版独立项目（kids-shan-climb，2026-12-31）
+
+- 原版 `xiangshan-climb-wow/` 保持不动；新目录 `kids-shan-climb/` 为 3–6 岁 Q 版独立版本（body.kids 标识）。
+- 主页：巨大「🚀 登山出发」按钮 + 选一座山 + 选一只生肖；顶部栏仅标题、Kevin Tang 二维码（qr-kids.svg）、白天/夜间、原版皮肤、时间、音乐按钮。
+- 配乐仅前 3 首（penta 山野无声 / aotai 松林奇趣 / fresh 清新微风），music.js TRACK_ORDER 与 main.js MUSIC_TRACKS 同步收窄。
+- 默认离线：房间号 / 联机切换 / 大厅入口全部移入 `#legacyNet` 隐藏兼容容器，JS 兼容引用不受影响。
+- GM 隐藏登录：888 = 永久最高权限；001 = 一次性权限（本局登山结束在 finalize 中清除并回落生肖）。
+- 开局：自动稳妥装备 + 简单难度，跳过装备 / 教学 / 难度弹窗；全屏走路横幅（#kidsIntroBanner，body.kids-walking 隐藏 HUD）约 4.2 秒走完后出界面。
+- 动作慢 30%：characters.js stepDur ×1.3、world.js playLocomotion 返回时长 ×1.3。
+- 界面缩小：左右 HUD zoom 0.5、弹窗 / 字幕 0.5、toast 0.55、结算 0.5、下山 0.7；`meta-grid` 隐藏，突出「下山离开」。
+- 赛车：免费畅玩（跳过登顶解锁与金币）；GM 速度恰好 = 最快 AI 的 2 倍（85 内部单位 ≈ 272 km/h vs 136 km/h），巡航 / 手动下刹车（→0）、后退（-20）、转向全部管用。
+- 拳击：免费畅玩；修复从赛车结算进拳馆时 `dataset.racing` / raceResult / raceLive 残留。
+- 儿童激励：登顶 / 拳击获胜 +1 ⭐ 小星星（kids_star_v1），kidsPraise 鼓励提示。
+- E2E `Temp/kids_e2e.js`：51/51 通过、控制台 0 报错（1360×900 + 390×844），覆盖上述全部契约；注意 GM 2 倍速完赛极快，退出按钮断言需在开赛早期执行。
+- 发布：https://kids-shan-climb.app.workbuddy.host/?sharecode=VJXHAB4IEA （qr-kids.svg 已按真实链接重生成并二次部署）。本地提交 e110090；GitHub 新仓库因 MCP 无建仓权限 + 代理 SSL 阻断，待网络恢复后 `git push -u origin main`（远端需先建 `tanghaicheng008/china-mountain-kids-3d`）。
+- 备份：`backups/kids-shan-climb-backup-20261231-1240.zip`。
+
+## 第三十一轮 · 儿童版简化与解锁链（2026-12-31）
+
+- 主页精简：删除顶部 `.kids-credit`（二维码 + Kevin Tang）、`#homeEyebrow` 副标题、「儿童版 · 3D」小字；`<h1>` 仅「中国名山登山记」；删除底部 `#coinLine` / `#resumeLine` / `#resumeBtn`；保留右上 `.home-credit`。布局统一居中（`.home-title-row` 纵排、标题/二维码/按钮/星星/记录全部居中）。
+- 登山界面：顶栏仅时间 + 音乐，`body.kids[data-screen="playing"] .topbar` 42px（手机 40px）；`.hud-left` 容器 zoom 1、top 92px，子卡片 `zoom: .5`（修复路线详情被顶栏挡住/留白）；`.hud-right` 容器 zoom 1、子卡片 zoom .5；删除底部 `#descendBtn` / `#gmDescendBtn`，新增右上角 `#kidsDescendBtn`（赛道「退出比赛」同款，桌面 128×46 @ top 116 right 14，手机 106×40 @ top 154 right 8，位于兴致行下方不重叠）。
+- 解锁链（state.js）：`RACE_COST=0`、`BOXING_UNLOCK_COST=2`、`BOXING_TRY_COST=2`、`raceUnlocked(total)=total>=1`；`unlockedProvinceCount(total)`：<2 为 0，≥2 为 31；`unlockedProvinces()` GM 返回全部。
+- 难度（data.js）：简单 90% / 中等 50% / 地狱 10%；`allowedDifficulties()` 儿童版：累计登顶 <2 只能简单，≥2 三档全开；不加原版跨局 3 次限制；第一、二局 `difficultyChosen=true` 默认简单，第三局起开局弹难度选择。
+- 首次指引（main.js）：`KIDS_TUTORIAL_STEPS` 6 步（稳步攀登 / 加快脚步 / 慢行赏景 / #supplyGrid / #kidsDescendBtn / 总结）；关闭仅 toast；`layoutTutorialStep` 按 zoom 链折算 `getBoundingClientRect`（子卡片 zoom .5 时 rect 为屏幕坐标的 2 倍），光斑与卡片精准对齐（桌面 + 手机实测）。
+- 换山 / 生肖 / GM 面板：`#kidsPick` 原为 `hidden` 无入口（生肖 / 选山不可达），本轮新增 `#kidsPickBtn`（登顶 1 座或 GM 后显示，文案随累计登顶数变化）、`#kidsCurrentMountain`（今天要爬：地点 · 山名）、面板内 `#kidsPickBackBtn` 返回、`#kidsPickGoBtn`「就爬这座山，出发！」；`setKidsPick()` 控制 `#kidsPick` / `#kidsStartArea` 显隐，`showHome()` 回到第一步。
+- 选山权限（main.js）：`kidsCanPickMountain()` — 北京 / 三山五岳需 ≥1 座（首座固定香山），31 省需 ≥2 座，隐藏山 GM 免费全开；`selectMountain()` 按场景 toast 拦截。
+- 登顶结算文案：1 座 →「1 枚金币开启：卡通赛车场 + 北京全部名山 + 三山五岳」「生肖伙伴界面与 GM 账号入口也开启」；2 座 →「开启全国 31 省所有名山 + 中等 / 地狱难度」「用 2 枚金币就能开启卡通拳击馆」；每次登顶 ⭐ +1。
+- 拳击（main.js）：`#boxingGate` 2 金币开启（`spendCoins(2)` + `unlockBoxing()`），GM 直接进入；赛车结算不再免费解锁拳击。
+- GM（main.js / world.js）：888 永久 + 001 一次性（finalize 清除并回落生肖）；GM 火箭 / 飞机 / 汽车 / 火车 `gmTravel()` 分段量化 + 步声 + 特效直达山顶（`playTravel` 第 4 参 segs，tick 中 `tseg` 量化、followK 6.5，终点 1）。
+- 资源版本号：`?v=kids2`（index.html 20 处）。
+- 验证：`Temp/r31_e2e2.js` 63/63 通过、控制台 0 报错（1360×900 与 390×844；纵向 elementFromPoint 扫描校验路线/状态/操作栏/下山按钮位置与无横向溢出），另 `r31_tut.js` 验证指引光斑对齐。
+- 线上：覆盖部署 `https://kids-shan-climb.app.workbuddy.host/?sharecode=VJXHAB4IEA`。

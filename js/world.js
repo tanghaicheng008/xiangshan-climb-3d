@@ -1423,8 +1423,8 @@
     Object.keys(travelUnits).forEach(function (k) { travelUnits[k].visible = (k === travelKind); });
     return travelKind;
   }
-  // GM 交通工具行进：由渲染帧按时间驱动，像走步一样分成小段一步步冲向山顶（不依赖会被节流的定时器链）
-  function playTravel(kind, fromPct, durMs) {
+  // GM 交通工具行进：由渲染帧按时间驱动，像走步一样分成小段一步一步冲向山顶（不依赖会被节流的定时器链）
+  function playTravel(kind, fromPct, durMs, segs) {
     travelKind = (kind && travelUnits[kind]) ? kind : null;
     if (!travelKind) return null;
     Object.keys(travelUnits).forEach(function (k) { travelUnits[k].visible = (k === travelKind); });
@@ -1432,7 +1432,7 @@
       t0: clock ? clock.elapsedTime : 0,
       dur: Math.max(0.5, (durMs || 1800) / 1000),
       from: clamp((Number(fromPct) || 0) / 100, 0, 1),
-      segments: kind === 'rocket' ? 12 : kind === 'plane' ? 14 : 16,
+      segments: segs || (kind === 'rocket' ? 12 : kind === 'plane' ? 14 : 16),
       lastSeg: 0
     };
     return travelKind;
@@ -2627,18 +2627,18 @@
     if (travelAnim) {
       var ta = travelAnim;
       var tfrac = clamp((elapsed - ta.t0) / ta.dur, 0, 1);
-      var tseg = Math.floor(tfrac * ta.segments) / ta.segments;
-      var te = 1 - Math.pow(1 - tseg, 1.45);
-      targetProgress = ta.from + (0.992 - ta.from) * te;
+      var tseg = Math.floor(tfrac * ta.segments) / ta.segments; // 量化成小步：一蹦一跳像走路一样前进
+      targetProgress = ta.from + (1 - ta.from) * tseg;            // 一小段一小段直接到达山顶
       var segNow = Math.floor(tfrac * ta.segments);
       if (segNow > ta.lastSeg) {
         ta.lastSeg = segNow;
         locoState = locoState === 'walk' ? 'hop' : 'walk';
         if (CH && hiker) CH.playLocomotion(hiker, locoState, locoState === 'hop' ? 3 : 5, elapsed);
       }
-      if (tfrac >= 1) travelAnim = null;
+      if (tfrac >= 1) { targetProgress = 1; travelAnim = null; }
     }
-    currentProgress += (targetProgress - currentProgress) * Math.min(1, dt * 2.8);
+    var followK = travelAnim ? 6.5 : 2.8;
+    currentProgress += (targetProgress - currentProgress) * Math.min(1, dt * followK);
     if (Math.abs(targetProgress - currentProgress) < 0.0002) currentProgress = targetProgress;
     updateParticles(dt, elapsed);
     updateScenery(dt, elapsed);

@@ -79,6 +79,16 @@
   function $(id) { return document.getElementById(id); }
 
   // ===== 新手指导 =====
+  // 儿童版首次登山指引：只保留小朋友最需要认识的几个大按钮
+  var KIDS_TUTORIAL_STEPS = [
+    { sel: '.pace-btn[data-pace="steady"]', title: '稳步攀登 · 点这里', text: '点一下「稳步攀登」（或按空格），小登山家就会一步一步往上爬！' },
+    { sel: '.pace-btn[data-pace="rush"]', title: '加快脚步 · 走快一点', text: '想走快一点就点「加快脚步」，不过体力会用得快一些哦。' },
+    { sel: '.pace-btn[data-pace="slow"]', title: '慢行赏景 · 慢慢走', text: '累了就点「慢行赏景」，省力气又能看看风景。' },
+    { sel: '#supplyGrid', title: '补充能量和水分', text: '口渴了、没力气了，就点下面的饮用水和能量棒，马上恢复活力！' },
+    { sel: '#kidsDescendBtn', title: '下山离开 · 右上角', text: '想回家的时候就点右上角这个「下山离开」按钮，救援队员会抬你下山。' },
+    { sel: null, title: '准备好了吗？', text: '按「下一步」或「开始登山」，我们出发去爬大山啦！' }
+  ];
+  function tutorialSteps() { return isKids() ? KIDS_TUTORIAL_STEPS : TUTORIAL_STEPS; }
   function tutorialSeen() {
     try { return global.localStorage.getItem(TUTORIAL_KEY) === '1'; } catch (e) { return false; }
   }
@@ -86,7 +96,7 @@
     try { global.localStorage.setItem(TUTORIAL_KEY, '1'); } catch (e) {}
   }
   function tutTarget() {
-    var step = TUTORIAL_STEPS[tutorialStep];
+    var step = tutorialSteps()[tutorialStep];
     if (!step) return null;
     var sels = [step.sel, step.altSel];
     for (var i = 0; i < sels.length; i++) {
@@ -126,7 +136,7 @@
   function layoutTutorialStep() {
     var layer = $('tutorialLayer');
     if (!layer || layer.hidden) return;
-    var step = TUTORIAL_STEPS[tutorialStep];
+    var step = tutorialSteps()[tutorialStep];
     if (!step) return;
     var card = $('tutCard'), spot = $('tutSpot'), svg = $('tutArrow');
     var target = tutTarget();
@@ -135,7 +145,18 @@
     card.style.width = cw + 'px';
     if (target) {
       try { target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
-      var r = target.getBoundingClientRect();
+      // 儿童版部分卡片带 zoom（如底部操作栏 zoom: .5），getBoundingClientRect 会返回放大后的坐标，需按 zoom 折算成屏幕坐标
+      var r = (function (node) {
+        var raw = node.getBoundingClientRect();
+        var z = 1, n = node;
+        while (n && n !== document.documentElement) {
+          var cz = parseFloat(global.getComputedStyle(n).zoom);
+          if (cz && !isNaN(cz) && cz !== 1) z *= cz;
+          n = n.parentElement;
+        }
+        if (z === 1) return raw;
+        return { left: raw.left * z, top: raw.top * z, right: raw.right * z, bottom: raw.bottom * z, width: raw.width * z, height: raw.height * z };
+      })(target);
       var pad = 7, gap = 30;
       var sx0 = r.left - pad, sy0 = r.top - pad;
       var sw = r.width + pad * 2, sh = r.height + pad * 2;
@@ -182,13 +203,13 @@
   function renderTutorialStep() {
     var layer = $('tutorialLayer');
     if (!layer || layer.hidden) return;
-    var step = TUTORIAL_STEPS[tutorialStep];
+    var step = tutorialSteps()[tutorialStep];
     if (!step) return;
-    $('tutStep').textContent = (tutorialStep + 1) + ' / ' + TUTORIAL_STEPS.length;
+    $('tutStep').textContent = (tutorialStep + 1) + ' / ' + tutorialSteps().length;
     $('tutTitle').textContent = step.title;
     $('tutText').textContent = step.text;
     $('tutPrevBtn').disabled = tutorialStep === 0;
-    $('tutNextBtn').textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? '开始登山 →' : '下一步 →';
+    $('tutNextBtn').textContent = tutorialStep === tutorialSteps().length - 1 ? '开始登山 →' : '下一步 →';
     layoutTutorialStep();
     // 低帧率环境（如软件渲染）下文字换行后的高度可能延后一帧才反映到测高：下一帧与 300ms 后再校正一次
     var myStep = tutorialStep;
@@ -214,7 +235,7 @@
     if (!tutorialActive) return;
     var next = tutorialStep + delta;
     if (next < 0) return;
-    if (next >= TUTORIAL_STEPS.length) { closeTutorial(); return; }
+    if (next >= tutorialSteps().length) { closeTutorial(); return; }
     tutorialStep = next;
     renderTutorialStep();
   }
@@ -224,12 +245,16 @@
     tutorialActive = false;
     markTutorialSeen();
     if (state && !state.ended) {
-      R.toast('🎓 先按空格或点「稳步攀登」走满 5 步，走完会弹出难度选择');
-      maybeScheduleDifficulty(250);
+      if (isKids()) {
+        R.toast('👆 点「稳步攀登」，一步一步往上爬吧！');
+      } else {
+        R.toast('🎓 先按空格或点「稳步攀登」走满 5 步，走完会弹出难度选择');
+        maybeScheduleDifficulty(250);
+      }
     }
   }
 
-  // ===== 三档难度（走满 5 步且走完动作后才弹出）；高海拔雪山限制可选难度 =====
+  // ===== 三档难度（儿童版：前 2 座山只能简单 90%；登顶 2 座山后可选中等 50% / 地狱 10%） =====
   function allowedDifficultyList() {
     var m = D.current ? D.current() : null;
     var allowed = (D.allowedDifficulties && m) ? D.allowedDifficulties(m) : null;
@@ -243,7 +268,7 @@
     var list = allowedDifficultyList();
     var m = D.current ? D.current() : null;
     var altNote = '';
-    if (list.length < D.DIFFICULTIES.length && m) {
+    if (!isKids() && list.length < D.DIFFICULTIES.length && m) {
       altNote = list.length === 1
         ? '⛰ 海拔 ' + m.altTop + ' m 的极高山只开放「' + list[0].icon + ' ' + list[0].name + '」难度。'
         : '⛰ 海拔 ' + m.altTop + ' m 的高山只开放「' + list.map(function (d) { return d.icon + ' ' + d.name; }).join(' / ') + '」难度。';
@@ -251,9 +276,12 @@
     var easyLeft = S.simpleLeft ? S.simpleLeft() : 3;
     var choices = list.map(function (d) {
       var isEasy = d.id === 'easy';
-      var noLeft = isEasy && easyLeft <= 0;
+      var noLeft = !isKids() && isEasy && easyLeft <= 0;
+      var label = isKids()
+        ? d.icon + ' ' + d.name + '（通关率约 ' + d.rate + '%）' + (isSwitch && d.id === cur ? '（当前）' : '')
+        : d.icon + ' ' + d.name + (isEasy ? '（通关率约 80% · 跨局剩余 ' + easyLeft + '/3 次）' : '') + (isSwitch && d.id === cur ? '（当前）' : '') + (noLeft ? ' · 已用完' : '');
       return {
-        label: d.icon + ' ' + d.name + (isEasy ? '（通关率约 80% · 跨局剩余 ' + easyLeft + '/3 次）' : '') + (isSwitch && d.id === cur ? '（当前）' : '') + (noLeft ? ' · 已用完' : ''),
+        label: label,
         hint: noLeft ? '简单模式跨局最多可选 3 次，本机已用完 3 次，请选择中等 / 困难' : d.desc,
         diffClass: d.id,
         disabled: noLeft,
@@ -266,13 +294,17 @@
     R.renderModal({
       tag: '⛰ 选择难度',
       title: isSwitch ? '切换本局难度' : '选择本局登山难度',
-      desc: (isSwitch
-        ? '切换后从下一步起按新难度计算体力、水分与时间消耗。'
-        : '已经走满 5 步，山道就在脚下。挑一个适合自己的难度开始正式挑战——' +
-          list.map(function (d) { return d.icon + ' ' + d.name; }).join('、') + '。之后也可点击顶部难度标签随时切换。') +
-        (altNote ? ' ' + altNote : ''),
-      extra: '<p class="diff-note">⛰ 海拔 5000 m 以上只有中等 / 困难；6000 m 以上只有困难。🟢 简单模式通关率约 80%，跨局最多可选 3 次（本机剩余 ' + easyLeft + '/3 次）' +
-        '；难度只影响体力、水分与时间消耗，不改变灾害规则与补给站开门概率。</p>',
+      desc: isKids()
+        ? '挑一个你喜欢的难度吧：' + list.map(function (d) { return d.icon + ' ' + d.name + '（通关率约 ' + d.rate + '%）'; }).join('、') + '。'
+        : (isSwitch
+          ? '切换后从下一步起按新难度计算体力、水分与时间消耗。'
+          : '已经走满 5 步，山道就在脚下。挑一个适合自己的难度开始正式挑战——' +
+            list.map(function (d) { return d.icon + ' ' + d.name; }).join('、') + '。之后也可点击顶部难度标签随时切换。') +
+          (altNote ? ' ' + altNote : ''),
+      extra: isKids()
+        ? '<p class="diff-note">🟢 简单通关率约 90%，🟡 中等通关率约 50%，🔴 地狱通关率约 10%。</p>'
+        : '<p class="diff-note">⛰ 海拔 5000 m 以上只有中等 / 困难；6000 m 以上只有困难。🟢 简单模式通关率约 80%，跨局最多可选 3 次（本机剩余 ' + easyLeft + '/3 次）' +
+          '；难度只影响体力、水分与时间消耗，不改变灾害规则与补给站开门概率。</p>',
       choices: modalChoices
     });
   }
@@ -281,10 +313,10 @@
     var allowed = allowedDifficultyList();
     var okAllowed = allowed.some(function (d) { return d.id === id; });
     if (!okAllowed) {
-      R.toast('⛰ 本山海拔限制：只能选择 ' + allowed.map(function (d) { return d.name; }).join(' / '));
+      R.toast(isKids() ? '🌱 先登顶 2 座山，就能选择中等和地狱难度啦' : ('⛰ 本山海拔限制：只能选择 ' + allowed.map(function (d) { return d.name; }).join(' / ')));
       return;
     }
-    if (id === 'easy' && S.simpleLeft && S.simpleLeft() <= 0) {
+    if (!isKids() && id === 'easy' && S.simpleLeft && S.simpleLeft() <= 0) {
       R.toast('⛰ 简单模式跨局最多可选 3 次，本机已用完，请选择中等 / 困难');
       showDifficultyModal(!!state.difficultyChosen);
       return;
@@ -292,9 +324,9 @@
     var def = D.difficultyById ? D.difficultyById(id) : null;
     state.difficulty = def ? def.id : allowed[0].id;
     state.difficultyChosen = true;
-    // 简单模式每次开局只计 1 次（同一局内来回切换不重复计数），跨局最多 3 次
+    // 简单模式每次开局只计 1 次（同一局内来回切换不重复计数），跨局最多 3 次（儿童版不限次数）
     var easyMsg = '';
-    if (state.difficulty === 'easy' && !state.easyUsed) {
+    if (!isKids() && state.difficulty === 'easy' && !state.easyUsed) {
       state.easyUsed = true;
       if (S.addSimpleUse) S.addSimpleUse();
       easyMsg = '（简单模式剩余 ' + (S.simpleLeft ? S.simpleLeft() : 0) + '/3 次）';
@@ -546,16 +578,18 @@
   }
   function updateSportEntries() {
     var total = S.loadTotalSummits ? S.loadTotalSummits() : 0;
-    var unlocked = isKids() ? true : (S.raceUnlocked ? S.raceUnlocked(total) : false);
+    var gm = isGmSession();
+    var unlocked = isKids() ? (total >= 1 || gm) : (S.raceUnlocked ? S.raceUnlocked(total) : false);
     var btn = $('raceEntryBtn'), hint = $('raceEntryHint');
     if (btn) btn.disabled = !unlocked;
     if (hint) hint.textContent = unlocked
-      ? (isKids() ? '免费畅玩 · 和生肖小伙伴比赛' : '已解锁 · 🪙2 开赛 · 31 省著名赛道')
-      : ('还需登顶 ' + Math.max(0, 2 - total) + ' 座山');
+      ? (isKids() ? '🪙 已开启 · 和生肖小伙伴比赛' : '已解锁 · 🪙2 开赛 · 31 省著名赛道')
+      : '登顶 1 座山开启';
     var boxBtn = $('boxingEntryBtn'), boxHint = $('boxingEntryHint');
-    var boxOpen = isKids() || (S.isBoxingUnlocked && S.isBoxingUnlocked()) || isGmSession();
+    var boxOpen = (S.isBoxingUnlocked && S.isBoxingUnlocked()) || gm;
     if (boxBtn) { boxBtn.hidden = false; boxBtn.disabled = false; }
-    if (boxHint) boxHint.textContent = isKids() ? '免费畅玩 · 和生肖小伙伴比一比'
+    if (boxHint) boxHint.textContent = isKids()
+      ? (boxOpen ? '🪙 已开启 · 和生肖小伙伴比一比' : '🪙2 开启 · 登顶 2 座山得 2 金币')
       : (boxOpen ? '已解锁 · 馆内擂台 1V1（20 秒）' : '🪙5 解锁 / 🪙3 体验 · 赛车前三免费');
     var gate = $('boxingGate');
     if (gate && !isKids()) gate.hidden = true;
@@ -582,6 +616,10 @@
     if ($('raceTrackDesc')) $('raceTrackDesc').textContent = tr.desc;
   }
   function openRaceScreen() {
+    if (isKids() && !isGmSession() && !(S.raceUnlocked && S.raceUnlocked())) {
+      R.toast('🔒 先登顶 1 座山，获得 1 枚金币就能开启卡通赛车场啦');
+      return;
+    }
     if (!isKids() && S.raceUnlocked && !S.raceUnlocked()) { R.toast('🔒 赛车场需先登顶 2 座山才能进入'); return; }
     if (SP && SP.cancelRace) SP.cancelRace();
     var sel = $('raceProvinceSelect');
@@ -597,7 +635,7 @@
     if ($('raceLive')) $('raceLive').hidden = true;
     if ($('raceResult')) $('raceResult').hidden = true;
     if ($('raceFeeNote')) $('raceFeeNote').textContent = isKids()
-      ? '免费畅玩 · 和最多 11 位生肖小伙伴一起比赛，比赛时点右上角「退出比赛」随时离开'
+      ? '和最多 11 位生肖小伙伴一起比赛；比赛时点右上角「退出比赛」随时离开'
       : isGmSession()
       ? 'GM / 徒步大佬免金币，金币锁定 999 不减少，所有赛道直接第一名；体验赛与正式赛使用完全相同的赛道'
       : '体验赛花 2 金币与 11 位生肖同场（最多 12 位选手），赛道与正式赛完全一样；GM / 徒步大佬免金币';
@@ -654,22 +692,28 @@
     if ($('raceLive')) $('raceLive').hidden = true;
     if ($('raceResult')) $('raceResult').hidden = false;
     var top3 = res.rank <= 3;
-    if (top3) S.unlockBoxing();
+    var gm = isGmSession();
+    if (!isKids() && top3) S.unlockBoxing();
+    if (isKids() && gm) S.unlockBoxing();
     if (res.first) S.addRaceWin();
     if (top3) {
       if ($('raceResultBadge')) $('raceResultBadge').textContent = res.first ? '🥇 赛车第一名' : '🥉 赛车前三名';
       if ($('raceResultTitle')) $('raceResultTitle').textContent = res.first ? '冠军！第 1 名' : '第 ' + res.rank + ' 名！';
-      if ($('raceResultDesc')) $('raceResultDesc').textContent = res.track + ' 一圈赛（碰撞 ' + res.collisions + ' 次 · 用时 ' + res.seconds + ' 秒）。赛车前三名已免费解锁 🥊 拳击馆 1V1 擂台赛！';
-      if ($('raceToBoxingBtn')) $('raceToBoxingBtn').hidden = false;
+      if ($('raceResultDesc')) $('raceResultDesc').textContent = isKids()
+        ? (res.track + ' 一圈赛（碰撞 ' + res.collisions + ' 次 · 用时 ' + res.seconds + ' 秒）。你跑得真快！')
+        : (res.track + ' 一圈赛（碰撞 ' + res.collisions + ' 次 · 用时 ' + res.seconds + ' 秒）。赛车前三名已免费解锁 🥊 拳击馆 1V1 擂台赛！');
+      if ($('raceToBoxingBtn')) $('raceToBoxingBtn').hidden = isKids() ? !((S.isBoxingUnlocked && S.isBoxingUnlocked()) || gm) : false;
     } else {
       if ($('raceResultBadge')) $('raceResultBadge').textContent = '🏁 一圈完赛';
       if ($('raceResultTitle')) $('raceResultTitle').textContent = '第 ' + res.rank + ' 名 / 共 ' + res.total + ' 人';
-      if ($('raceResultDesc')) $('raceResultDesc').textContent = res.track + ' 一圈赛结束（碰撞 ' + res.collisions + ' 次 · 用时 ' + res.seconds + ' 秒）。拿到前三名可免费解锁拳击馆，也可花 5 金币解锁 / 3 金币体验。';
-      if ($('raceToBoxingBtn')) $('raceToBoxingBtn').hidden = !(S.isBoxingUnlocked && S.isBoxingUnlocked());
+      if ($('raceResultDesc')) $('raceResultDesc').textContent = isKids()
+        ? (res.track + ' 一圈赛结束（碰撞 ' + res.collisions + ' 次 · 用时 ' + res.seconds + ' 秒）。再来一次一定更棒！')
+        : (res.track + ' 一圈赛结束（碰撞 ' + res.collisions + ' 次 · 用时 ' + res.seconds + ' 秒）。拿到前三名可免费解锁拳击馆，也可花 5 金币解锁 / 3 金币体验。');
+      if ($('raceToBoxingBtn')) $('raceToBoxingBtn').hidden = isKids() ? !((S.isBoxingUnlocked && S.isBoxingUnlocked()) || gm) : !(S.isBoxingUnlocked && S.isBoxingUnlocked());
     }
     updateSportEntries();
     updateCoinUI();
-    if (isKids() && top3) kidsPraise('🏆 赛车好厉害！点「进入拳击馆」再玩一个！');
+    if (isKids() && top3) kidsPraise('🏆 赛车好厉害！继续加油！');
   }
   function closeRaceScreen() {
     if (SP && SP.cancelRace) SP.cancelRace();
@@ -689,12 +733,29 @@
   }
   function openBoxingGate() {
     var gate = $('boxingGate');
-    if (isKids() || (S.isBoxingUnlocked && S.isBoxingUnlocked()) || isGmSession()) { enterBoxingNow(); return; }
+    if ((S.isBoxingUnlocked && S.isBoxingUnlocked()) || isGmSession()) { enterBoxingNow(); return; }
     if (gate) { gate.hidden = false; gate.scrollIntoView && gate.scrollIntoView({ block: 'nearest' }); }
+    if (isKids()) R.toast('🥊 用 2 枚金币就能开启卡通拳击馆啦（登顶 2 座山得 2 枚金币）');
   }
   function enterBoxingWithCoins(cost, permanent) {
-    if (isKids()) { enterBoxingNow(); return; } // 儿童版免费畅玩
     var gm = isGmSession();
+    if (gm) { if (permanent && S.unlockBoxing) S.unlockBoxing(); updateCoinUI(); updateSportEntries(); enterBoxingNow(); return; }
+    if (isKids()) {
+      var need = S.BOXING_UNLOCK_COST || 2;
+      var have = S.loadCoins ? S.loadCoins() : 0;
+      if ((S.isBoxingUnlocked && S.isBoxingUnlocked())) { enterBoxingNow(); return; }
+      if (have < need || !S.spendCoins || !S.spendCoins(need)) {
+        R.toast('🪙 金币不足：开启卡通拳击馆需要 2 枚金币（现有 ' + have + ' 枚，登顶 2 座山就有 2 枚啦）');
+        return;
+      }
+      if (S.unlockBoxing) S.unlockBoxing();
+      updateCoinUI();
+      updateSportEntries();
+      if ($('boxingGate')) $('boxingGate').hidden = true;
+      R.toast('🥊 已用 2 枚金币开启卡通拳击馆！');
+      enterBoxingNow();
+      return;
+    }
     if (!gm && (!S.spendCoins || !S.spendCoins(cost))) {
       R.toast('🪙 金币不足：需要 ' + cost + ' 枚金币（现有 ' + S.loadCoins() + ' 枚）');
       return;
@@ -705,7 +766,7 @@
     enterBoxingNow();
   }
   function openBoxingScreen() {
-    if (!isKids() && !(S.isBoxingUnlocked && S.isBoxingUnlocked()) && !isGmSession()) { openBoxingGate(); return; }
+    if (!((S.isBoxingUnlocked && S.isBoxingUnlocked()) || isGmSession())) { openBoxingGate(); return; }
     enterBoxingNow();
   }
   function enterBoxingNow() {
@@ -772,8 +833,18 @@
   }
   function unlockedProvinceList() {
     var all = (M && M.PROVINCES) ? M.PROVINCES.slice() : [];
+    if (isGmSession()) return all; // GM 可登录任何山峰
     if (!S.unlockedProvinces) return all;
     return S.unlockedProvinces(totalSummitsNow());
+  }
+  // 儿童版：0 座山时只开放北京香山；登顶 1 座后开启北京全部名山 + 三山五岳；登顶 2 座后开启 31 省全部名山
+  function kidsCanPickMountain(m) {
+    if (!isKids() || isGmSession() || !m) return true;
+    var total = totalSummitsNow();
+    if (m.group === 'beijing') return total >= 1 || m.id === 'xiangshan';
+    if (m.group === 'sanyue') return total >= 1;
+    if (m.group === 'province') return total >= 2 && unlockedProvinceList().indexOf(m.province) >= 0;
+    return true;
   }
 
   function paintZodiacs() {
@@ -863,7 +934,53 @@
     R.toast(isOneShot
       ? '👑 GM 体验权限已开启：本局登山结束前有效（赛车速度是别人 2 倍 · 金币 999 · 全参数满值）'
       : '👑 GM 账号登录成功：金币锁定 999 不减少 · 全参数满值 · 所有赛道直接第一');
+    if (isKids()) { updateKidsPickBtn(); updateKidsCurrentMountain(); }
     return true;
+  }
+
+  // ===== 儿童版：换山 / 生肖 / GM 面板（登顶 1 座山或已登录 GM 后可用）=====
+  function kidsPickAllowed() {
+    return isKids() && (totalSummitsNow() >= 1 || isGmSession());
+  }
+  function updateKidsCurrentMountain() {
+    var elc = $('kidsCurrentMountain');
+    if (!elc || !isKids()) return;
+    var m = (D && D.current) ? D.current() : null;
+    if (!m) { elc.textContent = '今天要爬：⛰ 北京 · 香山'; return; }
+    var place = m.group === 'province' ? (m.province || '全国') : (m.group === 'sanyue' ? '三山五岳' : (m.group === 'hidden' ? '隐藏山峰' : '北京'));
+    elc.textContent = '今天要爬：⛰ ' + place + ' · ' + m.name;
+  }
+  function updateKidsPickBtn() {
+    var b = $('kidsPickBtn');
+    if (!b) return;
+    if (!isKids()) { b.hidden = true; return; }
+    var total = totalSummitsNow();
+    b.hidden = !(total >= 1 || isGmSession());
+    if (total >= 2) b.textContent = '⛰ 换一座山（全国 31 省已开启）· 🐰 生肖 · 👑 GM';
+    else if (total >= 1) b.textContent = '⛰ 换一座山 · 🐰 生肖伙伴 · 👑 GM';
+    else b.textContent = '👑 GM 账号';
+  }
+  function setKidsPick(show) {
+    var pick = $('kidsPick'), area = $('kidsStartArea');
+    if (!pick || !area) return;
+    if (!isKids()) { pick.hidden = true; area.hidden = false; return; }
+    if (show && !kidsPickAllowed()) {
+      R.toast('🌱 先登顶 1 座山，就能换山、选生肖和登录 GM 啦');
+      show = false;
+    }
+    pick.hidden = !show;
+    area.hidden = !!show;
+    if (show) {
+      R.buildMountains(selectedMountain, selectMountain, mountainsNav());
+      paintZodiacs();
+      updateKidsCurrentMountain();
+    } else {
+      closeGmLogin();
+      updateKidsCurrentMountain();
+      updateKidsPickBtn();
+    }
+    var hs = document.querySelector('.screen-home');
+    if (hs) hs.scrollTop = 0;
   }
   function paintKits() {
     if (!$('kitGrid')) return;
@@ -960,8 +1077,8 @@
   function mountainsInView() {
     var unlocked = unlockedProvinceList();
     return M.LIST.filter(function (m) {
-      if (mountainGroup === 'province') return m.province === mountainProvince && unlocked.indexOf(m.province) >= 0;
-      return m.group === mountainGroup;
+      if (mountainGroup === 'province') return m.province === mountainProvince && unlocked.indexOf(m.province) >= 0 && kidsCanPickMountain(m);
+      return m.group === mountainGroup && kidsCanPickMountain(m);
     });
   }
   function pickMountainGroup(g) {
@@ -986,7 +1103,7 @@
     if (!name) return;
     var unlocked = unlockedProvinceList();
     if (unlocked.indexOf(name) < 0) {
-      R.toast('🔒 该省雪山尚未解锁：成功登顶 1 座山解锁 10 个省份');
+      R.toast(isKids() ? '🔒 登顶 2 座山后，就能开启全国 31 省所有名山啦' : '🔒 该省雪山尚未解锁：成功登顶 1 座山解锁 10 个省份');
       R.buildMountains(selectedMountain, selectMountain, mountainsNav());
       return;
     }
@@ -1000,8 +1117,17 @@
   function selectMountain(id, keepGroup) {
     var m = M.byId(id);
     if (!m) return;
-    // 隐藏山（待定）：每座需花 20 金币开启，未开启时点击即尝试开启
-    if (m.group === 'hidden') {
+    // 儿童版解锁限制：0 座山只能爬香山；登顶 1 座开启北京全部 + 三山五岳；登顶 2 座开启 31 省（GM 不限）
+    if (isKids() && !isGmSession() && !kidsCanPickMountain(m)) {
+      var kt = totalSummitsNow();
+      if (m.group === 'sanyue') R.toast('🔒 登顶 1 座山后，就会开启三山五岳啦');
+      else if (m.group === 'province') R.toast(kt < 2 ? '🔒 登顶 2 座山后，就会开启全国 31 省所有名山啦' : '🔒 先去解锁这个省份吧');
+      else R.toast('🔒 先登顶北京香山，就会开启北京所有名山啦');
+      R.buildMountains(selectedMountain, selectMountain, mountainsNav());
+      return;
+    }
+    // 隐藏山（待定）：每座需花 20 金币开启，未开启时点击即尝试开启（GM 可直接进入任何山）
+    if (m.group === 'hidden' && !isGmSession()) {
       var hUnlocked = S.loadHiddenUnlocked ? S.loadHiddenUnlocked() : [];
       if (hUnlocked.indexOf(m.id) < 0) {
         var ur = S.unlockHidden ? S.unlockHidden(m.id) : { ok: false, msg: '🪙 无法开启隐藏山' };
@@ -1048,6 +1174,7 @@
     }
     updateBestLine();
     refreshTeam();
+    updateKidsCurrentMountain();
   }
 
   function showHome() {
@@ -1072,6 +1199,18 @@
     R.setScreen('home');
     R.setWeather('sunny');
     R.renderDisaster(null);
+    if (isKids()) {
+      var kTotal = totalSummitsNow();
+      var kGm = isGmSession();
+      // 第一次登山默认北京香山；登顶 1 座前只开放香山
+      if (kTotal < 1 && !kGm) { selectedMountain = 'xiangshan'; mountainGroup = 'beijing'; mountainProvince = '北京'; }
+      // 登顶成功（累计 1 座）后才开启生肖界面与 GM 账号界面
+      var zsec = document.querySelector('.zodiac-section');
+      if (zsec) zsec.hidden = (kTotal < 1 && !kGm);
+      // 回到主页默认展示最简单的第一步；换山 / 生肖 / GM 收进「换一座山」面板
+      if ($('kidsPick')) $('kidsPick').hidden = true;
+      if ($('kidsStartArea')) $('kidsStartArea').hidden = false;
+    }
     var m = D.setMountain(selectedMountain);
     if (W) {
       W.setMountain(m);
@@ -1092,6 +1231,8 @@
     R.buildMountains(selectedMountain, selectMountain, mountainsNav());
     R.buildProfile();
     closeGmLogin();
+    updateKidsCurrentMountain();
+    updateKidsPickBtn();
   }
 
   function startGame() {
@@ -1200,14 +1341,15 @@
     updateCoinUI();
     // 开局选择出发方案（轻装速登 / 稳妥登山 / 重装周全）：只在开局弹窗选择，不显示在主界面；GM / 徒步大佬无需选择
     if (isKids()) {
-      // 儿童版：一切从简 —— 自动选稳妥装备 + 简单难度，不弹装备 / 教学 / 难度弹窗；
-      // 先全屏播放小登山家走向大山的动画，走完后才显示界面（动画比原版慢 30%）
+      // 儿童版：自动选稳妥装备；前 2 座山默认「简单」难度（通关率约 90%），登顶 2 座山后可在开局选择中等 / 地狱
+      // 先全屏播放小登山家走向大山的动画，走完后才显示界面（动画比原版慢 30%），首次登山还会弹出小朋友专属指引
+      var kTotalStart = totalSummitsNow();
       if (!state.gm) {
         try { E.chooseKit(state, 'balanced'); } catch (e) {}
         state.kitChosen = true;
         state.difficulty = 'easy';
-        state.difficultyChosen = true;
-        S.addLog(state, '🌱 儿童版自动选择：稳妥登山装备 · 简单难度（无灾害压力，开心就好）。', 'good');
+        state.difficultyChosen = kTotalStart < 2;
+        S.addLog(state, '🌱 儿童版：稳妥登山装备 · ' + (kTotalStart < 2 ? '简单难度（通关率约 90%）' : '开局可选难度') + '。', 'good');
       }
       var banner = $('kidsIntroBanner');
       var introMs = Math.round(3200 * 1.3); // 动作慢 30%
@@ -1218,7 +1360,16 @@
       setTimeout(function () {
         if (banner) banner.hidden = true;
         document.body.classList.remove('kids-walking');
+        if (!state || state.ended || document.body.dataset.screen !== 'playing') return;
         syncAll();
+        if (!state.gm && !state.difficultyChosen) {
+          showDifficultyModal(false);
+          return;
+        }
+        if (!tutorialSeen()) {
+          showTutorial();
+          return;
+        }
         kidsPraise('🚀 出发咯！点「稳步攀登」就能一步一步往上爬！');
       }, introMs);
     } else if (!isGm) {
@@ -1465,13 +1616,27 @@
       if (summit) {
         var msgs = [];
         if (result.rescued) msgs.push('🛩 飞机救援成功：救援飞机已把你送到山顶，按登顶结算');
-        msgs.push('🪙 登顶奖励金币 +1（现有 ' + result.coinsTotal + ' 枚）');
-        if (isKids()) msgs.push('⭐ 小星星 +1！小登山家你真棒！');
         if (result.unlockedZodiac) msgs.push('🎉 解锁新生肖：' + result.unlockedZodiac.emoji + ' ' + result.unlockedZodiac.name + '（下一局可选用）');
-        if (result.unlockedProvinces && result.unlockedProvinces.length) {
-          var names = result.unlockedProvinces;
-          msgs.push('🗺 31 省雪山解锁 ' + names.length + ' 个省份（共 ' + result.provinceTotal + ' 省）：' +
-            names.slice(0, 8).join('、') + (names.length > 8 ? ' 等' : ''));
+        if (isKids()) {
+          var kt = result.totalSummits || 0;
+          msgs.push('🪙 获得 1 枚金币（现有 ' + result.coinsTotal + ' 枚）');
+          if (kt === 1) {
+            msgs.push('🏁 1 枚金币开启：卡通赛车场 + 北京全部名山 + 三山五岳！');
+            msgs.push('👑 生肖伙伴界面与 GM 账号入口也开启啦！');
+          } else if (kt === 2) {
+            msgs.push('🗺 登顶 2 座山：开启全国 31 省所有名山 + 中等 / 地狱难度！');
+            msgs.push('🥊 用 2 枚金币就能开启卡通拳击馆！');
+          } else if (kt > 2) {
+            msgs.push('🗺 全国 31 省名山任你选，真厉害！');
+          }
+          msgs.push('⭐ 小星星 +1！小登山家你真棒！');
+        } else {
+          msgs.push('🪙 登顶奖励金币 +1（现有 ' + result.coinsTotal + ' 枚）');
+          if (result.unlockedProvinces && result.unlockedProvinces.length) {
+            var names = result.unlockedProvinces;
+            msgs.push('🗺 31 省雪山解锁 ' + names.length + ' 个省份（共 ' + result.provinceTotal + ' 省）：' +
+              names.slice(0, 8).join('、') + (names.length > 8 ? ' 等' : ''));
+          }
         }
         queueToasts(msgs, 2600);
       }
@@ -1834,8 +1999,13 @@
 
   // ===== GM 专属交通工具：火车 / 汽车 / 飞机 / 火箭，带特效沿山道一步一步冲向山顶 =====
   var TRAVEL_NAMES = { train: '🚄 火车', car: '🚗 汽车', plane: '✈️ 飞机', rocket: '🚀 火箭' };
+  var gmTravelSoundTimer = null;
+  function stopGmTravelSound() {
+    if (gmTravelSoundTimer) { clearInterval(gmTravelSoundTimer); gmTravelSoundTimer = null; }
+  }
   function cancelGmTravel() {
     if (gmTravelTimer) { clearTimeout(gmTravelTimer); gmTravelTimer = null; }
+    stopGmTravelSound();
     gmTravelActive = false;
     if (W && W.setTravel) W.setTravel(null);
   }
@@ -1849,14 +2019,22 @@
     if (W && W.setShowcase) W.setShowcase(false);
     gmTravelActive = true;
     var name = TRAVEL_NAMES[kind] || '交通工具';
-    var durMs = kind === 'rocket' ? 1500 : kind === 'plane' ? 1900 : 2200;
-    // 3D 世界按渲染帧把进度分成小段一步步推进，车辆 / 飞机 / 火箭持续带特效
-    if (W && W.playTravel) W.playTravel(kind, state.progress || 0, durMs);
+    var segs = kind === 'rocket' ? 12 : kind === 'plane' ? 14 : 16;
+    var durMs = kind === 'rocket' ? 1900 : kind === 'plane' ? 2400 : 2800;
+    // 3D 世界按渲染帧把进度分成小段，一步一步（每小段一次蹦跳 + 脚步声 + 车身特效）冲向山顶
+    if (W && W.playTravel) W.playTravel(kind, state.progress || 0, durMs, segs);
     else if (W && W.setTravel) W.setTravel(kind);
     if (A) { A.unlock(); A.play('landmark'); }
+    stopGmTravelSound();
+    var segMs = Math.max(90, Math.round(durMs / segs));
+    gmTravelSoundTimer = setInterval(function () {
+      if (!gmTravelActive) { stopGmTravelSound(); return; }
+      if (A && A.play) { try { A.play('step'); } catch (e) {} }
+    }, segMs);
     var finishTravel = function () {
       if (!gmTravelActive) return;
       gmTravelTimer = null;
+      stopGmTravelSound();
       gmTravelActive = false;
       if (W && W.setTravel) W.setTravel(null);
       if (!state || state.ended || document.body.dataset.screen !== 'playing') return;
@@ -1866,7 +2044,7 @@
       R.toast(res.msg);
       if (res.result) handleResult(res.result);
     };
-    gmTravelTimer = setTimeout(finishTravel, durMs + 120);
+    gmTravelTimer = setTimeout(finishTravel, durMs + 140);
   }
 
   function openChoiceModal(cfg, source, mode) {
@@ -2681,6 +2859,12 @@
     if ($('boxQuitBtn')) $('boxQuitBtn').addEventListener('click', closeBoxingScreen);
 
     $('startBtn').addEventListener('click', startGame);
+    if ($('kidsPickBtn')) $('kidsPickBtn').addEventListener('click', function () { setKidsPick(true); });
+    if ($('kidsPickBackBtn')) $('kidsPickBackBtn').addEventListener('click', function () { setKidsPick(false); });
+    if ($('kidsPickGoBtn')) $('kidsPickGoBtn').addEventListener('click', function () {
+      setKidsPick(false);
+      startGame();
+    });
     $('restartBtn').addEventListener('click', startGame);
     if ($('resumeBtn')) $('resumeBtn').addEventListener('click', resumeGame);
     if ($('cableBtn')) $('cableBtn').addEventListener('click', takeCableway);
@@ -2693,6 +2877,7 @@
     if ($('backBtn')) $('backBtn').addEventListener('click', goBackward);
     if ($('gmDescendBtn')) $('gmDescendBtn').addEventListener('click', descendMountain);
     if ($('descendBtn')) $('descendBtn').addEventListener('click', descendMountain);
+    if ($('kidsDescendBtn')) $('kidsDescendBtn').addEventListener('click', descendMountain);
     if ($('oxygenBtn')) $('oxygenBtn').addEventListener('click', useOxygen);
     if ($('gmLoginBtn')) $('gmLoginBtn').addEventListener('click', submitGmLogin);
     if ($('gmCancelBtn')) $('gmCancelBtn').addEventListener('click', closeGmLogin);
@@ -2910,6 +3095,7 @@
     useCoinRevive: useCoinRevive,
     submitGmLogin: submitGmLogin,
     openGmLogin: openGmLogin,
+    setKidsPick: setKidsPick,
     useOxygen: useOxygen,
     showAltitudePrompt: showAltitudePrompt,
     takeAltitudeService: takeAltitudeService,

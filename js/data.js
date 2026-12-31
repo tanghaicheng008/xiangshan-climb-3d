@@ -45,12 +45,11 @@
     rest:   { label: '原地休整', progress: 0,  stamina: 18, water: -3, morale: 4, minutes: 16 }
   };
 
-  // 三档难度（走满 5 步后才选择；可通过顶部难度标签随时切换）：简单通关率约 80%，跨局最多可选 3 次
-  // 海拔限制：≥5000 m 只有中等 / 困难两档；≥6000 m 只有困难一档
+  // 三档难度（儿童版）：简单通关率 90%；登顶 2 座山后可选 中等（50%）/ 地狱（10%）
   var DIFFICULTIES = [
-    { id: 'easy', name: '简单', icon: '🟢', rate: 80, desc: '体力、水分与时间消耗明显更轻，适合第一次登山与轻松赏景（跨局最多可选 3 次）。', tone: 'easy' },
-    { id: 'normal', name: '中等', icon: '🟡', rate: 30, desc: '标准山道消耗，合理补给、休整并避开灾害即可冲顶。', tone: 'normal' },
-    { id: 'hell', name: '困难', icon: '🔴', rate: 5, desc: '消耗陡增、容错极低，只有熟悉每段山道的硬核登山者才敢挑战。', tone: 'hell' }
+    { id: 'easy', name: '简单', icon: '🟢', rate: 90, desc: '体力、水分与时间消耗明显更轻，适合小朋友轻松登山（通关率约 90%）。', tone: 'easy' },
+    { id: 'normal', name: '中等', icon: '🟡', rate: 50, desc: '标准山道消耗，记得及时补给和休息（通关率约 50%）。', tone: 'normal' },
+    { id: 'hell', name: '地狱', icon: '🔴', rate: 10, desc: '消耗陡增、容错极低，是勇气大挑战（通关率约 10%）。', tone: 'hell' }
   ];
   // 难度系数：乘在每座山的 levelMul 上（简单 / 困难系数由模拟标定；单山可用 m.diffMul 覆盖）
   var DIFF_MUL = { easy: 1, normal: 1, hell: 1 };
@@ -63,8 +62,17 @@
     if (mountain && mountain.diffMul && mountain.diffMul[k] !== undefined) return mountain.diffMul[k];
     return DIFF_MUL[k] !== undefined ? DIFF_MUL[k] : 1;
   }
-  // 按海拔限制可选难度：≥5000 m 只有中等 / 困难；≥6000 m 只有困难
+  // 儿童版：前 2 座山默认只能选简单；登顶 2 座山后开放简单 / 中等 / 地狱
+  function kidsModeOn() {
+    return typeof document !== 'undefined' && document.body && document.body.classList.contains('kids');
+  }
   function allowedDifficulties(mountain) {
+    if (kidsModeOn()) {
+      var S2 = global.XS_STATE;
+      var total = (S2 && S2.loadTotalSummits) ? S2.loadTotalSummits() : 0;
+      if (total < 2) return [DIFFICULTIES[0]];
+      return DIFFICULTIES.slice();
+    }
     var alt = mountain ? (mountain.altTop || 0) : 0;
     if (alt >= 6000) return [DIFFICULTIES[2]];
     if (alt >= 5000) return [DIFFICULTIES[1], DIFFICULTIES[2]];

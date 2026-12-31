@@ -40,8 +40,11 @@
     // 31 省雪山逐级解锁：未解锁时隐藏（0 次登顶 0 省，1 座 10 省，2 座 20 省，3 座 30 省，5 座 31 省含西藏）
     var unlockedProv = S.unlockedProvinces ? S.unlockedProvinces(S.loadTotalSummits ? S.loadTotalSummits() : 0) : (M.PROVINCES || []).slice();
     var totalSummits = S.loadTotalSummits ? S.loadTotalSummits() : 0;
+    var isKids = document.body.classList.contains('kids');
+    var gmActive = !!(S.isGmActive && S.isGmActive());
     var unlockedHidden = S.loadHiddenUnlocked ? S.loadHiddenUnlocked() : [];
     var hiddenAll = (M.HIDDEN && M.HIDDEN.length) ? M.HIDDEN : M.LIST.filter(function (m) { return m.group === 'hidden'; });
+    if (gmActive) unlockedHidden = hiddenAll.map(function (m) { return m.id; }); // GM 可进入任何隐藏山
 
     // 分组标签：北京 / 三山五岳 / 全国 31 省 / 隐藏山
     var tabs = $('mountainTabs');
@@ -52,9 +55,12 @@
         if (g.id === 'province') {
           label = unlockedProv.length
             ? '🗺 全国 31 省 · 已解锁 ' + unlockedProv.length + '/31'
-            : '🗺 全国 31 省 · 🔒 待解锁';
+            : (isKids ? '🗺 全国 31 省 · 🔒 登顶 2 座山开启' : '🗺 全国 31 省 · 🔒 待解锁');
         } else if (g.id === 'hidden') {
           label = '🗝 隐藏山 · ' + (unlockedHidden.length ? ('已开启 ' + unlockedHidden.length + '/' + hiddenAll.length) : '待定 🪙' + ((S.HIDDEN_COST) || 20));
+        } else if (isKids && !gmActive && totalSummits < 1) {
+          if (g.id === 'beijing') label = '🏙 北京 · 先登香山';
+          else if (g.id === 'sanyue') label = '⛩ 三山五岳 · 🔒 登顶 1 座山开启';
         }
         var b = el('button', 'm-group-btn' + (g.id === group ? ' selected' : ''), label);
         b.type = 'button';
@@ -88,15 +94,33 @@
 
     var list = M.LIST.filter(function (m) {
       if (group === 'province') return m.province === province && unlockedProv.indexOf(m.province) >= 0;
+      if (isKids && !gmActive && totalSummits < 1) {
+        if (group === 'beijing') return m.id === 'xiangshan'; // 第一次登山只开放北京香山
+        if (group === 'sanyue') return false;                   // 登顶 1 座山后开启三山五岳
+      }
       return m.group === group;
     });
     grid.innerHTML = '';
     if (!list.length && group === 'province') {
       var hint = el('div', 'grid-locked');
-      hint.appendChild(el('b', '', '🔒 全国 31 省雪山尚未解锁'));
-      hint.appendChild(el('span', '', '目前累计登顶 ' + totalSummits + ' 座 · 已解锁 ' + unlockedProv.length + ' 个省份（由北向南、由东向西依次解锁）'));
-      hint.appendChild(el('span', '', '成功登顶 1 座解锁 10 个省份 · 2 座解锁 20 个 · 3 座解锁 30 个 · 5 座解锁最后的西藏（共 31 省）'));
+      hint.appendChild(el('b', '', isKids ? '🔒 全国 31 省名山还没开启' : '🔒 全国 31 省雪山尚未解锁'));
+      hint.appendChild(el('span', '', isKids
+        ? '现在已登顶 ' + totalSummits + ' 座山 · 再登顶 ' + Math.max(0, 2 - totalSummits) + ' 座就开启全国 31 省所有名山啦'
+        : '目前累计登顶 ' + totalSummits + ' 座 · 已解锁 ' + unlockedProv.length + ' 个省份（由北向南、由东向西依次解锁）'));
+      if (!isKids) hint.appendChild(el('span', '', '成功登顶 1 座解锁 10 个省份 · 2 座解锁 20 个 · 3 座解锁 30 个 · 5 座解锁最后的西藏（共 31 省）'));
       grid.appendChild(hint);
+    }
+    if (!list.length && isKids && !gmActive && totalSummits < 1 && group === 'sanyue') {
+      var syHint = el('div', 'grid-locked');
+      syHint.appendChild(el('b', '', '🔒 三山五岳还没开启'));
+      syHint.appendChild(el('span', '', '登顶北京香山获得 1 枚金币后，就会同时开启三山五岳和北京全部名山啦'));
+      grid.appendChild(syHint);
+    }
+    if (isKids && !gmActive && totalSummits < 1 && group === 'beijing') {
+      var bjHint = el('div', 'grid-locked');
+      bjHint.appendChild(el('b', '', '🍁 第一次登山，先从北京香山出发吧'));
+      bjHint.appendChild(el('span', '', '登顶香山获得 1 枚金币后，开启北京全部名山 + 三山五岳 + 卡通赛车场'));
+      grid.appendChild(bjHint);
     }
     if (group === 'hidden' && list.length) {
       var hHint = el('div', 'grid-locked hidden-hint');
