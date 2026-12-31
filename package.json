@@ -1,0 +1,9 @@
+{
+  "name": "kids-shan-climb",
+  "version": "1.0.0",
+  "private": true,
+  "description": "中国名山登山记 · 儿童版 3D — 零依赖静态 3D 卡通登山游戏（本地：node server.js --port 8120）",
+  "scripts": {
+    "start": "node server.js --host 0.0.0.0"
+  }
+}
