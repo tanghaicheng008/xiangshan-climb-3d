@@ -30,7 +30,9 @@
     var resist = b.disasterResist || 0;
 
     // 路线长度按 CONFIG.lengthMul 缩放（第二十三轮起为 1 = 原距离的 50%）：事件 / 分岔带来的进度增减同步按比例缩放
-    if (e.progress) state.progress = S.clamp(state.progress + e.progress / (C.lengthMul || 1), 0, 100);
+    // 儿童版：第一次爬山路线缩短 30%（约 7 步通关），之后约 10 步通关
+    var kidsMul = (D.kidsProgressMul ? D.kidsProgressMul() : 1);
+    if (e.progress) state.progress = S.clamp(state.progress + e.progress * kidsMul / (C.lengthMul || 1), 0, 100);
     // GM 账号：体力 / 水分 / 兴致 / 时间全部锁定，不增不减
     if (e.stamina && !gm) state.stamina = S.clamp(state.stamina + e.stamina, 0, C.maxStat);
     if (e.water && !gm) state.water = S.clamp(state.water + e.water, 0, C.maxStat);

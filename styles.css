@@ -2667,3 +2667,145 @@ body.kids .descent-actions .btn-sm { padding: 8px 12px !important; font-size: 13
   body[data-racing="1"] .race-center-btns .race-btn-row { justify-content: center !important; }
   body[data-racing="1"] .race-center-btns .race-btn-row button { padding: 6px 8px !important; font-size: 11.5px !important; }
 }
+
+/* ============================================================
+   第三十三轮：全屏爬山动作 · 操作按钮统一缩小对齐 · 结算免下拉 ·
+   换山/生肖/GM 开局入口 · 电脑端隐藏路线详情
+   ============================================================ */
+
+/* 全屏爬山动作：点击行走后只显示 3D 人物爬山画面，顶栏 / 上下按钮 / 提示全部隐藏（普通与 GM、电脑与手机一致） */
+body.kids.kids-climb-full .topbar,
+body.kids.kids-climb-full .hud-left,
+body.kids.kids-climb-full .hud-right,
+body.kids.kids-climb-full #kidsDescendBtn,
+body.kids.kids-climb-full .toast,
+body.kids.kids-climb-full .subtitle-bar,
+body.kids.kids-climb-full .disaster-banner,
+body.kids.kids-climb-full .tutorial-layer { display: none !important; }
+body.kids.kids-climb-full #app > .screen-play { inset: 0 !important; }
+
+/* 换一座山 / 生肖伙伴 / GM 登录按钮：各端常驻、居中且不溢出 */
+body.kids .kids-pick-btn {
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  width: 100% !important; max-width: 430px !important; margin: 10px auto 0 !important;
+  min-height: 52px !important; padding: 10px 12px !important;
+  font-size: clamp(14px, 1.6vw, 18px) !important; font-weight: 800 !important;
+  white-space: normal !important; line-height: 1.25 !important; text-align: center !important;
+}
+
+/* 结算四个按钮放在折叠项上方 */
+body.kids .result-actions { margin: 8px 0 4px !important; }
+
+/* ---------- 电脑端 ---------- */
+@media (min-width: 721px) {
+  /* 左上「登山路线」只保留标题行，「详情」按钮保留，下面全部隐藏（点详情可展开） */
+  body.kids .route-panel .mobile-detail-btn { display: inline-flex !important; }
+  body.kids .route-panel > *:not(.panel-head) { display: none !important; }
+  body.kids.mobile-detail-open .route-panel > .progress-track,
+  body.kids.mobile-detail-open .route-panel > .profile,
+  body.kids.mobile-detail-open .route-panel > .node-labels,
+  body.kids.mobile-detail-open .route-panel > .hud-tip,
+  body.kids.mobile-detail-open .route-panel > .narrate-btn { display: block !important; }
+  body.kids.mobile-detail-open .route-panel > .node-labels { display: flex !important; }
+  body.kids.mobile-detail-open .route-panel > .danger-warn:not([hidden]) { display: inline-flex !important; }
+  body.kids.mobile-detail-open .route-panel > .safehouse-bar:not([hidden]),
+  body.kids.mobile-detail-open .route-panel > .carnival-bar:not([hidden]),
+  body.kids.mobile-detail-open .route-panel > .cable-bar:not([hidden]) { display: flex !important; }
+
+  /* 八个操作按钮统一大小并整体缩小约 30%（节奏 4 个 = 补给 4 个 = GM 交通 4 个） */
+  body.kids .action-card .pace-grid,
+  body.kids .action-card .supply-grid,
+  body.kids .action-card .gm-travel-bar {
+    display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 8px !important; margin-top: 8px !important; padding: 0 !important; width: 100% !important;
+  }
+  body.kids .action-card .pace-grid { margin-top: 0 !important; }
+  body.kids .gm-travel-title { grid-column: 1 / -1 !important; font-size: 12px !important; margin: 0 !important; }
+  body.kids .action-card .pace-btn,
+  body.kids .action-card .supply-btn,
+  body.kids .action-card .gm-travel-btn {
+    position: relative !important;
+    box-sizing: border-box !important; min-width: 0 !important; width: 100% !important;
+    height: 44px !important; min-height: 44px !important; max-height: 44px !important;
+    padding: 5px 8px !important; border-radius: 10px !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    gap: 5px !important; text-align: center !important; overflow: hidden !important;
+    font-size: 13px !important; line-height: 1.1 !important; white-space: nowrap !important;
+  }
+  body.kids .action-card .pace-btn b,
+  body.kids .action-card .supply-btn b,
+  body.kids .action-card .gm-travel-btn {
+    font-size: 13px !important; font-weight: 800 !important; white-space: nowrap !important; line-height: 1.1 !important;
+  }
+  body.kids .action-card .pace-btn small,
+  body.kids .action-card .pace-btn kbd,
+  body.kids .action-card .pace-btn em,
+  body.kids .action-card .supply-btn small,
+  body.kids .action-card .supply-btn em { display: none !important; }
+  body.kids .action-card .supply-icon { font-size: 16px !important; margin: 0 !important; }
+  body.kids .action-card .supply-title { margin-top: 8px !important; font-size: 11.5px !important; }
+
+  /* 结算卡片增大且无需下拉滚动 */
+  body.kids .screen-result { padding: 0 12px 12px !important; }
+  body.kids .result-card {
+    width: min(470px, calc(100vw - 24px)) !important;
+    max-height: none !important; overflow: visible !important;
+    padding: 14px 16px !important;
+  }
+  body.kids .result-actions { gap: 8px !important; margin: 8px 0 8px !important; }
+  body.kids .result-actions .btn,
+  body.kids .result-actions .btn-lg { min-height: 44px !important; font-size: 14.5px !important; }
+  body.kids #restartBtn { font-size: 16px !important; min-height: 46px !important; }
+}
+
+/* ---------- 手机端 ---------- */
+@media (max-width: 720px) {
+  body.kids .action-card { padding: 8px 8px !important; }
+  body.kids .action-card .card-title { font-size: 12.5px !important; margin-bottom: 6px !important; }
+  body.kids .action-card .pace-grid,
+  body.kids .action-card .supply-grid,
+  body.kids .action-card .gm-travel-bar {
+    display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 4px !important; width: 100% !important; padding: 0 !important; margin: 0 !important;
+  }
+  body.kids .action-card .supply-grid,
+  body.kids .action-card .gm-travel-bar { margin-top: 5px !important; }
+  body.kids .gm-travel-title { grid-column: 1 / -1 !important; font-size: 12px !important; margin: 0 !important; }
+  body.kids .action-card .pace-btn,
+  body.kids .action-card .supply-btn,
+  body.kids .action-card .gm-travel-btn {
+    position: relative !important;
+    box-sizing: border-box !important; min-width: 0 !important; width: 100% !important; max-width: 100% !important;
+    height: 40px !important; min-height: 40px !important; max-height: 40px !important;
+    padding: 4px 2px !important; margin: 0 !important; border-radius: 10px !important;
+    display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important;
+    gap: 3px !important; overflow: hidden !important; white-space: nowrap !important;
+  }
+  body.kids .action-card .pace-btn b,
+  body.kids .action-card .supply-btn b,
+  body.kids .action-card .gm-travel-btn {
+    font-size: 12px !important; font-weight: 800 !important; line-height: 1.1 !important;
+    white-space: nowrap !important; overflow: hidden !important; text-overflow: clip !important;
+  }
+  body.kids .action-card .pace-btn small,
+  body.kids .action-card .pace-btn kbd,
+  body.kids .action-card .pace-btn em,
+  body.kids .action-card .supply-btn small,
+  body.kids .action-card .supply-btn em { display: none !important; }
+  body.kids .action-card .supply-icon { font-size: 15px !important; margin: 0 !important; line-height: 1 !important; }
+  body.kids .action-card .supply-title { display: none !important; }
+
+  /* 返回按钮大一点 */
+  body.kids #kidsPickBackBtn {
+    font-size: 15.5px !important; min-height: 42px !important; padding: 8px 18px !important;
+    border-radius: 12px !important; font-weight: 800 !important;
+  }
+  body.kids .kids-pick-bar { align-items: center !important; gap: 8px !important; }
+
+  /* 手机端结算按钮保持大一些 */
+  body.kids .result-actions { margin: 8px 0 6px !important; gap: 8px !important; }
+}
+
+/* 隐藏态优先：GM 交通栏 / 补给与节奏网格在非 GM 或隐藏时绝不显示 */
+body.kids .action-card .gm-travel-bar[hidden] { display: none !important; }
+body.kids .action-card .supply-grid[hidden] { display: none !important; }

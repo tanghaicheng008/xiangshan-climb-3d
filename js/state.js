@@ -75,6 +75,7 @@
       restUsed: 0,              // 本局已用「原地休整」次数（上限由每座山的 restLimit 决定）
       cableUsed: false,         // 本局是否已乘坐过缆车（普通玩家每局 1 次，GM 不限）
       cableOpen: isGm ? true : (global.Math.random() < (C.cableOpenChance !== undefined ? C.cableOpenChance : 0.2)), // 本局索道是否随机开放（20%）
+      cablePrompted: false,      // 缆车提示是否已在本局提示过（每局仅在缆车上行起始站提示一次）
       reviveUsed: false,        // 本局是否已用金币免死（每局限 1 次）
       rescueUsed: false,        // 本局是否已使用飞机救援（每局限 1 次）
       freeRescueUsed: false,    // 6000 m 以上雪山每局 1 次免费飞机救援是否已用
@@ -531,6 +532,7 @@
     if (s.difficultyChosen === undefined) s.difficultyChosen = false;
     if (s.walkSteps === undefined) s.walkSteps = 0;
     if (s.cableUsed === undefined) s.cableUsed = false;
+    if (s.cablePrompted === undefined) s.cablePrompted = false;
     if (s.cableOpen === undefined) s.cableOpen = true;
     if (s.reviveUsed === undefined) s.reviveUsed = false;
     if (s.rescueUsed === undefined) s.rescueUsed = false;

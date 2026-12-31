@@ -39,3 +39,21 @@
 - 手机端：`openLobby()` 对儿童版直接返回且 `probe` 回调不再自动弹登录；首页 `kids-start-btn` 与 `kids-sport-entries` 等宽（max 430px）；`body.kids[data-screen="playing"] .topbar { display:none }`、`#app>.screen-play inset 0`、`hud-left top 4px`；体力/水分/兴致 13.5px + 10px 条；节奏按钮 15px / 54px；补给 24px 图标；GM 交通按钮 15px / 44px；`.modal` zoom .75；结算卡 320px；`descent-card` zoom 1 + 字号（约 146px 高，原约 70px）；生肖 / GM / 徒步大佬卡统一 140px 高、58px 头像；`#kidsDescendBtn` 由 `positionKidsDescendBtn()` 依据 HUD 底边 +10（最小 168px）动态定位，配合 ResizeObserver 与详情展开重排；toast/subtitle 按自身 zoom 折算后抬高（252 / 300px）避让操作栏；赛车隐藏 `#raceTrackPill` 使 HUD 单行，视角 / 驾驶按钮组用 `left:0;right:0;width:fit-content;margin:auto` 居中在 top 102px（避开退出比赛）。
 - 坑：祖先带 zoom 的 fixed 元素（赛车在 `.race-card zoom .85` 内）上 CSS `transform: translateX(-50%)` 在该环境实测不生效（computed 为 identity），改用 `left:0/right:0 + width:fit-content + margin:auto` 居中；toast 的 `bottom` 会被自身 zoom 缩放，需按 zoom 折算偏移。
 - 版本 `?v=kids3`；验证脚本 `Temp/r32_verify.js`（31 项断言：手机与桌面布局 / 尺寸 / 不重叠 / 指引光斑对齐）。
+
+## 第三十三轮 · 全屏爬山 / 按钮统一缩小对齐 / 结算免下拉 / 难度与步数校准（2026-12-31）
+
+- 电脑端（w1/w2/w3/w5/w7）：
+  - 左上角「登山路线 · 景点标注」只保留标题行与「📋 详情」按钮，其余（进度条 / 剖面 / 节点 / 朗读 / 危险提示 / 缆车条 / 补给站条）全部 `display:none`，点「详情」仍可展开（`mobile-detail-open`）。
+  - 节奏 4 按钮 + 补给 4 按钮 + GM 交通 4 按钮统一 4 列等高：桌面 44px 高 / 13px 字 / 147px 宽，隐藏 small / kbd / em / 补给标题，整体缩小约 30%；GM 交通与节奏按钮同尺寸对齐。
+  - 结算卡放大到 `min(470px, calc(100vw - 24px))`、`max-height:none; overflow:visible`，成功 / 失败均一屏免下拉；「再爬一次 / 返回选山界面 / 挑战下一座山 / 朗读结语」`.result-actions` 移到 4 个折叠项（详细成绩 / 名次与排行 / 本山历史成绩 / 结算结语）上方。
+  - 首页新增常驻入口 `#kidsPickBtn`（换一座山 · 生肖伙伴 · GM 登录，0 座即显示，居中 max-width 430 / 52px 高），`.zodiac-section` 常驻显示（未解锁生肖仍上锁），与手机端一致。
+- 手机端（e2/e3/e4/e5）：action-card 内节奏 / 补给 / GM 交通三组按钮均 `repeat(4, minmax(0,1fr))`、40px 高 / 12px 字 / 86px 宽，隐藏 small / kbd / em / 补给标题；`#kidsPickBackBtn` 加大到 15.5px / 42px 高。
+- 全屏爬山（w1 / e2 末条）：`startClimbFullscreen(ms)` 在 `doAdvance` 中 `paceId!=='rest' && animMs>0` 时给 body 加 `kids-climb-full`，`endClimbFullscreen()` 在计时结束 / showHome / startGame / finish 清理；CSS 隐藏 topbar、hud-left、hud-right、#kidsDescendBtn、toast、subtitle-bar、disaster-banner、tutorial-layer，`#app > .screen-play { inset: 0 !important; }`。桌面与手机、普通与 GM 同一逻辑。
+- 缆车提示每局一次（普通 / GM 一致）：`state.cablePrompted`（createState 初始 false，loadGame 兼容）；`checkCablePrompt()` 在 `progress ∈ [cw.fromP, cw.toP)` 且未乘坐 / 未提示时一次性 toast「到达缆车起始站」并置 true；`renderCable` 仅在 `cablePrompted && !cableUsed && fromP-1 ≤ p ≤ fromP+20` 显示缆车条。
+- 路线与难度校准（首座香山 80–400 局模拟）：
+  - `D.kidsProgressMul()`：累计登顶 <1 → 1.6（首次路线缩短约 30%，平均 7 步通关），≥1 → 1.12（之后约 10.8 步）；`engine.applyEffects` 对 `e.progress` 乘该系数。
+  - `DIFFICULTIES`：easy rate 90 / normal 50 / hell 5，desc 全部去掉百分比；`diffFactor` 儿童版再乘 easy ×0.78（有效 0.537）、normal ×0.905（有效 0.778）、hell ×0.70（有效 0.843）。
+  - 模拟结果（`Temp/r33_sim2.js`）：首局简单 100% / 7 步；之后简单 100% / 10.8 步；中等 48.3% / 10.5 步；地狱 4.3% / 10 步；妙峰山中等 50%。界面（难度弹窗 / 帮助 / 结算）不再出现任何百分比。
+- 体验：点击登山后「出发咯」横幅 `introMs = 1000`；儿童版休整 / 进站补给不弹观景遮罩（即时完成不卡顿）；点击行动自动收起首次指引；配乐 `randomizeMusic()` 儿童版固定 `penta`（山野无声），music.js 儿童页忽略本地缓存曲目；首页入口改名「赛车场」「拳击馆」（含开启提示 / 解锁 toast）。
+- 验证：`Temp/r33_final_verify.js`（390×844 `mobile:false` + 1440×900）：手机首页 4 个按钮同宽 326 对齐、配乐 `penta`（山野无声）、zodiac 常驻；手机普通 4×86×40 对齐无溢出、GM 节奏 86×40 与交通 85×40 对齐无溢出、全屏 `kids-climb-full` 生效；桌面路线子项 0 个可见、8 按钮 4×147×44 同列对齐、全屏生效；`ERRS 0`。另 `r33_e2e.js` 验证休整即时 / 缆车只提示一次 / 补给站无卡顿，`r33_sim2.js` 验证通关率。
+- 资源版本 `?v=kids4`（index.html 20 处）。

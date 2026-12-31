@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#243328">
   <title>中国名山登山记 · 儿童版 3D · Q版卡通登山</title>
   <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-  <link rel="stylesheet" href="styles.css?v=kids3">
+  <link rel="stylesheet" href="styles.css?v=kids4">
 </head>
 <body data-screen="home" data-weather="sunny" data-disaster="" class="kids">
   <!-- 全屏 3D 山景 -->
@@ -120,13 +120,13 @@
           <p class="kids-hello">你好呀，小登山家！👋</p>
           <button class="btn btn-primary btn-lg kids-start-btn" id="startBtn" type="button">🚀 登山出发</button>
           <div class="sport-entries kids-sport-entries">
-            <button class="btn btn-ghost btn-lg" id="raceEntryBtn" type="button" title="卡通赛车场">🏁 卡通赛车场 <small id="raceEntryHint">和生肖小伙伴比赛</small></button>
-            <button class="btn btn-ghost btn-lg" id="boxingEntryBtn" type="button" title="卡通拳击馆">🥊 卡通拳击馆 <small id="boxingEntryHint">和生肖小伙伴比一比</small></button>
+            <button class="btn btn-ghost btn-lg" id="raceEntryBtn" type="button" title="赛车场">🏁 赛车场 <small id="raceEntryHint">和生肖小伙伴比赛</small></button>
+            <button class="btn btn-ghost btn-lg" id="boxingEntryBtn" type="button" title="拳击馆">🥊 拳击馆 <small id="boxingEntryHint">和生肖小伙伴比一比</small></button>
           </div>
           <div class="boxing-gate" id="boxingGate" hidden>
-            <span>🥊 用 2 枚金币开启卡通拳击馆</span>
+            <span>🥊 用 2 枚金币开启拳击馆</span>
             <div class="boxing-gate-btns">
-              <button class="btn btn-primary btn-sm" id="boxUnlockBtn" type="button">🪙2 开启卡通拳击馆</button>
+              <button class="btn btn-primary btn-sm" id="boxUnlockBtn" type="button">🪙2 开启拳击馆</button>
               <button class="btn btn-ghost btn-sm" id="boxGateCancelBtn" type="button">取消</button>
             </div>
             <small>登顶 2 座山获得 2 枚金币就能开启啦</small>
@@ -404,7 +404,7 @@
               <span>👥 最多 12 位选手同场（玩家 + 11 生肖）</span>
               <span>💥 可碰撞其他车辆</span>
               <span>🔁 只跑 1 圈</span>
-              <span>🪙 登顶得金币 · 2 枚开启卡通拳击馆</span>
+              <span>🪙 登顶得金币 · 2 枚开启拳击馆</span>
             </div>
             <button class="btn btn-primary btn-lg" id="raceStartBtn" type="button">🏁 和 11 位生肖小伙伴开赛</button>
             <div class="race-fee-note" id="raceFeeNote">和最多 11 位生肖小伙伴一起比赛；比赛时点右上角「退出比赛」随时离开</div>
@@ -518,6 +518,12 @@
               <small class="rm-sub" id="resultFailMiniSub"></small>
             </div>
           </div>
+          <div class="result-actions">
+            <button class="btn btn-primary btn-lg" id="restartBtn" type="button">再爬一次　↻</button>
+            <button class="btn btn-ghost" id="backHomeBtn" type="button">返回选山界面</button>
+            <button class="btn btn-ghost" id="resultNextBtn" type="button">挑战下一座山　→</button>
+            <button class="btn btn-ghost" id="resultVoiceBtn" type="button">🔊 朗读结语</button>
+          </div>
           <details class="result-fold" id="resultFoldDetail">
             <summary>📊 详细成绩与数据（点击展开）</summary>
             <div class="result-grid" id="resultGrid"></div>
@@ -534,12 +540,6 @@
             <summary>💬 结算结语（点击展开）</summary>
             <div class="result-quote" id="resultQuote"></div>
           </details>
-          <div class="result-actions">
-            <button class="btn btn-primary btn-lg" id="restartBtn" type="button">再爬一次　↻</button>
-            <button class="btn btn-ghost" id="backHomeBtn" type="button">返回选山界面</button>
-            <button class="btn btn-ghost" id="resultNextBtn" type="button">挑战下一座山　→</button>
-            <button class="btn btn-ghost" id="resultVoiceBtn" type="button">🔊 朗读结语</button>
-          </div>
         </div>
         <div class="result-stage" id="resultStage">
           <div class="stage-caption" id="stageCaption">🏆 登顶领奖台</div>
@@ -643,24 +643,24 @@
     </div>
   </div>
 
-  <script src="vendor/three.min.js?v=kids3"></script>
-  <script src="js/zodiac.js?v=kids3"></script>
-  <script src="js/toon.js?v=kids3"></script>
-  <script src="js/characters.js?v=kids3"></script>
-  <script src="js/mountains.js?v=kids3"></script>
-  <script src="js/mountains_cn.js?v=kids3"></script>
-  <script src="js/calibration.js?v=kids3"></script>
-  <script src="js/data.js?v=kids3"></script>
-  <script src="js/state.js?v=kids3"></script>
-  <script src="js/rank.js?v=kids3"></script>
-  <script src="js/engine.js?v=kids3"></script>
-  <script src="js/music.js?v=kids3"></script>
-  <script src="js/audio.js?v=kids3"></script>
-  <script src="js/world.js?v=kids3"></script>
-  <script src="js/tracks.js?v=kids3"></script>
-  <script src="js/sports.js?v=kids3"></script>
-  <script src="js/net.js?v=kids3"></script>
-  <script src="js/render.js?v=kids3"></script>
-  <script src="js/main.js?v=kids3"></script>
+  <script src="vendor/three.min.js?v=kids4"></script>
+  <script src="js/zodiac.js?v=kids4"></script>
+  <script src="js/toon.js?v=kids4"></script>
+  <script src="js/characters.js?v=kids4"></script>
+  <script src="js/mountains.js?v=kids4"></script>
+  <script src="js/mountains_cn.js?v=kids4"></script>
+  <script src="js/calibration.js?v=kids4"></script>
+  <script src="js/data.js?v=kids4"></script>
+  <script src="js/state.js?v=kids4"></script>
+  <script src="js/rank.js?v=kids4"></script>
+  <script src="js/engine.js?v=kids4"></script>
+  <script src="js/music.js?v=kids4"></script>
+  <script src="js/audio.js?v=kids4"></script>
+  <script src="js/world.js?v=kids4"></script>
+  <script src="js/tracks.js?v=kids4"></script>
+  <script src="js/sports.js?v=kids4"></script>
+  <script src="js/net.js?v=kids4"></script>
+  <script src="js/render.js?v=kids4"></script>
+  <script src="js/main.js?v=kids4"></script>
 </body>
 </html>

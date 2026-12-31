@@ -22,10 +22,13 @@
   };
   var TRACK_ORDER = ['penta', 'aotai', 'fresh']; // 儿童版仅保留前 3 首
   var track = 'penta';
-  try {
-    var savedTrack = global.localStorage && global.localStorage.getItem('xs_music_track_v1');
-    if (savedTrack && TRACK_NAMES[savedTrack]) track = savedTrack;
-  } catch (e) { /* 隐私模式忽略 */ }
+  var isKidsPage = typeof document !== 'undefined' && document.body && document.body.classList.contains('kids');
+  if (!isKidsPage) {
+    try {
+      var savedTrack = global.localStorage && global.localStorage.getItem('xs_music_track_v1');
+      if (savedTrack && TRACK_NAMES[savedTrack]) track = savedTrack;
+    } catch (e) { /* 隐私模式忽略 */ }
+  }
 
   var PENTA_MAJOR = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00, 987.77];
   var PENTA_MINOR = [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00];

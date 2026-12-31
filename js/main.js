@@ -34,6 +34,7 @@
   var pendingReviveResult = null; // 金币免死弹窗暂存的失败结算
   var saveTimer = null;
   var locomotionEndAt = 0; // 当前走路动画结束的时间戳：难度弹窗必须等动作播完
+  var climbFullTimer = null; // 儿童版全屏爬山动作计时器
   var pendingPromptTimer = null; // 走完 5 步动画并等待 1 秒后才弹提示
   var cableRideActive = false; // 缆车乘坐动画播放中
   var gmTravelActive = false; // GM 交通工具行进动画中
@@ -73,7 +74,7 @@
     { sel: '#viewBtn', title: '切换视角 · V', text: '按「V」在跟随视角与第一人称视角之间切换，方便看清前方山道。' },
     { sel: '#audioBtn', title: '声音设置 · P', text: '按「P」打开声音面板：切换手动点读 / 自动旁白 / 关闭；内置 13 首配乐（山野五声、松林奇趣、清新微风，以及钢琴曲卡农 / 菊次郎的夏天 / 月光奏鸣曲 / 夜曲 / 搁浅 / 蒲公英的约定 / 晴天 / 七里香 / 爱在西元前 与 夜间巡航）每局开始随机播放一首，也可手动切换，并可调整音量与环境音。' },
     { sel: '#helpBtn', title: '玩法说明 · H', text: '按「H」随时打开玩法说明；也可以点击右上角的「?」按钮。' },
-    { sel: null, title: '环顾四周 · 难度 / 海报 / 解锁', text: '按住画面拖动环顾四周，滚轮或双指缩放。开局先在弹窗里选出发方案（轻装速登 / 稳妥登山 / 重装周全）；走满 5 步并完成走路动作后会弹出难度选择（简单 80% 通关率且跨局最多选 3 次 / 中等 / 困难；5000 m 以上雪山只有中等 / 困难，6000 m 以上只有困难）。上来只有机灵鼠 1 只生肖，每登顶一座山解锁一只新生肖并奖励 1 枚金币（金币即排行榜积分）；31 省名山由北向南、由东向西依次解锁（1 座 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏），隐藏山写着「待定」、每座 20 金币开启。山上会有野猪 / 兔子 / 羚羊 / 鹿 / 老虎 / 熊猫 / 猴子与飞鸟，有的山有瀑布、吊桥和山洞；每走一步有 5% 概率遇见老虎，遇见即无条件下山，两位救援队员会用担架把你抬下山后再进入结算（主动「下山离开」同样有担架动画）。进入游戏环境默认白天、明亮有太阳、云朵与彩虹，只有游戏时钟 16:00 以后才自动进入夜间模式（环境变黑变暗），主页右上角「☀ 白天模式 / 🌙 夜间模式」可点击手动切换但默认不开启；暴雨伴随打雷闪电、暴雪会下雪；新手第一次玩首局超简单（无灾害 / 不遇老虎 / 补给与休整更多）。右上角可随时切换「原版 / 质感版 / 科技大数据」三套界面；登顶与下山失败的结算卡片再缩小 50%。登顶第一名可坐飞机或开越野车下山（定速巡航 / 手动，普通 / 第一人称车内 / 远处视角）；登顶 2 座山解锁赛车场（31 省著名赛道，北京按金港实际地图制作，2 金币与最多 11 位生肖选手同场（共 12 人）跑一圈可碰撞，起跑红绿灯、赛道树木、起终点观众看台，左下角左右方向、右下角油门/后退/刹车），赛车前三名、5 金币永久解锁或 3 金币体验一场均可进入拳击馆（馆内 20 秒 1V1 擂台）；GM 账号金币锁定 999 不减少且所有赛道直接第一。' }
+    { sel: null, title: '环顾四周 · 难度 / 海报 / 解锁', text: '按住画面拖动环顾四周，滚轮或双指缩放。开局先在弹窗里选出发方案（轻装速登 / 稳妥登山 / 重装周全）；走满 5 步并完成走路动作后会弹出难度选择（简单档且跨局最多选 3 次 / 中等 / 困难；5000 m 以上雪山只有中等 / 困难，6000 m 以上只有困难）。上来只有机灵鼠 1 只生肖，每登顶一座山解锁一只新生肖并奖励 1 枚金币（金币即排行榜积分）；31 省名山由北向南、由东向西依次解锁（1 座 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏），隐藏山写着「待定」、每座 20 金币开启。山上会有野猪 / 兔子 / 羚羊 / 鹿 / 老虎 / 熊猫 / 猴子与飞鸟，有的山有瀑布、吊桥和山洞；每走一步有 5% 概率遇见老虎，遇见即无条件下山，两位救援队员会用担架把你抬下山后再进入结算（主动「下山离开」同样有担架动画）。进入游戏环境默认白天、明亮有太阳、云朵与彩虹，只有游戏时钟 16:00 以后才自动进入夜间模式（环境变黑变暗），主页右上角「☀ 白天模式 / 🌙 夜间模式」可点击手动切换但默认不开启；暴雨伴随打雷闪电、暴雪会下雪；新手第一次玩首局超简单（无灾害 / 不遇老虎 / 补给与休整更多）。右上角可随时切换「原版 / 质感版 / 科技大数据」三套界面；登顶与下山失败的结算卡片再缩小 50%。登顶第一名可坐飞机或开越野车下山（定速巡航 / 手动，普通 / 第一人称车内 / 远处视角）；登顶 2 座山解锁赛车场（31 省著名赛道，北京按金港实际地图制作，2 金币与最多 11 位生肖选手同场（共 12 人）跑一圈可碰撞，起跑红绿灯、赛道树木、起终点观众看台，左下角左右方向、右下角油门/后退/刹车），赛车前三名、5 金币永久解锁或 3 金币体验一场均可进入拳击馆（馆内 20 秒 1V1 擂台）；GM 账号金币锁定 999 不减少且所有赛道直接第一。' }
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -278,8 +279,8 @@
       var isEasy = d.id === 'easy';
       var noLeft = !isKids() && isEasy && easyLeft <= 0;
       var label = isKids()
-        ? d.icon + ' ' + d.name + '（通关率约 ' + d.rate + '%）' + (isSwitch && d.id === cur ? '（当前）' : '')
-        : d.icon + ' ' + d.name + (isEasy ? '（通关率约 80% · 跨局剩余 ' + easyLeft + '/3 次）' : '') + (isSwitch && d.id === cur ? '（当前）' : '') + (noLeft ? ' · 已用完' : '');
+        ? d.icon + ' ' + d.name + (isSwitch && d.id === cur ? '（当前）' : '')
+        : d.icon + ' ' + d.name + (isEasy ? '（更轻松 · 跨局剩余 ' + easyLeft + '/3 次）' : '') + (isSwitch && d.id === cur ? '（当前）' : '') + (noLeft ? ' · 已用完' : '');
       return {
         label: label,
         hint: noLeft ? '简单模式跨局最多可选 3 次，本机已用完 3 次，请选择中等 / 困难' : d.desc,
@@ -295,15 +296,15 @@
       tag: '⛰ 选择难度',
       title: isSwitch ? '切换本局难度' : '选择本局登山难度',
       desc: isKids()
-        ? '挑一个你喜欢的难度吧：' + list.map(function (d) { return d.icon + ' ' + d.name + '（通关率约 ' + d.rate + '%）'; }).join('、') + '。'
+        ? '挑一个你喜欢的难度吧：' + list.map(function (d) { return d.icon + ' ' + d.name; }).join('、') + '。'
         : (isSwitch
           ? '切换后从下一步起按新难度计算体力、水分与时间消耗。'
           : '已经走满 5 步，山道就在脚下。挑一个适合自己的难度开始正式挑战——' +
             list.map(function (d) { return d.icon + ' ' + d.name; }).join('、') + '。之后也可点击顶部难度标签随时切换。') +
           (altNote ? ' ' + altNote : ''),
       extra: isKids()
-        ? '<p class="diff-note">🟢 简单通关率约 90%，🟡 中等通关率约 50%，🔴 地狱通关率约 10%。</p>'
-        : '<p class="diff-note">⛰ 海拔 5000 m 以上只有中等 / 困难；6000 m 以上只有困难。🟢 简单模式通关率约 80%，跨局最多可选 3 次（本机剩余 ' + easyLeft + '/3 次）' +
+        ? '<p class="diff-note">🟢 简单最轻松，🟡 中等刚刚好，🔴 地狱是大挑战，选一个你喜欢的吧。</p>'
+        : '<p class="diff-note">⛰ 海拔 5000 m 以上只有中等 / 困难；6000 m 以上只有困难。🟢 简单模式更轻松，跨局最多可选 3 次（本机剩余 ' + easyLeft + '/3 次）' +
           '；难度只影响体力、水分与时间消耗，不改变灾害规则与补给站开门概率。</p>',
       choices: modalChoices
     });
@@ -617,7 +618,7 @@
   }
   function openRaceScreen() {
     if (isKids() && !isGmSession() && !(S.raceUnlocked && S.raceUnlocked())) {
-      R.toast('🔒 先登顶 1 座山，获得 1 枚金币就能开启卡通赛车场啦');
+      R.toast('🔒 先登顶 1 座山，获得 1 枚金币就能开启赛车场啦');
       return;
     }
     if (!isKids() && S.raceUnlocked && !S.raceUnlocked()) { R.toast('🔒 赛车场需先登顶 2 座山才能进入'); return; }
@@ -735,7 +736,7 @@
     var gate = $('boxingGate');
     if ((S.isBoxingUnlocked && S.isBoxingUnlocked()) || isGmSession()) { enterBoxingNow(); return; }
     if (gate) { gate.hidden = false; gate.scrollIntoView && gate.scrollIntoView({ block: 'nearest' }); }
-    if (isKids()) R.toast('🥊 用 2 枚金币就能开启卡通拳击馆啦（登顶 2 座山得 2 枚金币）');
+    if (isKids()) R.toast('🥊 用 2 枚金币就能开启拳击馆啦（登顶 2 座山得 2 枚金币）');
   }
   function enterBoxingWithCoins(cost, permanent) {
     var gm = isGmSession();
@@ -745,14 +746,14 @@
       var have = S.loadCoins ? S.loadCoins() : 0;
       if ((S.isBoxingUnlocked && S.isBoxingUnlocked())) { enterBoxingNow(); return; }
       if (have < need || !S.spendCoins || !S.spendCoins(need)) {
-        R.toast('🪙 金币不足：开启卡通拳击馆需要 2 枚金币（现有 ' + have + ' 枚，登顶 2 座山就有 2 枚啦）');
+        R.toast('🪙 金币不足：开启拳击馆需要 2 枚金币（现有 ' + have + ' 枚，登顶 2 座山就有 2 枚啦）');
         return;
       }
       if (S.unlockBoxing) S.unlockBoxing();
       updateCoinUI();
       updateSportEntries();
       if ($('boxingGate')) $('boxingGate').hidden = true;
-      R.toast('🥊 已用 2 枚金币开启卡通拳击馆！');
+      R.toast('🥊 已用 2 枚金币开启拳击馆！');
       enterBoxingNow();
       return;
     }
@@ -816,11 +817,10 @@
     showHome();
   }
 
-  // 13 首配乐随机：每次开始新的一局随机播放其中一首
+  // 儿童版默认配乐固定为「山野无声」（仍可在声音设置里手动切换）
   function randomizeMusic() {
     if (!MU || !MU.setTrack) return;
-    var pool = MUSIC_TRACKS; // 儿童版固定 3 首随机
-    var pick = pool[Math.floor(Math.random() * pool.length)];
+    var pick = 'penta'; // 山野无声
     try { MU.setTrack(pick); } catch (e) {}
     if ($('musicTrackBtns')) {
       var btns = document.querySelectorAll('#musicTrackBtns .sp-mode');
@@ -940,7 +940,7 @@
 
   // ===== 儿童版：换山 / 生肖 / GM 面板（登顶 1 座山或已登录 GM 后可用）=====
   function kidsPickAllowed() {
-    return isKids() && (totalSummitsNow() >= 1 || isGmSession());
+    return isKids(); // 开局即可进入换山 / 生肖 / GM 面板（山与生肖仍按解锁进度显示）
   }
   function updateKidsCurrentMountain() {
     var elc = $('kidsCurrentMountain');
@@ -955,10 +955,10 @@
     if (!b) return;
     if (!isKids()) { b.hidden = true; return; }
     var total = totalSummitsNow();
-    b.hidden = !(total >= 1 || isGmSession());
+    b.hidden = false; // 开局登录就有：换一座山 / 生肖 / GM 按钮常驻
     if (total >= 2) b.textContent = '⛰ 换一座山（全国 31 省已开启）· 🐰 生肖 · 👑 GM';
     else if (total >= 1) b.textContent = '⛰ 换一座山 · 🐰 生肖伙伴 · 👑 GM';
-    else b.textContent = '👑 GM 账号';
+    else b.textContent = '⛰ 换一座山 · 🐰 生肖伙伴 · 👑 GM 登录';
   }
   function setKidsPick(show) {
     var pick = $('kidsPick'), area = $('kidsStartArea');
@@ -1046,7 +1046,22 @@
     A.setScene(state ? state.weather : 'sunny', state && state.disaster ? state.disaster.id : null, musicScene());
   }
 
+  // 缆车提示每局只提示一次：到达缆车上行起始站（下站）时提示（普通账号 / GM 账号一致）
+  function checkCablePrompt() {
+    if (!state || state.ended || !isKids()) return;
+    var cw = (D.CABLEWAYS || [])[0];
+    if (!cw || state.cableUsed || state.cablePrompted) return;
+    if (state.progress < cw.fromP || state.progress >= cw.toP) return;
+    state.cablePrompted = true;
+    var msg = '🚡 到达「' + cw.name + '」缆车起始站 · ' +
+      (state.gm ? '按 C 免费乘缆车直达上站' : (state.cableOpen === false ? '今日索道未开放，本局请徒步登顶' : '按 C 乘缆车直达上站'));
+    var delay = Math.max(0, locomotionEndAt - Date.now());
+    if (delay > 80) setTimeout(function () { if (state && !state.ended && document.body.dataset.screen === 'playing') R.toast(msg); }, delay + 60);
+    else R.toast(msg);
+  }
+
   function syncAll() {
+    checkCablePrompt();
     var house = S.nearSafeHouse(state ? state.progress : -1);
     R.renderState(state, house ? N.getTeammatesInHouse(house.name) : 0);
     syncWorld();
@@ -1189,6 +1204,7 @@
     cableRideActive = false;
     gmTravelActive = false;
     locomotionEndAt = 0;
+    endClimbFullscreen();
     if (tutorialActive) { tutorialActive = false; if ($('tutorialLayer')) $('tutorialLayer').hidden = true; }
     R.closeModal();
     R.closeSpotManual();
@@ -1205,9 +1221,9 @@
       var kGm = isGmSession();
       // 第一次登山默认北京香山；登顶 1 座前只开放香山
       if (kTotal < 1 && !kGm) { selectedMountain = 'xiangshan'; mountainGroup = 'beijing'; mountainProvince = '北京'; }
-      // 登顶成功（累计 1 座）后才开启生肖界面与 GM 账号界面
+      // 开局登录就有：生肖伙伴与 GM 登录入口常驻（未解锁的生肖仍显示上锁）
       var zsec = document.querySelector('.zodiac-section');
-      if (zsec) zsec.hidden = (kTotal < 1 && !kGm);
+      if (zsec) zsec.hidden = false;
       // 回到主页默认展示最简单的第一步；换山 / 生肖 / GM 收进「换一座山」面板
       if ($('kidsPick')) $('kidsPick').hidden = true;
       if ($('kidsStartArea')) $('kidsStartArea').hidden = false;
@@ -1273,6 +1289,7 @@
     cancelSaveTimer();
     tutorialActive = false;
     locomotionEndAt = 0;
+    endClimbFullscreen();
     if ($('tutorialLayer')) $('tutorialLayer').hidden = true;
     if (S.clearGame) S.clearGame();
     // 13 首配乐随机：每局开始随机播放其中一首
@@ -1313,7 +1330,7 @@
         S.addLog(state, '🌱 新手首局超简单：本局无灾害、不遇老虎，四种随身补给各 +1，原地休整额外 +2 次，默认按简单难度计费。', 'good');
         R.toast('🌱 新手首局超简单：无灾害 · 不遇老虎 · 补给各 +1 · 休整 +2 次');
       }
-      S.addLog(state, '💾 已开启自动存档；走满 5 步并完成走路动作后弹出难度选择（简单通关率约 80%、跨局最多选 3 次；海拔 5000m+ 只有中等 / 困难，6000m+ 只有困难）。', 'normal');
+      S.addLog(state, '💾 已开启自动存档；走满 5 步并完成走路动作后弹出难度选择（简单更轻松、跨局最多选 3 次；海拔 5000m+ 只有中等 / 困难，6000m+ 只有困难）。', 'normal');
     }
     R.closeModal();
     R.closeSpotManual();
@@ -1342,7 +1359,7 @@
     updateCoinUI();
     // 开局选择出发方案（轻装速登 / 稳妥登山 / 重装周全）：只在开局弹窗选择，不显示在主界面；GM / 徒步大佬无需选择
     if (isKids()) {
-      // 儿童版：自动选稳妥装备；前 2 座山默认「简单」难度（通关率约 90%），登顶 2 座山后可在开局选择中等 / 地狱
+      // 儿童版：自动选稳妥装备；前 2 座山默认「简单」难度（更轻松），登顶 2 座山后可在开局选择中等 / 地狱
       // 先全屏播放小登山家走向大山的动画，走完后才显示界面（动画比原版慢 30%），首次登山还会弹出小朋友专属指引
       var kTotalStart = totalSummitsNow();
       if (!state.gm) {
@@ -1350,10 +1367,10 @@
         state.kitChosen = true;
         state.difficulty = 'easy';
         state.difficultyChosen = kTotalStart < 2;
-        S.addLog(state, '🌱 儿童版：稳妥登山装备 · ' + (kTotalStart < 2 ? '简单难度（通关率约 90%）' : '开局可选难度') + '。', 'good');
+        S.addLog(state, '🌱 儿童版：稳妥登山装备 · ' + (kTotalStart < 2 ? '简单难度' : '开局可选难度') + '。', 'good');
       }
       var banner = $('kidsIntroBanner');
-      var introMs = Math.round(3200 * 1.3); // 动作慢 30%
+      var introMs = 1000; // 「出发咯」界面约 1 秒后进入登山界面
       if (banner) {
         banner.hidden = false;
         document.body.classList.add('kids-walking'); // 隐藏登山 HUD，全屏只看走路动画
@@ -1529,6 +1546,7 @@
     pendingReviveResult = null;
     cancelSaveTimer();
     locomotionEndAt = 0;
+    endClimbFullscreen();
     if (tutorialActive) { tutorialActive = false; if ($('tutorialLayer')) $('tutorialLayer').hidden = true; }
     if (S.clearGame) S.clearGame();
     if (state) state.ended = true;
@@ -1622,11 +1640,11 @@
           var kt = result.totalSummits || 0;
           msgs.push('🪙 获得 1 枚金币（现有 ' + result.coinsTotal + ' 枚）');
           if (kt === 1) {
-            msgs.push('🏁 1 枚金币开启：卡通赛车场 + 北京全部名山 + 三山五岳！');
+            msgs.push('🏁 1 枚金币开启：赛车场 + 北京全部名山 + 三山五岳！');
             msgs.push('👑 生肖伙伴界面与 GM 账号入口也开启啦！');
           } else if (kt === 2) {
             msgs.push('🗺 登顶 2 座山：开启全国 31 省所有名山 + 中等 / 地狱难度！');
-            msgs.push('🥊 用 2 枚金币就能开启卡通拳击馆！');
+            msgs.push('🥊 用 2 枚金币就能开启拳击馆！');
           } else if (kt > 2) {
             msgs.push('🗺 全国 31 省名山任你选，真厉害！');
           }
@@ -2174,6 +2192,25 @@
     syncMusic();
   }
 
+  // 儿童版全屏爬山动作：隐藏顶栏与上下所有按钮，只显示 3D 人物爬山画面（普通账号 / GM 账号、电脑 / 手机一致）
+  function startClimbFullscreen(ms) {
+    if (!isKids()) return;
+    if (climbFullTimer) { clearTimeout(climbFullTimer); climbFullTimer = null; }
+    document.body.classList.add('kids-climb-full');
+    try { global.dispatchEvent(new Event('resize')); } catch (e) {}
+    climbFullTimer = setTimeout(function () {
+      climbFullTimer = null;
+      endClimbFullscreen();
+    }, Math.max(120, ms || 0));
+  }
+  function endClimbFullscreen() {
+    if (climbFullTimer) { clearTimeout(climbFullTimer); climbFullTimer = null; }
+    if (document.body.classList.contains('kids-climb-full')) {
+      document.body.classList.remove('kids-climb-full');
+      try { global.dispatchEvent(new Event('resize')); } catch (e) {}
+    }
+  }
+
   function setMobileDetail(open) {
     document.body.classList.toggle('mobile-detail-open', !!open);
     var btn = $('mobileDetailBtn');
@@ -2211,6 +2248,8 @@
       R.toast('🪨 本山原地休整次数已用完（限 ' + S.restLimitOf(state) + ' 次），继续向上或到补给站歇脚吧');
       return;
     }
+    // 儿童版首次指引：玩家已经直接点按钮开始爬山，自动收起指引，保持全屏画面干净
+    if (isKids() && tutorialActive) closeTutorial();
     setMobileDetail(false);
     if (scenicMode && scenicMode !== 'view') setScenic(null);
     state.soloRoom = onlineMode && N.getPlayers().length <= 1;
@@ -2220,9 +2259,11 @@
     var animMs = 0;
     if (paceId !== 'rest' && W && W.playLocomotion) animMs = W.playLocomotion() || 0;
     if (animMs > 0) locomotionEndAt = Date.now() + animMs;
+    // 点击稳步攀登 / 加快脚步 / 慢行赏景：全屏只显示人物爬山动作，上下按钮与顶栏全部隐藏
+    if (isKids() && paceId !== 'rest' && animMs > 0) startClimbFullscreen(animMs);
     var res = E.advance(state, paceId, N.getPlayers());
     if (!N.isOnline()) N.tickOfflineCompanions(state.progress, state.disaster && state.disaster.id);
-    if (paceId === 'rest' && !state.ended) setScenic('rest');
+    if (paceId === 'rest' && !state.ended && !isKids()) setScenic('rest'); // 儿童版原地休整即时生效，不弹观景遮罩
     syncAll();
 
     // 山林遇虎（5% 概率，新手首局 / GM 不触发）：遇见老虎无条件下山 → 担架动画 → 结算
@@ -2320,7 +2361,7 @@
     if (!res.ok) { R.toast(res.msg); syncAll(); return; }
     state.inSafeHouse = house.name;
     if (N.isOnline()) N.clearDisaster();
-    if (!res.result) setScenic('station');
+    if (!res.result && !isKids()) setScenic('station'); // 儿童版进站补给即时完成，不弹观景遮罩
     syncAll();
     if (A) A.play('station');
     narrate('已进入' + house.name + '。' + res.msg);
@@ -2410,7 +2451,7 @@
       extra:
         '<ul class="help-list">' +
         '<li><b>目标</b>：在 ' + closeTxt + ' 清场前抵达 100% 的' + (m ? m.landmarks[m.landmarks.length - 1].name : '山顶') + '（海拔 ' + (m ? m.altTop : 575) + ' m），与同行登山者竞速排名。所有山的路线距离已缩短为原来的 50%（时限同步缩短）。</li>' +
-        '<li><b>开局装备 · 新手指导 · 三档难度</b>：开局先在弹窗里选择出发方案——🎒 轻装速登 / 🥾 稳妥登山 / 🧗 重装周全（只在开局选择，不显示在主界面）；第一次开始游戏会显示新手指导，逐一用箭头说明全部按键；<b>走满 5 步并完成走路动作后</b>才弹出难度选择（🟢 简单通关率约 80%、跨局最多可选 3 次 / 🟡 中等 / 🔴 困难），也可点顶部难度标签随时切换。海拔 <b>5000 m 以上只有中等 / 困难</b>，<b>6000 m 以上只有困难</b>。<b>新手第一次玩首局超简单</b>：本局无灾害、不遇老虎、四种补给各 +1、原地休整额外 +2 次、默认按简单难度计费。离线由 <b>23 位随机昵称与随机生肖的队友</b>同行（连同你共 24 人，全部从 0% 同一起跑线出发）。</li>' +
+        '<li><b>开局装备 · 新手指导 · 三档难度</b>：开局先在弹窗里选择出发方案——🎒 轻装速登 / 🥾 稳妥登山 / 🧗 重装周全（只在开局选择，不显示在主界面）；第一次开始游戏会显示新手指导，逐一用箭头说明全部按键；<b>走满 5 步并完成走路动作后</b>才弹出难度选择（🟢 简单更轻松、跨局最多可选 3 次 / 🟡 中等 / 🔴 困难），也可点顶部难度标签随时切换。海拔 <b>5000 m 以上只有中等 / 困难</b>，<b>6000 m 以上只有困难</b>。<b>新手第一次玩首局超简单</b>：本局无灾害、不遇老虎、四种补给各 +1、原地休整额外 +2 次、默认按简单难度计费。离线由 <b>23 位随机昵称与随机生肖的队友</b>同行（连同你共 24 人，全部从 0% 同一起跑线出发）。</li>' +
         '<li><b>自动存档</b>：每一步都会把当前局（进度、难度、离线同伴位置）自动保存到本机；刷新或关闭页面后，首页点「📂 继续上次攀登」即可接着爬；结算后存档自动清除。</li>' +
         '<li><b>正确操作才安全</b>：灾害持续、险陡坡或扭伤时<b>严禁「加快脚步」</b>，否则直接失足失败；灾害弹窗里标有 ⚠ 的错误处置（山脊抗雷、顶风硬闯、冲碎石坡、冒雨赶路）也会立刻判负。</li>' +
         '<li><b>登顶领奖台</b>：成功登顶后角色站上 3D 一二三名领奖台，按用时与总分评出第 1/2/3 名；本机保存最佳分数、最快用时与历史成绩。</li>' +
@@ -2434,7 +2475,7 @@
         '<li><b>✨ 第 25 轮新玩法</b>：① <b>白天模式</b>明亮通透，天空有太阳、云朵与七色彩虹，仅游戏时钟 <b>16:00 以后</b>开启夜间模式；暴雨依然打雷闪电；② <b>登顶第一名奖励</b>：可<b>坐飞机下山</b>或<b>开越野车下山</b>，越野车支持<b>定速巡航 / 手动开下去</b>，并可选<b>普通视角、第一人称车内视角、远处视角</b>；③ <b>山脚赛车场</b>：<b>登顶 2 座山</b>后进入，31 省各有一条著名赛道（<b>北京按金港汽车公园实际地图轮廓制作</b>），花 <b>2 金币</b>与 <b>23 位生肖</b>同场跑一圈（<b>体验赛与正式赛道完全一样</b>、可碰撞其他车辆）；④ 拿到<b>赛车比赛第一</b>解锁 <b>🥊 拳击馆</b>：擂台 <b>1V1 随机对打</b>，<b>重拳 / 组合拳 / 闪躲</b>，<b>20 秒</b>内谁掉血多谁失败。</li>' +
         '<li><b>✨ 第 24 轮新玩法</b>：① <b>登顶结算</b>与<b>下山失败结算</b>整体再缩小 <b>50%</b>（小窗、标题、按钮、领奖台区域同比例紧凑化）；② 右上角界面切换扩为 <b>「原版 / 质感版 / 科技大数据」三套</b>，新增深蓝青色发光、数据栅格与等宽数字的<b>科技大数据风格</b>，选择自动保存到本机。</li>' +
         '<li><b>✨ 第 23 轮新玩法</b>：① 结算页的<b>名次</b>与<b>登山失败</b>都改成小窗口，详细成绩 / 排行榜 / 历史 / 结语默认折叠（点击展开）；② 登山提示弹窗删除「知道了」，带选项直接选择即可；「🔊 朗读这段」移到弹窗右上角；③ 账号统一改名为「<b>徒步大佬</b>」（🥾 图标 · 5 金币更换 · 权利等同 GM 不变）；④ 海拔 <b>5000 / 6000 / 7000 / 8000 m 以上</b>高峰，普通玩家每一档各有 <b>1 次免金币尝试登山</b>（免收该档进山费）；⑤ 所有爬山距离缩短为原来的 <b>50%</b>（时限同步缩短，08:00 出发、15:30 清场）。</li>' +
-        '<li><b>✨ 第 22 轮新玩法</b>：① 31 省名山初始全部上锁，按<b>由北向南、由东向西</b>解锁（1 座 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏）；② 上来只有 <b>机灵鼠</b> 1 只生肖，每登顶一座山解锁 1 只；③ 离线 <b>23 位随机昵称与随机生肖的队友</b>（共 24 人）组队；④ <b>简单难度通关率约 80%，跨局最多可选 3 次</b>，新手首局超简单（无灾害 / 不遇老虎 / 补给与休整更多）；⑤ 金币即<b>排行榜积分</b>，结算页展示金币积分排行榜；⑥ <b>隐藏山</b>（写着「待定」）每座花 <b>20 金币</b>开启；⑦ 游戏时钟 <b>16:00 以后自动夜间模式</b>（环境变黑变暗）；暴雨伴随<b>打雷闪电</b>、暴雪会下雪；⑧ <b>下山担架动画</b>：主动下山 / 遇虎 / 失败时，两位救援队员用担架把你抬下山后再进入结算；⑨ 山上有可爱的<b>野猪、兔子、羚羊、鹿、老虎、熊猫、猴子</b>与天空飞鸟，有的山有<b>瀑布、吊桥、山洞</b>；每步 <b>5% 概率遇见老虎</b>，遇见即无条件下山；⑩ 右上角可切换<b>原版 / 质感版</b>两套界面；⑪ 配乐新增钢琴曲：卡农、菊次郎的夏天、月光奏鸣曲、夜曲、搁浅、蒲公英的约定、晴天、七里香、爱在西元前 与 夜间巡航（共 13 首）。</li>' +
+        '<li><b>✨ 第 22 轮新玩法</b>：① 31 省名山初始全部上锁，按<b>由北向南、由东向西</b>解锁（1 座 10 省、2 座 20 省、3 座 30 省、5 座解锁最后的西藏）；② 上来只有 <b>机灵鼠</b> 1 只生肖，每登顶一座山解锁 1 只；③ 离线 <b>23 位随机昵称与随机生肖的队友</b>（共 24 人）组队；④ <b>简单难度更轻松，跨局最多可选 3 次</b>，新手首局超简单（无灾害 / 不遇老虎 / 补给与休整更多）；⑤ 金币即<b>排行榜积分</b>，结算页展示金币积分排行榜；⑥ <b>隐藏山</b>（写着「待定」）每座花 <b>20 金币</b>开启；⑦ 游戏时钟 <b>16:00 以后自动夜间模式</b>（环境变黑变暗）；暴雨伴随<b>打雷闪电</b>、暴雪会下雪；⑧ <b>下山担架动画</b>：主动下山 / 遇虎 / 失败时，两位救援队员用担架把你抬下山后再进入结算；⑨ 山上有可爱的<b>野猪、兔子、羚羊、鹿、老虎、熊猫、猴子</b>与天空飞鸟，有的山有<b>瀑布、吊桥、山洞</b>；每步 <b>5% 概率遇见老虎</b>，遇见即无条件下山；⑩ 右上角可切换<b>原版 / 质感版</b>两套界面；⑪ 配乐新增钢琴曲：卡农、菊次郎的夏天、月光奏鸣曲、夜曲、搁浅、蒲公英的约定、晴天、七里香、爱在西元前 与 夜间巡航（共 13 首）。</li>' +
         '<li><b>体验风景</b>：按 <b>G</b> 或点 🌄 观景；F 进站补给 · C 乘缆车 · M 景点 · P 声音设置 · V 视角 · H 帮助。</li>' +
         '<li><b>下山离开 · 提示框规则</b>：普通生肖玩家点击「稳步攀登」或「加快脚步」时人物会一步一步前进（走 5 步 ↔ 蹦 3 步），<b>稳步攀登不弹出中途提示</b>；想放弃登山时点操作区独立的「<b>⛰ 下山离开</b>」按钮即可（无二次提示，不计通关金币）。<b>爬山提示框（事件 / 灾害 / 分岔 / 高海拔 / 难度）里不再出现「下山离开」和「往后退」选项</b>——「往后退 20%」改为每次提示有 <b>10% 概率随机自动触发</b>。</li>' +
         '<li><b>配音与配乐</b>：<b>默认不自动朗读介绍</b>；点 🔊 按钮可手动朗读景点／事件／结语，或在上角 🎧 面板切换「自动旁白」。内置 <b>13 首配乐</b>（山野五声、松林奇趣、清新微风，以及钢琴曲 卡农 / 菊次郎的夏天 / 月光奏鸣曲 / 夜曲 / 搁浅 / 蒲公英的约定 / 晴天 / 七里香 / 爱在西元前 与 夜间巡航）<b>每局开始随机播放一首</b>，也可在声音面板手动切换，以及风、雨、溪流、鸟鸣、炉火、暴风环境音，可开关与调音量。</li>' +

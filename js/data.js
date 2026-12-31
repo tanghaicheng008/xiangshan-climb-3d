@@ -45,22 +45,37 @@
     rest:   { label: '原地休整', progress: 0,  stamina: 18, water: -3, morale: 4, minutes: 16 }
   };
 
-  // 三档难度（儿童版）：简单通关率 90%；登顶 2 座山后可选 中等（50%）/ 地狱（10%）
+  // 三档难度（儿童版）：内部目标通关率 简单 90% / 中等 50% / 地狱 5%（界面不显示百分比）
   var DIFFICULTIES = [
-    { id: 'easy', name: '简单', icon: '🟢', rate: 90, desc: '体力、水分与时间消耗明显更轻，适合小朋友轻松登山（通关率约 90%）。', tone: 'easy' },
-    { id: 'normal', name: '中等', icon: '🟡', rate: 50, desc: '标准山道消耗，记得及时补给和休息（通关率约 50%）。', tone: 'normal' },
-    { id: 'hell', name: '地狱', icon: '🔴', rate: 10, desc: '消耗陡增、容错极低，是勇气大挑战（通关率约 10%）。', tone: 'hell' }
+    { id: 'easy', name: '简单', icon: '🟢', rate: 90, desc: '体力、水分与时间消耗明显更轻，适合小朋友轻松登山。', tone: 'easy' },
+    { id: 'normal', name: '中等', icon: '🟡', rate: 50, desc: '标准山道消耗，记得及时补给和休息。', tone: 'normal' },
+    { id: 'hell', name: '地狱', icon: '🔴', rate: 5, desc: '消耗陡增、容错极低，是勇气大挑战。', tone: 'hell' }
   ];
   // 难度系数：乘在每座山的 levelMul 上（简单 / 困难系数由模拟标定；单山可用 m.diffMul 覆盖）
-  var DIFF_MUL = { easy: 1, normal: 1, hell: 1 };
+  var DIFF_MUL = { easy: 0.78, normal: 0.86, hell: 1.3 };
   function difficultyById(id) {
     for (var i = 0; i < DIFFICULTIES.length; i++) if (DIFFICULTIES[i].id === id) return DIFFICULTIES[i];
     return DIFFICULTIES[1];
   }
   function diffFactor(mountain, id) {
     var k = id || 'normal';
-    if (mountain && mountain.diffMul && mountain.diffMul[k] !== undefined) return mountain.diffMul[k];
-    return DIFF_MUL[k] !== undefined ? DIFF_MUL[k] : 1;
+    var base = (mountain && mountain.diffMul && mountain.diffMul[k] !== undefined)
+      ? mountain.diffMul[k]
+      : (DIFF_MUL[k] !== undefined ? DIFF_MUL[k] : 1);
+    if (kidsModeOn()) {
+      // 儿童版按目标通关率重新标定（以默认香山模拟标定）：简单约 90%、中等约 50%、地狱约 5%
+      if (k === 'easy') return base * 0.78;
+      if (k === 'normal') return base * 0.905; // 有效系数 ≈0.778
+      if (k === 'hell') return base * 0.70; // 有效系数 ≈0.843
+    }
+    return base;
+  }
+  // 儿童版路线长度：第一次爬山路线缩短 30%（约 7 步通关），之后约 10 步通关
+  function kidsProgressMul() {
+    if (!kidsModeOn()) return 1;
+    var S2 = global.XS_STATE;
+    var total = (S2 && S2.loadTotalSummits) ? S2.loadTotalSummits() : 0;
+    return total < 1 ? 1.6 : 1.12;
   }
   // 儿童版：前 2 座山默认只能选简单；登顶 2 座山后开放简单 / 中等 / 地狱
   function kidsModeOn() {
@@ -537,6 +552,7 @@
     PACES: PACES,
     DIFFICULTIES: DIFFICULTIES,
     DIFF_MUL: DIFF_MUL,
+    kidsProgressMul: kidsProgressMul,
     difficultyById: difficultyById,
     diffFactor: diffFactor,
     allowedDifficulties: allowedDifficulties,

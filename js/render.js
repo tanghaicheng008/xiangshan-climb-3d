@@ -119,7 +119,7 @@
     if (isKids && !gmActive && totalSummits < 1 && group === 'beijing') {
       var bjHint = el('div', 'grid-locked');
       bjHint.appendChild(el('b', '', '🍁 第一次登山，先从北京香山出发吧'));
-      bjHint.appendChild(el('span', '', '登顶香山获得 1 枚金币后，开启北京全部名山 + 三山五岳 + 卡通赛车场'));
+      bjHint.appendChild(el('span', '', '登顶香山获得 1 枚金币后，开启北京全部名山 + 三山五岳 + 赛车场'));
       grid.appendChild(bjHint);
     }
     if (group === 'hidden' && list.length) {
@@ -503,7 +503,7 @@
     }
   }
 
-  // 缆车提示条：每座山都有缆车；普通玩家走到下站附近可花 1 金币乘坐，GM 任意进度免费直接上
+  // 缆车提示条：每局只在缆车上行的起始站（下站）提示一次（普通账号与 GM 账号一致）
   function renderCable(state) {
     var bar = $('cableBar');
     if (!bar) return;
@@ -511,11 +511,10 @@
     if (!state || !cw || state.ended) { bar.hidden = true; return; }
     var gm = !!state.gm;
     var p = state.progress || 0;
-    if (gm) {
-      if (p >= cw.toP) { bar.hidden = true; return; }
-    } else {
-      if (state.cableUsed || p < cw.fromP - 6 || p >= cw.toP) { bar.hidden = true; return; }
-    }
+    if (state.cableUsed || p >= cw.toP) { bar.hidden = true; return; }
+    if (!state.cablePrompted) { bar.hidden = true; return; }
+    // 只在起始站附近（下站起 20% 进度内，约可再走 1–2 步）显示，过了就不再提示
+    if (p < cw.fromP - 1 || p > cw.fromP + 20) { bar.hidden = true; return; }
     bar.hidden = false;
     var coins = S.loadCoins ? S.loadCoins() : 0;
     $('cableName').textContent = '🚡 ' + cw.name + ' · 下站 ' + cw.fromP + '% → 上站 ' + cw.toP + '%';
