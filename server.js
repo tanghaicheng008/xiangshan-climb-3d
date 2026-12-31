@@ -25,7 +25,7 @@ function argVal(name, def) {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1] : def;
 }
-const HOST = argVal('--host', process.env.HOST || '127.0.0.1');
+const HOST = argVal('--host', process.env.HOST || '0.0.0.0');
 const PORT = Number(argVal('--port', process.env.PORT || '8080'));
 
 const rooms = new Map();
