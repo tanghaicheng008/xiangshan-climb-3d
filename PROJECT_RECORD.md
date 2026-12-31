@@ -31,3 +31,11 @@
 - 资源版本号：`?v=kids2`（index.html 20 处）。
 - 验证：`Temp/r31_e2e2.js` 63/63 通过、控制台 0 报错（1360×900 与 390×844；纵向 elementFromPoint 扫描校验路线/状态/操作栏/下山按钮位置与无横向溢出），另 `r31_tut.js` 验证指引光斑对齐。
 - 线上：覆盖部署 `https://kids-shan-climb.app.workbuddy.host/?sharecode=VJXHAB4IEA`。
+- 发布补丁：首次发布报 `no-start-entry`，按提示补 `package.json`（`scripts.start = "node server.js --host 0.0.0.0"`，无依赖），提交 0689ecd 后发布成功（同一链接 `?sharecode=VJXHAB4IEA`）；线上核对 index.html / js/main.js / styles.css 字节数与本地一致，无头浏览器访问线上运行 0 报错。
+
+## 第三十二轮 · 电脑 / 手机界面放大与对齐（2026-12-31）
+
+- 电脑端：`hud-left` 320px、取消子卡 zoom .5，路线卡显示剖面 / 节点 / 朗读（高约 331px），底部操作栏 `hud-right` 以 `left:50% + translateX(-50%)` 居中 640px 并放大节奏 / 补给按钮；`#kidsDescendBtn` top 156px；`.modal` zoom .75（+50%）；结算卡 320px 宽（原 195px，约 +64%）且三个主按钮 15–17px / 42–46px 高。
+- 手机端：`openLobby()` 对儿童版直接返回且 `probe` 回调不再自动弹登录；首页 `kids-start-btn` 与 `kids-sport-entries` 等宽（max 430px）；`body.kids[data-screen="playing"] .topbar { display:none }`、`#app>.screen-play inset 0`、`hud-left top 4px`；体力/水分/兴致 13.5px + 10px 条；节奏按钮 15px / 54px；补给 24px 图标；GM 交通按钮 15px / 44px；`.modal` zoom .75；结算卡 320px；`descent-card` zoom 1 + 字号（约 146px 高，原约 70px）；生肖 / GM / 徒步大佬卡统一 140px 高、58px 头像；`#kidsDescendBtn` 由 `positionKidsDescendBtn()` 依据 HUD 底边 +10（最小 168px）动态定位，配合 ResizeObserver 与详情展开重排；toast/subtitle 按自身 zoom 折算后抬高（252 / 300px）避让操作栏；赛车隐藏 `#raceTrackPill` 使 HUD 单行，视角 / 驾驶按钮组用 `left:0;right:0;width:fit-content;margin:auto` 居中在 top 102px（避开退出比赛）。
+- 坑：祖先带 zoom 的 fixed 元素（赛车在 `.race-card zoom .85` 内）上 CSS `transform: translateX(-50%)` 在该环境实测不生效（computed 为 identity），改用 `left:0/right:0 + width:fit-content + margin:auto` 居中；toast 的 `bottom` 会被自身 zoom 缩放，需按 zoom 折算偏移。
+- 版本 `?v=kids3`；验证脚本 `Temp/r32_verify.js`（31 项断言：手机与桌面布局 / 尺寸 / 不重叠 / 指引光斑对齐）。

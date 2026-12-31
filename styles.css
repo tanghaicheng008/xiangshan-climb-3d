@@ -2378,3 +2378,292 @@ body.kids #kidsPickGoBtn:active { transform: translateY(4px); box-shadow: 0 4px 
     padding: 8px 12px !important; font-size: 14px !important;
   }
 }
+
+/* ============================================================
+   第三十二轮：电脑端 HUD 比例 · 底部操作放大 · 结算放大；
+   手机端顶部顶满 · 状态与按钮放大 · 首页对齐 · 赛车居中
+   ============================================================ */
+
+/* 取消儿童版 0.5 缩放，改用各端独立字号（原先 0.5 缩放导致桌面太扁太宽、手机太小） */
+body.kids .hud-left > .card,
+body.kids .hud-right > .card { zoom: 1 !important; }
+body.kids .modal { zoom: 0.75 !important; } /* 爬山途中提示放大 50% */
+body.kids .modal .btn { font-size: 17px !important; }
+body.kids .subtitle-bar { zoom: 0.7 !important; }
+body.kids .disaster-banner { zoom: 0.7 !important; }
+body.kids .toast { zoom: 0.85 !important; }
+
+/* 「下山离开」只在登山界面出现，绝不压在首页 / 选山 / 生肖 / GM 面板上 */
+body.kids:not([data-screen="playing"]) #kidsDescendBtn { display: none !important; }
+
+/* ---------- 结算卡片（左下角）放大到约 1.5 倍，按钮明显变大 ---------- */
+body.kids .screen-result { padding: 0 10px 10px !important; }
+body.kids .result-card {
+  zoom: 1 !important;
+  width: min(320px, calc(100vw - 16px)) !important;
+  max-height: 62vh !important;
+  padding: 12px 14px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(34, 51, 42, .16) !important;
+  box-shadow: 0 10px 28px rgba(10, 20, 34, .26) !important;
+}
+body.kids .result-badge { font-size: 11.5px !important; padding: 3px 10px !important; }
+body.kids .result-main .grade {
+  width: 34px !important; height: 34px !important; font-size: 20px !important;
+  margin: 6px 7px 3px 0 !important;
+}
+body.kids .result-main h1 { font-size: 19px !important; margin: 0 0 4px !important; }
+body.kids .result-main .result-desc { font-size: 13px !important; line-height: 1.55 !important; margin: 0 0 7px !important; }
+body.kids .result-mini-row { gap: 6px !important; margin: 5px 0 !important; }
+body.kids .result-mini { padding: 5px 9px !important; border-radius: 9px !important; }
+body.kids .result-mini .rm-label { font-size: 11.5px !important; }
+body.kids .result-mini .rm-value { font-size: 14px !important; }
+body.kids .result-mini .rank-medal { padding: 3px 10px !important; font-size: 13px !important; }
+body.kids .result-mini .rm-sub { font-size: 11px !important; }
+body.kids .result-fold { margin-top: 5px !important; }
+body.kids .result-fold > summary { padding: 6px 9px !important; font-size: 12px !important; }
+body.kids .result-fold > summary::after { font-size: 11px !important; }
+body.kids .result-fold .result-grid,
+body.kids .result-fold .result-ranking,
+body.kids .result-fold .result-history,
+body.kids .result-fold .result-quote { font-size: 11.5px !important; padding: 8px 10px !important; }
+body.kids .result-actions { gap: 8px !important; margin-top: 10px !important; }
+body.kids .result-actions .btn,
+body.kids .result-actions .btn-lg {
+  padding: 10px 14px !important; min-height: 42px !important;
+  font-size: 15px !important; font-weight: 800 !important; border-radius: 12px !important;
+}
+body.kids #restartBtn { font-size: 17px !important; padding: 11px 20px !important; min-height: 46px !important; }
+body.kids #resultVoiceBtn { font-size: 12.5px !important; padding: 7px 10px !important; min-height: 34px !important; }
+
+/* ---------- 下山控制条（结算下山中下框）放大 50% ---------- */
+body.kids .descent-card {
+  zoom: 1 !important;
+  padding: 10px 12px !important;
+  border-radius: 14px !important;
+  background: rgba(251, 247, 238, .94) !important;
+  box-shadow: 0 8px 24px rgba(10, 20, 34, .24) !important;
+}
+body.kids .descent-choices { gap: 8px !important; }
+body.kids .descent-vehicle { padding: 8px 10px !important; border-radius: 10px !important; gap: 6px !important; }
+body.kids .descent-vehicle b { font-size: 16px !important; }
+body.kids .descent-controls { margin-top: 8px !important; gap: 6px !important; }
+body.kids .descent-btn-row button { padding: 7px 10px !important; font-size: 13.5px !important; }
+body.kids .descent-pedals button { padding: 9px 10px !important; font-size: 13.5px !important; }
+body.kids .descent-meter { margin-top: 8px !important; font-size: 13px !important; }
+body.kids .descent-progress { height: 6px !important; margin: 6px 0 !important; }
+body.kids .descent-actions { gap: 8px !important; }
+body.kids .descent-actions .btn { padding: 9px 16px !important; font-size: 15px !important; }
+body.kids .descent-actions .btn-sm { padding: 8px 12px !important; font-size: 13px !important; }
+
+/* ============================================================
+   电脑端（> 720px）：左上路线卡更接近卡片比例；底部操作居中放大；下山离开下移
+   ============================================================ */
+@media (min-width: 721px) {
+  body.kids .hud-left {
+    top: 54px !important; left: 14px !important;
+    width: 320px !important; gap: 10px !important;
+  }
+  body.kids .hud-left > .card,
+  body.kids .hud-right > .card { padding: 12px 14px !important; border-radius: 14px !important; }
+
+  /* 路线卡：显示剖面 / 节点 / 说明，卡片变高不再又扁又宽 */
+  body.kids .route-panel .panel-head h2 { font-size: 15px !important; }
+  body.kids .route-panel .progress-num b { font-size: 22px !important; }
+  body.kids .route-panel .progress-num span { font-size: 12px !important; }
+  body.kids .route-panel .progress-track { height: 10px !important; margin: 10px 0 6px !important; }
+  body.kids .route-panel .progress-hiker { font-size: 18px !important; }
+  body.kids .route-panel .profile { display: block !important; height: 86px !important; }
+  body.kids .route-panel .node-labels { display: flex !important; margin-top: 6px !important; }
+  body.kids .route-panel .node-label { font-size: 10.5px !important; padding: 2px 7px !important; }
+  body.kids .route-panel .hud-tip { display: block !important; font-size: 12px !important; margin-top: 5px !important; }
+  body.kids .route-panel .narrate-btn {
+    display: inline-flex !important; margin-top: 8px !important;
+    padding: 6px 12px !important; font-size: 12.5px !important;
+  }
+  body.kids .route-panel .danger-warn {
+    display: inline-flex !important; margin-top: 8px !important;
+    font-size: 12px !important; padding: 5px 10px !important;
+  }
+
+  /* 缆车 / 补给站 / 嘉年华提示条：文字放大并显示说明 */
+  body.kids .cable-bar, body.kids .safehouse-bar, body.kids .carnival-bar {
+    margin-top: 8px !important; padding: 8px 10px !important; border-radius: 10px !important;
+  }
+  body.kids .cable-bar b, body.kids .safehouse-bar b, body.kids .carnival-bar b { font-size: 13px !important; }
+  body.kids .cable-bar small, body.kids .safehouse-bar small, body.kids .carnival-bar small {
+    display: block !important; font-size: 11px !important; line-height: 1.4 !important;
+  }
+  body.kids .cable-bar .btn, body.kids .safehouse-bar .btn, body.kids .carnival-bar .btn {
+    padding: 6px 10px !important; font-size: 12px !important;
+  }
+
+  /* 身体状态：体力 / 水分 / 兴致 字号与进度条加大 */
+  body.kids .stats-card {
+    display: grid !important; grid-template-columns: repeat(3, 1fr) !important;
+    gap: 12px !important; align-items: center !important;
+  }
+  body.kids .stats-card .stat { margin-bottom: 0 !important; }
+  body.kids .stats-card .stat-row { font-size: 13px !important; margin-bottom: 5px !important; gap: 4px !important; }
+  body.kids .stats-card .stat-row b { font-size: 13px !important; }
+  body.kids .stats-card .bar { height: 9px !important; }
+
+  /* 底部中间操作栏：居中、加宽加高 */
+  body.kids .hud-right {
+    left: 50% !important; right: auto !important; bottom: 14px !important;
+    width: min(640px, calc(100vw - 28px)) !important;
+    margin: 0 !important; transform: translateX(-50%) !important;
+  }
+  body.kids .hud-right .action-card { padding: 12px 14px !important; }
+  body.kids .pace-grid { gap: 10px !important; }
+  body.kids .pace-btn {
+    min-height: 62px !important; padding: 10px 12px 9px !important;
+    border-radius: 12px !important; text-align: left !important;
+  }
+  body.kids .pace-btn b { font-size: 17px !important; }
+  body.kids .pace-btn small { display: block !important; font-size: 11.5px !important; margin-top: 3px !important; }
+  body.kids .pace-btn kbd { display: inline-block !important; top: 8px !important; right: 8px !important; font-size: 10px !important; }
+  body.kids .supply-grid { gap: 10px !important; margin-top: 8px !important; }
+  body.kids .supply-btn {
+    min-height: 64px !important; padding: 8px 4px !important; border-radius: 11px !important;
+  }
+  body.kids .supply-icon { font-size: 23px !important; }
+  body.kids .supply-btn b { font-size: 12.5px !important; }
+  body.kids .supply-btn small { display: block !important; font-size: 10.5px !important; line-height: 1.3 !important; }
+  body.kids .supply-btn em { font-size: 11px !important; right: 6px !important; top: 5px !important; }
+  body.kids .gm-travel-bar { margin-top: 8px !important; padding: 8px !important; gap: 8px !important; }
+  body.kids .gm-travel-title { font-size: 12.5px !important; }
+  body.kids .gm-travel-btn { padding: 8px 6px !important; font-size: 14px !important; }
+
+  /* 右侧「下山离开」往下挪 */
+  #kidsDescendBtn { top: 156px !important; right: 16px !important; }
+}
+
+/* ============================================================
+   手机端（<= 720px）：顶部顶满、字号放大、按钮加大、首页对齐、赛车按钮居中
+   ============================================================ */
+@media (max-width: 720px) {
+  /* 登山时隐藏顶栏，HUD 直接从屏幕最上方开始 */
+  body.kids[data-screen="playing"] .topbar { display: none !important; }
+  body.kids #app > .screen-play { inset: 0 !important; }
+
+  body.kids .hud-left {
+    top: 4px !important; left: 6px !important;
+    width: calc(100vw - 12px) !important; gap: 5px !important;
+  }
+  body.kids .hud-left > .card,
+  body.kids .hud-right > .card { padding: 9px 11px !important; border-radius: 13px !important; }
+  body.kids .hud-right {
+    left: 6px !important; right: 6px !important; width: auto !important;
+    bottom: 6px !important; max-height: none !important; overflow: visible !important;
+  }
+
+  /* 路线与进度 */
+  body.kids .route-panel .panel-head h2 { font-size: 13.5px !important; }
+  body.kids .route-panel .progress-num b { font-size: 19px !important; }
+  body.kids .route-panel .progress-num span { font-size: 11px !important; }
+  body.kids .route-panel .progress-track { height: 10px !important; margin: 8px 0 0 !important; }
+  body.kids .route-panel .progress-hiker { font-size: 17px !important; }
+  body.kids .route-panel .mobile-detail-btn { padding: 5px 11px !important; font-size: 12px !important; }
+  body.kids .route-panel .danger-warn { font-size: 12px !important; padding: 5px 9px !important; margin-top: 6px !important; }
+
+  /* 缆车 / 补给站 / 嘉年华提示条 */
+  body.kids .cable-bar, body.kids .safehouse-bar, body.kids .carnival-bar {
+    margin-top: 6px !important; padding: 7px 9px !important; border-radius: 10px !important;
+  }
+  body.kids .cable-bar b, body.kids .safehouse-bar b, body.kids .carnival-bar b { font-size: 13px !important; }
+  body.kids .cable-bar small, body.kids .safehouse-bar small, body.kids .carnival-bar small {
+    display: block !important; font-size: 11.5px !important; line-height: 1.35 !important;
+  }
+  body.kids .cable-bar .btn, body.kids .safehouse-bar .btn, body.kids .carnival-bar .btn {
+    padding: 6px 10px !important; font-size: 12.5px !important;
+  }
+
+  /* 体力 / 水分 / 兴致 加大 */
+  body.kids .stats-card { gap: 10px !important; }
+  body.kids .stats-card .stat-row { font-size: 13.5px !important; margin-bottom: 5px !important; gap: 4px !important; }
+  body.kids .stats-card .stat-row b { font-size: 13.5px !important; }
+  body.kids .stats-card .bar { height: 10px !important; }
+
+  /* 底部操作：节奏按钮 + 补给 + GM 交通工具全部放大 */
+  body.kids .pace-grid { gap: 6px !important; }
+  body.kids .pace-btn {
+    min-height: 54px !important; padding: 9px 3px !important; border-radius: 12px !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+  }
+  body.kids .pace-btn b { font-size: 15px !important; }
+  body.kids .pace-btn small, body.kids .pace-btn kbd { display: none !important; }
+  body.kids .supply-grid { gap: 6px !important; margin-top: 6px !important; }
+  body.kids .supply-btn {
+    min-height: 56px !important; padding: 7px 3px !important; border-radius: 11px !important;
+  }
+  body.kids .supply-icon { font-size: 24px !important; }
+  body.kids .supply-btn b { font-size: 12.5px !important; }
+  body.kids .supply-btn small { display: block !important; font-size: 10.5px !important; line-height: 1.25 !important; }
+  body.kids .supply-btn em { font-size: 11px !important; right: 5px !important; top: 4px !important; }
+  body.kids .gm-travel-bar {
+    margin-top: 7px !important; padding: 8px !important; gap: 6px !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+  }
+  body.kids .gm-travel-title { font-size: 13.5px !important; }
+  body.kids .gm-travel-btn { padding: 10px 2px !important; font-size: 15px !important; min-height: 44px !important; }
+
+  /* 右上角下山离开：贴在 HUD 下方（JS 会按 HUD 实际高度微调，这里给默认值） */
+  #kidsDescendBtn {
+    top: 168px !important; right: 8px !important;
+    min-width: 112px !important; min-height: 44px !important;
+    padding: 9px 14px !important; font-size: 15.5px !important;
+  }
+  /* 浮层避让放大后的底部操作栏 */
+  /* 注意 toast / subtitle 自身带 zoom（.85 / .7），bottom 按 zoom 折算后需更大 */
+  body.kids .subtitle-bar { bottom: 300px !important; left: 6px !important; }
+  body.kids .toast { bottom: 252px !important; right: 6px !important; }
+
+  /* 首页：登山出发按钮与下方入口左右对齐 */
+  body.kids .kids-start-area { display: flex; flex-direction: column; align-items: center; }
+  body.kids .kids-hello,
+  body.kids .kids-current-mountain,
+  body.kids .kids-star-line,
+  body.kids .best-line { width: 100%; text-align: center; }
+  body.kids .kids-start-btn {
+    width: 100% !important; max-width: 430px; min-width: 0 !important; margin: 0 auto;
+  }
+  body.kids .kids-sport-entries {
+    width: 100% !important; max-width: 430px; margin: 10px auto 0 !important;
+    display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 8px !important;
+  }
+  body.kids .kids-sport-entries .btn { width: 100% !important; min-height: 56px; }
+  body.kids .boxing-gate { width: 100% !important; max-width: 430px; margin-left: auto !important; margin-right: auto !important; }
+  body.kids .kids-pick-btn { width: 100%; max-width: 430px; justify-content: center; }
+
+  /* 生肖 / GM 登录：统一模板并放大 */
+  body.kids .zodiac-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 10px !important; }
+  body.kids .zodiac-card {
+    height: 140px !important; min-height: 140px !important; padding: 10px 6px 8px !important;
+    border-radius: 16px !important; gap: 3px !important; justify-content: center !important;
+  }
+  body.kids .zodiac-card svg { width: 58px !important; height: 58px !important; }
+  body.kids .zodiac-card b { font-size: 14.5px !important; white-space: nowrap; }
+  body.kids .zodiac-card small { font-size: 11.5px !important; white-space: nowrap; }
+  body.kids .zodiac-card.zodiac-more-btn { height: auto !important; min-height: 58px !important; padding: 12px 6px !important; }
+  body.kids .zodiac-card-gm, body.kids .zodiac-card-hiker { height: 140px !important; min-height: 140px !important; }
+  body.kids .zodiac-card-hiker small { white-space: normal !important; line-height: 1.2 !important; }
+  body.kids .gm-login { font-size: 13.5px !important; padding: 10px 12px !important; gap: 8px !important; flex-wrap: wrap !important; }
+  body.kids .gm-login-label { font-size: 15px !important; flex: 0 0 100% !important; }
+  body.kids .gm-login input { flex: 1 1 130px !important; min-width: 0 !important; font-size: 17px !important; padding: 9px 14px !important; }
+  body.kids .gm-login .btn { font-size: 14px !important; padding: 8px 12px !important; }
+  body.kids .gm-login-msg { flex: 0 0 100% !important; }
+  body.kids #kidsPickGoBtn { font-size: 21px !important; min-height: 62px !important; letter-spacing: 1px !important; white-space: nowrap !important; }
+
+  /* 赛车：隐藏赛道名胶囊让 HUD 单行显示；视角 / 驾驶按钮组居中并位于退出比赛按钮下方 */
+  body[data-racing="1"] #raceTrackPill { display: none !important; }
+  body[data-racing="1"] .race-center-btns {
+    position: fixed !important; top: 102px !important;
+    left: 0 !important; right: 0 !important;
+    width: fit-content !important; max-width: calc(100vw - 16px) !important;
+    margin: 0 auto !important; transform: none !important;
+    z-index: 58 !important;
+  }
+  body[data-racing="1"] .race-center-btns .race-btn-row { justify-content: center !important; }
+  body[data-racing="1"] .race-center-btns .race-btn-row button { padding: 6px 8px !important; font-size: 11.5px !important; }
+}

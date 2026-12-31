@@ -1054,6 +1054,7 @@
     refreshTeam();
     N.sync(state);
     saveProgress();
+    positionKidsDescendBtn();
   }
 
   function updateBestLine() {
@@ -2180,6 +2181,21 @@
       btn.textContent = open ? '✕ 收起' : '📋 详情';
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
+    positionKidsDescendBtn();
+    setTimeout(positionKidsDescendBtn, 60);
+  }
+
+  // 儿童版手机端：右上角「下山离开」始终贴在顶部 HUD 下方，避免遮挡路线 / 状态卡片
+  function positionKidsDescendBtn() {
+    if (!isKids()) return;
+    var btn = $('kidsDescendBtn');
+    if (!btn) return;
+    if ((global.innerWidth || 1280) > 720) { btn.style.removeProperty('top'); return; }
+    var hud = document.querySelector('.hud-left');
+    if (!hud) return;
+    var bottom = Math.round(hud.getBoundingClientRect().bottom);
+    var top = Math.max(168, bottom + 10);
+    btn.style.setProperty('top', top + 'px', 'important');
   }
 
   function doAdvance(paceId) {
@@ -2432,6 +2448,8 @@
   }
 
   function openLobby() {
+    // 儿童版：默认离线 24 生肖同行，绝不弹出登录 / 房间弹窗
+    if (isKids()) { closeLobby(); onlineMode = false; return; }
     if ($('lobbyName')) $('lobbyName').value = playerName();
     if ($('lobbyRoom')) $('lobbyRoom').value = currentRoomName();
     $('lobbyError').hidden = true;
@@ -2893,7 +2911,16 @@
       }
       showDifficultyModal(!!state.difficultyChosen);
     });
-    global.addEventListener('resize', function () { if (tutorialActive) renderTutorialStep(); });
+    global.addEventListener('resize', function () {
+      if (tutorialActive) renderTutorialStep();
+      positionKidsDescendBtn();
+    });
+    if (global.ResizeObserver) {
+      try {
+        var hudObs = document.querySelector('.hud-left');
+        if (hudObs) new global.ResizeObserver(function () { positionKidsDescendBtn(); }).observe(hudObs);
+      } catch (e) { /* 忽略 */ }
+    }
     global.addEventListener('beforeunload', function () { if (state && !state.ended && document.body.dataset.screen === 'playing') { cancelSaveTimer(); doSaveNow(); } });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && state && !state.ended && document.body.dataset.screen === 'playing') { cancelSaveTimer(); doSaveNow(); }
@@ -3069,7 +3096,9 @@
       N.startOfflineCompanions(selectedZodiac, selectedMountain);
       updateNetLabels();
       refreshTeam();
-      if (ok) openLobby();
+      // 儿童版默认离线 24 生肖同行，不自动弹出登录 / 房间弹窗
+      if (ok && !isKids()) openLobby();
+      else closeLobby();
     });
   }
 
