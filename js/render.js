@@ -55,7 +55,7 @@
         if (g.id === 'province') {
           label = unlockedProv.length
             ? '🗺 全国 31 省 · 已解锁 ' + unlockedProv.length + '/31'
-            : (isKids ? '🗺 全国 31 省 · 🔒 登顶 2 座山开启' : '🗺 全国 31 省 · 🔒 待解锁');
+            : (isKids ? '🗺 全国 31 省 · 🔒 登顶 1 座山开启' : '🗺 全国 31 省 · 🔒 待解锁');
         } else if (g.id === 'hidden') {
           label = '🗝 隐藏山 · ' + (unlockedHidden.length ? ('已开启 ' + unlockedHidden.length + '/' + hiddenAll.length) : '待定 🪙' + ((S.HIDDEN_COST) || 20));
         } else if (isKids && !gmActive && totalSummits < 1) {
@@ -105,7 +105,7 @@
       var hint = el('div', 'grid-locked');
       hint.appendChild(el('b', '', isKids ? '🔒 全国 31 省名山还没开启' : '🔒 全国 31 省雪山尚未解锁'));
       hint.appendChild(el('span', '', isKids
-        ? '现在已登顶 ' + totalSummits + ' 座山 · 再登顶 ' + Math.max(0, 2 - totalSummits) + ' 座就开启全国 31 省所有名山啦'
+        ? '现在已登顶 ' + totalSummits + ' 座山 · 再登顶 ' + Math.max(0, 1 - totalSummits) + ' 座就开启全国 31 省所有名山啦'
         : '目前累计登顶 ' + totalSummits + ' 座 · 已解锁 ' + unlockedProv.length + ' 个省份（由北向南、由东向西依次解锁）'));
       if (!isKids) hint.appendChild(el('span', '', '成功登顶 1 座解锁 10 个省份 · 2 座解锁 20 个 · 3 座解锁 30 个 · 5 座解锁最后的西藏（共 31 省）'));
       grid.appendChild(hint);
@@ -119,7 +119,7 @@
     if (isKids && !gmActive && totalSummits < 1 && group === 'beijing') {
       var bjHint = el('div', 'grid-locked');
       bjHint.appendChild(el('b', '', '🍁 第一次登山，先从北京香山出发吧'));
-      bjHint.appendChild(el('span', '', '登顶香山获得 1 枚金币后，开启北京全部名山 + 三山五岳 + 赛车场'));
+      bjHint.appendChild(el('span', '', '登顶香山获得 1 枚金币后，开启北京全部名山 + 三山五岳 + 全国 31 省 + 赛车场'));
       grid.appendChild(bjHint);
     }
     if (group === 'hidden' && list.length) {
@@ -265,11 +265,12 @@
     gmBtn.dataset.zodiac = 'gm';
     gmBtn.title = gm.name + ' · ' + gm.tag + '：' + gm.desc;
     if (selectedId === 'gm') gmBtn.appendChild(el('span', 'zodiac-check', '✓'));
+    var gmLogged = !!(S && S.isGmActive && S.isGmActive());
     var gmWrap = document.createElement('span');
     gmWrap.innerHTML = Z.avatarSVG('gm', 52);
     gmBtn.appendChild(gmWrap.firstChild);
     gmBtn.appendChild(el('b', '', 'GM 账号'));
-    gmBtn.appendChild(el('small', '', '👑 管理员'));
+    gmBtn.appendChild(el('small', '', gmLogged ? '👑 已登录 · 任选山与生肖' : '👑 管理员'));
     gmBtn.addEventListener('click', function () { onPick('gm'); });
     grid.appendChild(gmBtn);
     // 徒步大佬账号：花 5 金币更换，权利等同 GM 账号

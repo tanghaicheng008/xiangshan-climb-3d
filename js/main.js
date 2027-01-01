@@ -563,7 +563,7 @@
     if (A && A.play) A.play('step');
   }
   function isGmSession() {
-    return !!((state && state.gm) || (S.isGmActive && S.isGmActive()));
+    return !!((state && state.gm && !state.ended) || (S.isGmActive && S.isGmActive()));
   }
   // 儿童版识别：body.kids
   function isKids() { return document.body.classList.contains('kids'); }
@@ -850,38 +850,62 @@
     if (!S.unlockedProvinces) return all;
     return S.unlockedProvinces(totalSummitsNow());
   }
-  // 儿童版：0 座山时只开放北京香山；登顶 1 座后开启北京全部名山 + 三山五岳；登顶 2 座后开启 31 省全部名山
+  // 儿童版：0 座山时只开放北京香山；登顶 1 座后开启北京全部名山 + 三山五岳 + 全国 31 省全部名山（GM 不限）
   function kidsCanPickMountain(m) {
     if (!isKids() || isGmSession() || !m) return true;
     var total = totalSummitsNow();
     if (m.group === 'beijing') return total >= 1 || m.id === 'xiangshan';
     if (m.group === 'sanyue') return total >= 1;
-    if (m.group === 'province') return total >= 2 && unlockedProvinceList().indexOf(m.province) >= 0;
+    if (m.group === 'province') return total >= 1 && unlockedProvinceList().indexOf(m.province) >= 0;
     return true;
   }
 
   function paintZodiacs() {
+    var gmOn = !!(S.isGmActive && S.isGmActive());
     var unlocked = S.loadUnlockedZodiacs ? S.loadUnlockedZodiacs() : null;
+    if (gmOn) unlocked = null; // GM 账号登录后：任意生肖都可以直接选择
     if (unlocked && unlocked.indexOf(selectedZodiac) < 0 && selectedZodiac !== 'gm' && selectedZodiac !== 'hiker') {
       selectedZodiac = unlocked[0] || 'rat';
     }
     R.buildZodiacs(selectedZodiac, function (id) {
       if (id === 'gm') { openGmLogin(); return; }
       if (id === 'hiker') { activateHiker(); return; }
+      var gmWas = !!(S.isGmActive && S.isGmActive());
       var curUnlocked = S.loadUnlockedZodiacs ? S.loadUnlockedZodiacs() : null;
-      if (curUnlocked && curUnlocked.indexOf(id) < 0) {
+      var needGm = !!(curUnlocked && curUnlocked.indexOf(id) < 0);
+      if (needGm && !gmWas) {
         R.toast('🔒 该生肖尚未解锁：每成功登顶一座山，解锁一只新生肖');
         return;
       }
       selectedZodiac = id;
-      if (S && S.setGmActive) S.setGmActive(false);
+      // GM 账号期间选择未解锁的生肖：保留 GM 权限一起出发；选回已解锁的生肖：退出 GM 恢复普通账号
+      if (S && S.setGmActive) S.setGmActive(gmWas && needGm);
       closeGmLogin();
       updateCoinUI();
       paintZodiacs();
+      if (isKids()) refreshKidsPickAfterGm();
       if (W) W.setZodiac(id, '');
       if (!N.isOnline() && !state) { N.startOfflineCompanions(id, selectedMountain); refreshTeam(); }
     }, unlocked);
     if (selectedZodiac !== 'gm' && selectedZodiac !== 'hiker' && $('gmLogin')) $('gmLogin').hidden = true;
+  }
+
+  // GM 登录 / 退出后刷新儿童版「选山 · 生肖」页：GM 可选任意山与生肖；退出 GM 后若当前山已不可选则回落到香山
+  function refreshKidsPickAfterGm() {
+    if (!isKids()) return;
+    if (!isGmSession()) {
+      var curM = M.byId(selectedMountain);
+      if (curM && !kidsCanPickMountain(curM)) {
+        selectedMountain = 'xiangshan'; mountainGroup = 'beijing'; mountainProvince = '北京';
+        var xm = D.setMountain('xiangshan');
+        if (W) { W.setMountain(xm); W.setShowcase(true); W.setProgress(0); W.setZodiac(selectedZodiac, ''); }
+        updateBestLine();
+        R.buildProfile();
+      }
+    }
+    if ($('kidsPick') && !$('kidsPick').hidden) R.buildMountains(selectedMountain, selectMountain, mountainsNav());
+    updateKidsCurrentMountain();
+    updateKidsPickBtn();
   }
 
   // ===== 徒步大佬账号：花 5 金币更换一次，权利等同 GM 账号 =====
@@ -947,7 +971,7 @@
     R.toast(isOneShot
       ? '👑 GM 体验权限已开启：本局登山结束前有效（赛车速度是别人 2 倍 · 金币 999 · 全参数满值）'
       : '👑 GM 账号登录成功：金币锁定 999 不减少 · 全参数满值 · 所有赛道直接第一');
-    if (isKids()) { updateKidsPickBtn(); updateKidsCurrentMountain(); }
+    if (isKids()) refreshKidsPickAfterGm();
     return true;
   }
 
@@ -965,13 +989,21 @@
   }
   function updateKidsPickBtn() {
     var b = $('kidsPickBtn');
-    if (!b) return;
-    if (!isKids()) { b.hidden = true; return; }
+    var st = $('startBtn');
+    if (!isKids()) { if (b) b.hidden = true; return; }
     var total = totalSummitsNow();
-    b.hidden = false; // 开局登录就有：换一座山 / 生肖 / GM 按钮常驻
-    if (total >= 2) b.textContent = '⛰ 换一座山（全国 31 省已开启）· 🐰 生肖 · 👑 GM';
-    else if (total >= 1) b.textContent = '⛰ 换一座山 · 🐰 生肖伙伴 · 👑 GM';
-    else b.textContent = '⛰ 换一座山 · 🐰 生肖伙伴 · 👑 GM 登录';
+    // 第一次登顶后（或已登录 GM 账号）：全国 31 省已开启，主页主按钮由「登山出发」变为「继续攀登」，点开直达选山 · 生肖页
+    var openAll = total >= 1 || isGmSession();
+    if (b) {
+      b.hidden = false; // 开局登录就有：换一座山 / 生肖 / GM 按钮常驻
+      b.textContent = openAll
+        ? '⛰ 换一座山（全国 31 省已开启）· 🐰 生肖 · 👑 GM'
+        : '⛰ 换一座山 · 🐰 生肖伙伴 · 👑 GM 登录';
+    }
+    if (st) {
+      st.textContent = openAll ? '⛰ 继续攀登' : '🚀 登山出发';
+      st.dataset.mode = openAll ? 'kids-continue' : 'kids-start';
+    }
   }
   function setKidsPick(show) {
     var pick = $('kidsPick'), area = $('kidsStartArea');
@@ -1132,7 +1164,7 @@
     if (!name) return;
     var unlocked = unlockedProvinceList();
     if (unlocked.indexOf(name) < 0) {
-      R.toast(isKids() ? '🔒 登顶 2 座山后，就能开启全国 31 省所有名山啦' : '🔒 该省雪山尚未解锁：成功登顶 1 座山解锁 10 个省份');
+      R.toast(isKids() ? '🔒 登顶 1 座山后，就能开启全国 31 省所有名山啦' : '🔒 该省雪山尚未解锁：成功登顶 1 座山解锁 10 个省份');
       R.buildMountains(selectedMountain, selectMountain, mountainsNav());
       return;
     }
@@ -1146,11 +1178,11 @@
   function selectMountain(id, keepGroup) {
     var m = M.byId(id);
     if (!m) return;
-    // 儿童版解锁限制：0 座山只能爬香山；登顶 1 座开启北京全部 + 三山五岳；登顶 2 座开启 31 省（GM 不限）
+    // 儿童版解锁限制：0 座山只能爬香山；登顶 1 座开启北京全部 + 三山五岳 + 全国 31 省（GM 不限）
     if (isKids() && !isGmSession() && !kidsCanPickMountain(m)) {
       var kt = totalSummitsNow();
       if (m.group === 'sanyue') R.toast('🔒 登顶 1 座山后，就会开启三山五岳啦');
-      else if (m.group === 'province') R.toast(kt < 2 ? '🔒 登顶 2 座山后，就会开启全国 31 省所有名山啦' : '🔒 先去解锁这个省份吧');
+      else if (m.group === 'province') R.toast(kt < 1 ? '🔒 登顶 1 座山后，就会开启全国 31 省所有名山啦' : '🔒 先去解锁这个省份吧');
       else R.toast('🔒 先登顶北京香山，就会开启北京所有名山啦');
       R.buildMountains(selectedMountain, selectMountain, mountainsNav());
       return;
@@ -1226,6 +1258,7 @@
     if (A) { A.stop(); A.hideSubtitle(); }
     syncMusic();
     modalMode = null;
+    if (state) state.ended = true; // 回到主页即视为本局已结束，避免残留的 GM 本局状态影响主页解锁判断
     R.setScreen('home');
     R.setWeather('sunny');
     R.renderDisaster(null);
@@ -1266,8 +1299,14 @@
   }
 
   function startGame() {
-    var isGm = isGmLike(selectedZodiac);
-    var gmAccount = selectedZodiac === 'gm' ? 'GM 管理员' : (selectedZodiac === 'hiker' ? '徒步大佬' : '');
+    // 安全兜底：儿童版非 GM 账号不能带着已上锁的山（如退出 GM 后仍是高山）出发
+    if (isKids() && !isGmSession() && !kidsCanPickMountain(M.byId(selectedMountain))) {
+      selectedMountain = 'xiangshan'; mountainGroup = 'beijing'; mountainProvince = '北京';
+    }
+    // GM 账号登录期间（输入 888 / 001）：可选择任意生肖一起爬山，并保留 GM 特权
+    var gmLogged = !!(S.isGmActive && S.isGmActive());
+    var isGm = isGmLike(selectedZodiac) || gmLogged;
+    var gmAccount = selectedZodiac === 'gm' ? 'GM 管理员' : (selectedZodiac === 'hiker' ? '徒步大佬' : (isGm ? 'GM 管理员' : ''));
     var name = isGm ? gmAccount : playerName();
     if ($('lobbyName')) $('lobbyName').value = name;
     var m = D.setMountain(selectedMountain);
@@ -1316,6 +1355,19 @@
       R.toast((selectedZodiac === 'hiker' ? '🥾 徒步大佬' : '👑 GM 账号') + '为离线体验模式，已退出联机房间');
     }
     state = S.createState(selectedKit, selectedZodiac, name, onlineMode && N.isOnline(), selectedMountain);
+    if (isGm && !state.gm) {
+      // GM 账号期间选了普通生肖：本局按 GM 特权进行（全参数满值 · 无视灾害 · 免进山费）
+      state.gm = true;
+      state.kitChosen = true;
+      state.difficultyChosen = true;
+      state.playerName = name;
+      state.stamina = D.CONFIG.maxStat; state.water = D.CONFIG.maxStat; state.morale = D.CONFIG.maxStat;
+      state.merit = 999;
+      state.cableOpen = true;
+      state.supplies = { water: 99, snack: 99, tea: 99, bandage: 99 };
+      state.easyFirst = false;
+      state.gmCompanion = true;
+    }
     // 新手第一次玩尽量简单：首局无灾害 / 不遇老虎 / 补给各 +1 / 原地休整 +2 次 / 默认按简单难度计费
     if (state.easyFirst) {
       ['water', 'snack', 'tea', 'bandage'].forEach(function (k) { state.supplies[k] = (state.supplies[k] || 0) + 1; });
@@ -1654,9 +1706,10 @@
           msgs.push('🪙 获得 1 枚金币（现有 ' + result.coinsTotal + ' 枚）');
           if (kt === 1) {
             msgs.push('🏁 1 枚金币开启：赛车场 + 北京全部名山 + 三山五岳！');
+            msgs.push('🗺 全国 31 省所有名山也开启啦！');
             msgs.push('👑 生肖伙伴界面与 GM 账号入口也开启啦！');
           } else if (kt === 2) {
-            msgs.push('🗺 登顶 2 座山：开启全国 31 省所有名山 + 中等 / 地狱难度！');
+            msgs.push('🌋 登顶 2 座山：开启中等 / 地狱难度！');
             msgs.push('🥊 用 2 枚金币就能开启拳击馆！');
           } else if (kt > 2) {
             msgs.push('🗺 全国 31 省名山任你选，真厉害！');
@@ -2930,7 +2983,11 @@
     if ($('boxBackBtn')) $('boxBackBtn').addEventListener('click', closeBoxingScreen);
     if ($('boxQuitBtn')) $('boxQuitBtn').addEventListener('click', closeBoxingScreen);
 
-    $('startBtn').addEventListener('click', startGame);
+    $('startBtn').addEventListener('click', function () {
+      // 第一次完成登山后（或 GM 登录后）：主按钮「继续攀登」直接进入换一座山 · 生肖页面
+      if (isKids() && (totalSummitsNow() >= 1 || isGmSession())) { setKidsPick(true); return; }
+      startGame();
+    });
     if ($('kidsPickBtn')) $('kidsPickBtn').addEventListener('click', function () { setKidsPick(true); });
     if ($('kidsPickBackBtn')) $('kidsPickBackBtn').addEventListener('click', function () { setKidsPick(false); });
     if ($('kidsPickGoBtn')) $('kidsPickGoBtn').addEventListener('click', function () {

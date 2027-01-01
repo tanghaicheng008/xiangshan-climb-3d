@@ -324,7 +324,7 @@
   ];
   function unlockedProvinceCount(total) {
     var n = Number(total) || 0;
-    if (n < 2) return 0;   // 儿童版：登顶 2 座山后开启 31 省全部名山
+    if (n < 1) return 0;   // 儿童版：第一次登顶后即开启全国 31 省全部名山
     return 31;
   }
   function unlockedProvinces(total) {
@@ -487,7 +487,7 @@
     return tier;
   }
 
-  // ===== 儿童版解锁：登顶 1 座 → 1 金币开启卡通赛车场 + 北京全部名山 + 三山五岳；登顶 2 座 → 2 金币开启卡通拳击馆 + 31 省全部名山 =====
+  // ===== 儿童版解锁：登顶 1 座 → 1 金币开启卡通赛车场 + 北京全部名山 + 三山五岳 + 全国 31 省全部名山；登顶 2 座 → 2 金币开启卡通拳击馆 + 中等 / 地狱难度 =====
   var RACE_COST = 0;                      // 儿童版赛车场解锁后免费畅玩
   var BOXING_UNLOCK_COST = 2;             // 2 金币开启卡通拳击馆
   var BOXING_TRY_COST = 2;                // 儿童版不再区分体验场，统一 2 金币开启

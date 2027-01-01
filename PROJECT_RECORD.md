@@ -76,3 +76,18 @@
 - 验证（`Temp/r34_verify2.js`，390×844 + 1440×900 `mobile:false`）：`?v=kids5` 20 处、`?v=kids4` 0 处；手机下山离开 106.2×40、桌面 115×41，均无溢出 `overAll:0`；首页 / 爬山正常、总步数 7、走一步 steps=1 进度 14% 左右；`ERRS 0`。
 - 资源版本 `?v=kids5`（index.html 20 处）；赛车规则文案改为「💥 可碰撞 · 偶尔有车撞坏在路上」。
 - 收尾：本地提交 `d346bdc`；推送 `gh-xiangshan main:refs/heads/kids-shan-climb` 成功（`7d9576b..d346bdc`）；备份 `backups/kids-shan-climb-backup-20270101-0050.zip`；线上覆盖部署 `https://kids-shan-climb.app.workbuddy.host/?sharecode=VJXHAB4IEA`（sandbox `xlsgomnwc3vedlooswzdwed3kxhtebxpod4zpnva`，verified），带 sharecode 核对 index/main/data/engine/state/render/sports/styles 字节数与本地一致、线上 `?v=kids5` 20 处、赛车规则 4 条、`kidsTargetSteps` 575→7 / 8849→18、首局香山 7 步、下山离开 106.2×40、赛车常量 40/0.9/1.1/0.1/2、线上无头冒烟 0 报错。
+
+
+## 第三十五轮 · 首次登顶后主页「继续攀登」直达选山 · 生肖页 / 全国 31 省首登即开启 / GM 可选任意山与生肖（2027-01-01）
+
+- 主页主按钮（index.html `#startBtn`）：第一次成功登顶（累计登顶 ≥1）后，文案由「🚀 登山出发」变为「⛰ 继续攀登」（`dataset.mode = kids-continue`）；点击不再直接开爬，而是 `setKidsPick(true)` 打开下面「换一座山 · 生肖」页（`#kidsPick`），选好山 / 生肖后点「🚀 就爬这座山，出发！」进入游戏。0 座且未登录 GM 时仍为「🚀 登山出发」直接开爬。GM 账号登录期间（`isGmSession()`）同样显示「⛰ 继续攀登」并直达选山页（`updateKidsPickBtn` 同时维护两个按钮，`showHome` / `setKidsPick` / GM 登录退出都会刷新）。
+- 全国 31 省：儿童版解锁门槛由「登顶 2 座」提前到「登顶 1 座」（state.js `unlockedProvinceCount`: n<1 → 0，否则 31；main.js `kidsCanPickMountain` province → total>=1）。主页换山按钮在 ≥1 座（或 GM）时显示「⛰ 换一座山（全国 31 省已开启）· 🐰 生肖 · 👑 GM」；选山页分组标签「🗺 全国 31 省 · 已解锁 31/31」、省份下拉 31 项；未解锁提示改为「登顶 1 座山开启」；首次登顶结算文案与提示同步（1 座 → 赛车场 + 北京全部名山 + 三山五岳 + 全国 31 省；2 座 → 中等 / 地狱难度 + 拳击馆）。
+- GM 登录后（888 / 001）选山 · 生肖页：
+  - `submitGmLogin` 成功后调用 `refreshKidsPickAfterGm()` 重建选山列表：分组标签 31/31、北京 15 座、31 省 315 座、隐藏山全部可选；生肖卡片不再有 🔒（全部可选），GM 卡片副标题显示「👑 已登录 · 任选山与生肖」。
+  - GM 点击任意未解锁生肖（如蛇）：保持 GM 权限并选中该生肖（`setGmActive(gmWas && needGm)`；`startGame` 中 `isGm = isGmLike(selectedZodiac) || isGmActive`，若生肖本身非 GM 则给 `state` 打上 `gm:true / gmCompanion:true` 并补齐满体力水分兴致 100、功德 999、补给 99、必选装备与难度）；点回已解锁生肖（如鼠）则退出 GM、恢复普通账号，31 省重新上锁并把已选的高山回落为北京香山（`refreshKidsPickAfterGm`）；`startGame` 增加安全兜底，非 GM 不能带已上锁的山出发。
+  - `isGmSession()` 增加 `&& !state.ended`，`showHome()` 标记 `state.ended = true`，避免上一局残留的 GM 状态影响主页解锁判断。
+- 验证（`Temp/r35_verify.js` / `r35_verify2.js` / `r35_verify3.js`，本地 `?v=kids6`，390×844 + 1440×900，`ERRS 0`）：
+  - 新号主页：「🚀 登山出发」/「换一座山 · 🐰 生肖伙伴 · 👑 GM 登录」；点主按钮直接进爬山（playing）；选山页 31 省上锁（「🔒 登顶 1 座山开启」，卡片 0 张 + 提示「再登顶 1 座就开启…」），生肖仅机灵鼠解锁。
+  - 首登后主页：「⛰ 继续攀登」（kids-continue）/「换一座山（全国 31 省已开启）· 🐰 生肖 · 👑 GM」；点主按钮直接打开选山页（screen 仍为 home，panel=true，areaHidden=true）；分组标签「已解锁 31/31」、省份下拉 31 项、可切到黑龙江 / 西藏并选中（如 hlj1 大秃顶子山、xz1 珠穆朗玛峰），点「就爬这座山，出发！」进入爬山（mountainId=hlj1）；返回键回主页仍保持「继续攀登」。
+  - GM（0 座）：登录后 31/31、北京 15 张卡片、lockedZodiac 0、GM 卡「👑 已登录 · 任选山与生肖」；选西藏珠峰 + 未解锁生肖蛇 → gmActive 保持 true、蛇卡 selected；出发后 `state.gm=true / gmCompanion=true / zodiacId='snake' / zodiacName='巧行蛇' / mountainId='xz1' / stamina=water=100 / merit=999 / supplies 99 / kitChosen / difficultyChosen`；回主页仍「继续攀登」并可直接再进选山页；点回鼠 → gmActive=false、31 省重新上锁、回落香山、主页恢复「🚀 登山出发」。桌面 1440×900 无横向溢出。
+- 资源版本 `?v=kids6`（index.html 20 处）。
